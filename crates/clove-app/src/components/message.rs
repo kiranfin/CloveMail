@@ -1,0 +1,58 @@
+//! A question that deserves a closer look: an icon beside a heading and what explains it.
+
+use gpui_kit::{
+    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
+    div, px,
+};
+
+use super::{icon::icon, shown::shown_lines};
+use crate::theme;
+
+/// What the icon says about the question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MessageKind {
+    /// Something to decide.
+    Question,
+    /// Something may be wrong.
+    Warning,
+}
+
+/// `heading` and `blocks` below it, with the icon of `kind` on the left.
+pub fn message(
+    kind: MessageKind,
+    heading: impl Into<SharedString>,
+    blocks: Vec<AnyElement>,
+    cx: &App,
+) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    let (name, color) = match kind {
+        MessageKind::Question => ("info", c.accent),
+        MessageKind::Warning => ("warn", c.important),
+    };
+    let heading = shown_lines(heading.into());
+    let text = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .id("message-heading")
+                .test_support()
+                .role(Role::Heading)
+                .aria_label(heading.clone())
+                .text_size(px(15.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(heading),
+        )
+        .children(blocks);
+    div()
+        .flex()
+        .flex_shrink_0()
+        .gap(px(14.))
+        .child(icon(name, color).size(px(28.)))
+        .child(text)
+        .into_any_element()
+}

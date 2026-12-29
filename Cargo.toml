@@ -1,0 +1,59 @@
+[workspace]
+resolver = "3"
+members = ["crates/clove-core", "crates/clove-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+clove-core = { path = "crates/clove-core" }
+
+# UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
+gpui-kit = "=1.2.0"
+
+# Local data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The language of Windows. GPUI Kit builds the same crate.
+sys-locale = "0.3"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+# Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
+embed-resource = "3.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+module_name_repetitions = "allow"
+
+[profile.dev]
+# Dependencies are optimised even in debug builds, otherwise GPUI is too slow to judge by eye.
+opt-level = 1
+# Debug info is what fills `target`. Own code keeps file and line for backtraces,
+# dependencies get none.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

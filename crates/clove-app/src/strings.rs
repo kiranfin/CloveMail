@@ -1,0 +1,113 @@
+//! Every text the user can read, in one place.
+
+mod text;
+
+pub use text::*;
+
+/// Name of the app.
+pub const APP_NAME: &str = "Clove Mail";
+
+/// Window button.
+pub const MINIMIZE: Text = Text::new("Minimieren", "Minimize");
+/// Window button.
+pub const MAXIMIZE: Text = Text::new("Maximieren", "Maximize");
+/// Window button and the cross of dialogs.
+pub const CLOSE: Text = Text::new("Schließen", "Close");
+
+/// Field menu.
+pub const CUT: Text = Text::new("Ausschneiden", "Cut");
+/// Field menu.
+pub const COPY: Text = Text::new("Kopieren", "Copy");
+/// Field menu.
+pub const PASTE: Text = Text::new("Einfügen", "Paste");
+/// Field menu.
+pub const SELECT_ALL: Text = Text::new("Alles auswählen", "Select all");
+
+/// Slider of the color wheel.
+pub const BRIGHTNESS: Text = Text::new("Helligkeit", "Brightness");
+/// Field of the color wheel.
+pub const COLOR_CODE: Text = Text::new("Farbcode", "Color code");
+
+/// Menu of the title line.
+pub const MENU_FILE: Text = Text::new("Datei", "File");
+/// Menu of the title line.
+pub const MENU_VIEW: Text = Text::new("Ansicht", "View");
+/// Menu entry.
+pub const QUIT: Text = Text::new("Beenden", "Exit");
+/// Menu entry.
+pub const SIDEBAR_NARROW: Text = Text::new("Seitenleiste einklappen", "Fold side panel");
+/// Button of the folded side panel.
+pub const SIDEBAR_WIDE: Text = Text::new("Seitenleiste ausklappen", "Unfold side panel");
+/// Keys that fold the side panel.
+pub const SIDEBAR_KEYS: Text = Text::new("Strg+B", "Ctrl+B");
+/// Menu entry.
+pub const REDUCE_MOTION: Text = Text::new("Weniger Bewegung", "Reduce motion");
+
+/// Toolbar button and menu heading: how the app looks.
+pub const DESIGN: Text = Text::new("Gestalten", "Design");
+/// Submenu of ready made looks.
+pub const MOOD: Text = Text::new("Stimmung", "Mood");
+/// Submenu of color schemes.
+pub const SCHEME: Text = Text::new("Farbschema", "Color scheme");
+/// Submenu of languages.
+pub const LANGUAGE: Text = Text::new("Sprache", "Language");
+/// Language choice.
+pub const LANGUAGE_SYSTEM: Text = Text::new("Wie Windows", "Same as Windows");
+/// Language choice, in its own language.
+pub const LANGUAGE_GERMAN: &str = "Deutsch";
+/// Language choice, in its own language.
+pub const LANGUAGE_ENGLISH: &str = "English";
+
+/// Entry of the side panel.
+pub const START: Text = Text::new("Start", "Start");
+/// Heading of the side panel.
+pub const ADDRESSES: Text = Text::new("Adressen", "Addresses");
+/// Side panel and start page while there is no address.
+pub const NO_ADDRESS: Text = Text::new("Noch keine Adresse", "No address yet");
+/// Below the heading of the empty start page.
+pub const NO_ADDRESS_DETAIL: Text = Text::new(
+    "Sobald du eine Adresse hinzufügen kannst, steht hier, was heute wichtig ist.",
+    "Once you can add an address, this is where you see what matters today.",
+);
+
+/// The settings file cannot be read; it is left as it is.
+pub const SETTINGS_UNREADABLE: Text = Text::new(
+    "Die Einstellungen konnten nicht gelesen werden. Es gelten die Standardwerte.",
+    "The settings could not be read. The defaults apply.",
+);
+/// A change could not be written.
+pub const SETTINGS_NOT_SAVED: Text = Text::new(
+    "Die Einstellungen konnten nicht gespeichert werden.",
+    "The settings could not be saved.",
+);
+
+/// The name of a mood.
+#[must_use]
+pub const fn mood(mood: clove_core::Mood) -> Text {
+    use clove_core::Mood;
+    match mood {
+        Mood::Graphit => Text::new("Graphit", "Graphite"),
+        Mood::Seeufer => Text::new("Seeufer", "Lakeside"),
+        Mood::Waldhuette => Text::new("Waldhütte", "Forest cabin"),
+        Mood::Lavendelfeld => Text::new("Lavendelfeld", "Lavender field"),
+        Mood::Kaminabend => Text::new("Kaminabend", "Fireside"),
+        Mood::Nachtzug => Text::new("Nachtzug", "Night train"),
+    }
+}
+
+/// The name of a color scheme.
+#[must_use]
+pub const fn scheme(scheme: clove_core::ColorScheme) -> Text {
+    use clove_core::ColorScheme as Scheme;
+    match scheme {
+        Scheme::Graphit => Text::new("Graphit", "Graphite"),
+        Scheme::Aubergine => Text::new("Aubergine", "Aubergine"),
+        Scheme::Hell => Text::new("Hell", "Light"),
+        Scheme::Mitternacht => Text::new("Mitternacht", "Midnight"),
+        Scheme::Wald => Text::new("Wald", "Forest"),
+        Scheme::Espresso => Text::new("Espresso", "Espresso"),
+        Scheme::Schwarz => Text::new("Schwarz", "Black"),
+        Scheme::Sand => Text::new("Sand", "Sand"),
+        Scheme::Nebel => Text::new("Nebel", "Mist"),
+    }
+}

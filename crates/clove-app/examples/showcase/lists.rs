@@ -1,0 +1,179 @@
+//! The side panel, tabs, panels and what scrolls.
+
+use clove_app::{
+    components::{
+        DragChip, GroupHeading, IconButton, Limits, NavEntry, PanelHeading, Scrolled, Split,
+        TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
+    },
+    theme,
+};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, ScrollHandle, Styled as _, div, point, px,
+};
+
+use crate::{Showcase, block, columns, row, t};
+
+pub struct State {
+    chip: Entity<DragChip>,
+    tabs: ScrollHandle,
+    folded: bool,
+    share: f32,
+}
+
+impl State {
+    pub fn new(cx: &mut Context<Showcase>) -> Self {
+        Self {
+            chip: cx.new(|_| DragChip::new("Miriam Vogt", point(px(0.), px(0.)))),
+            tabs: ScrollHandle::new(),
+            folded: false,
+            share: 0.5,
+        }
+    }
+}
+
+impl Showcase {
+    pub fn lists_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        columns(
+            vec![
+                block(t("Seitenleiste", "Side panel"), self.entries(cx), cx),
+                block(
+                    t("Wird gezogen", "Being dragged"),
+                    vec![
+                        self.lists.chip.clone().into_any_element(),
+                        progress_bar(0.4, cx),
+                    ],
+                    cx,
+                ),
+            ],
+            vec![
+                block("Tabs", vec![self.tabs(cx)], cx),
+                block(t("Flächen", "Panels"), vec![self.panels(cx)], cx),
+            ],
+        )
+    }
+
+    fn entries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let c = theme::current(cx).colors.clone();
+        let entry = |id: &'static str, glyph, color, label: &'static str| {
+            NavEntry::new(id, icon(glyph, color), label, |_, _, _| {})
+        };
+        let fold = cx.listener(|this: &mut Self, _, _, cx| {
+            this.lists.folded ^= true;
+            cx.notify();
+        });
+        vec![
+            entry("e-start", "start", c.accent, "Start")
+                .current(true)
+                .into_any_element(),
+            entry("e-inbox", "inbox", c.text, t("Posteingang", "Inbox"))
+                .count(4)
+                .into_any_element(),
+            GroupHeading::new(
+                "e-group",
+                t("Adressen", "Addresses"),
+                self.lists.folded,
+                fold,
+            )
+            .into_any_element(),
+            entry("e-private", "start", c.addr_koralle, "Privat")
+                .count(3)
+                .into_any_element(),
+            entry(
+                "e-bills",
+                "receipt",
+                c.addr_koralle,
+                t("Rechnungen", "Bills"),
+            )
+            .indented(true)
+            .into_any_element(),
+            entry("e-cursor", "cap", c.addr_blau, "Studium")
+                .listed(true)
+                .into_any_element(),
+            group_divider(cx).into_any_element(),
+            row(vec![
+                div()
+                    .w(px(30.))
+                    .child(entry("e-narrow", "code", c.addr_ocker, "Projekte").icon_only(true))
+                    .into_any_element(),
+            ]),
+        ]
+    }
+
+    fn tabs(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = &theme::current(cx).colors;
+        let tab = |label: &'static str, glyph, color, current, unsaved| TabItem {
+            label: label.into(),
+            mark: Some((glyph, color)),
+            state: t("Geöffnete Mail", "Open mail").into(),
+            current,
+            unsaved,
+        };
+        let tabs = vec![
+            tab("Silvester", "start", c.addr_koralle, true, false),
+            tab("Klausur", "cap", c.addr_blau, false, false),
+            tab("Entwurf", "code", c.addr_ocker, false, true),
+        ];
+        let actions = TabActions {
+            show: Box::new(|_, _, _| {}),
+            close: Box::new(|_, _, _| {}),
+            menu: Box::new(|_, _, _, _| {}),
+            move_to: Box::new(|_, _, _, _| {}),
+            close_label: t("Tab schließen", "Close tab").into(),
+        };
+        tab_strip(tabs, &self.lists.tabs, actions, cx)
+    }
+
+    fn panels(&self, cx: &mut Context<Self>) -> AnyElement {
+        let view = cx.entity().downgrade();
+        let resize = move |share, _: &mut gpui_kit::Window, cx: &mut gpui_kit::App| {
+            let _ = view.update(cx, |this, cx| {
+                this.lists.share = share;
+                cx.notify();
+            });
+        };
+        let limits = Limits {
+            sized: (140., 600.),
+            rest: 140.,
+        };
+        let split = Split::columns("split", self.lists.share, limits, mail_list(cx), other(cx))
+            .on_resize(resize);
+        div().h(px(300.)).child(split).into_any_element()
+    }
+}
+
+/// A panel with rows that scroll; each row is read as one sentence.
+fn mail_list(cx: &gpui_kit::App) -> AnyElement {
+    let rows = (1..=20_usize).map(|number| {
+        let subject = format!("{} {number}", t("Betreff", "Subject"));
+        let said = spoken(["Miriam Vogt", subject.as_str()]);
+        let row = div()
+            .id(("mail", number))
+            .h(px(26.))
+            .flex_shrink_0()
+            .px(px(8.));
+        told(row, said).child(subject)
+    });
+    let list = div().flex().flex_col().children(rows);
+    let heading = PanelHeading {
+        icon: "inbox",
+        title: t("Posteingang", "Inbox").into(),
+        active: true,
+        tools: vec![
+            IconButton::new("refresh", "more", t("Mehr", "More"), |_, _, _| {}).into_any_element(),
+        ],
+    };
+    let body = Scrolled::column("mails", list).size_full();
+    panel("list-panel", heading, body, t("20 Mails", "20 mails"), cx)
+}
+
+/// The panel beside it, which keys and menus do not apply to.
+fn other(cx: &gpui_kit::App) -> AnyElement {
+    let heading = PanelHeading {
+        icon: "archive",
+        title: t("Archiv", "Archive").into(),
+        active: false,
+        tools: Vec::new(),
+    };
+    panel("other-panel", heading, div(), t("Leer", "Empty"), cx)
+}

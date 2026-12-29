@@ -1,0 +1,16 @@
+/target
+/artifacts
+*.rs.bk
+.env
+.env.*
+.idea
+/docs/
+
+# Local data of a development run
+/.clove-data
+
+# Notes and settings for coding assistants, kept on this PC only
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+/.claude/

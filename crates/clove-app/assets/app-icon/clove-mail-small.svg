@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256">
+<!-- The same drawing for 16 to 24 px: two thick lines instead of three. -->
+<defs>
+<linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256"><stop offset="0" stop-color="#0B2B45"/><stop offset="1" stop-color="#0E8577"/></linearGradient>
+<linearGradient id="subject" gradientUnits="userSpaceOnUse" x1="72" y1="58" x2="184" y2="82"><stop offset="0" stop-color="#FF8A55"/><stop offset="1" stop-color="#F0386B"/></linearGradient>
+<linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="48" y1="112" x2="200" y2="232"><stop offset="0" stop-color="#A8FFE4" stop-opacity="0.85"/><stop offset="1" stop-color="#22BFA0"/></linearGradient>
+</defs>
+<rect width="256" height="256" rx="56" fill="url(#tile)"/>
+<rect x="46" y="30" width="164" height="168" rx="20" fill="#FFF4EA"/>
+<rect x="72" y="56" width="112" height="28" rx="14" fill="url(#subject)"/>
+<rect x="72" y="100" width="84" height="26" rx="13" fill="#0E8577" opacity=".6"/>
+<path d="M22 120Q22 100 40 110L116 156Q128 164 140 156L216 110Q234 100 234 120V200Q234 232 202 232H54Q22 232 22 200Z" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="8"/>
+</svg>

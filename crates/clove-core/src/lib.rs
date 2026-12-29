@@ -1,0 +1,19 @@
+//! Core of Clove Mail: models and rules without any user interface or network code.
+
+mod accent;
+mod appearance;
+#[cfg(test)]
+mod scheme_contrast;
+mod settings;
+mod shown;
+mod store;
+mod ui_language;
+mod window_place;
+
+pub use accent::{AccentColor, Hsv, READABLE};
+pub use appearance::{Accent, Appearance, ColorScheme, Corners, IconStyle, Mood, Scene, Typeface};
+pub use settings::{Motion, Settings};
+pub use shown::{shown_line, shown_text};
+pub use store::{Store, StoreError};
+pub use ui_language::{LanguageChoice, UiLanguage};
+pub use window_place::WindowPlace;

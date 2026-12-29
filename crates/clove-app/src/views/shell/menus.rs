@@ -1,0 +1,216 @@
+//! The menus of the title line and the toolbar with its own.
+
+use std::rc::Rc;
+
+use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion};
+use gpui_kit::{
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Styled as _, WeakEntity, Window, div, px,
+};
+
+use super::{Shell, ToggleSidebar};
+use crate::{
+    components::{MenuItem, MenuLine, MenuTitle, OpenMenu, ToolButton},
+    strings,
+};
+
+/// Which menu is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Which {
+    File,
+    View,
+    Design,
+}
+
+/// The open menu, if there is one.
+#[derive(Default)]
+pub(super) struct Opened {
+    menu: Option<(Which, OpenMenu)>,
+    /// The title that was open when the pointer went down on it; its click closes.
+    pressed: Option<Which>,
+}
+
+impl Opened {
+    fn which(&self) -> Option<Which> {
+        self.menu.as_ref().map(|(which, _)| *which)
+    }
+
+    fn element(&self, which: Which) -> Option<AnyElement> {
+        let menu = self.menu.as_ref().filter(|(open, _)| *open == which);
+        menu.map(|(_, menu)| menu.element())
+    }
+}
+
+/// A handler that calls `act` on the shell, if it still exists.
+fn on_shell(
+    shell: &WeakEntity<Shell>,
+    act: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
+) -> impl Fn(&mut Window, &mut App) + 'static {
+    let shell = shell.clone();
+    move |window, cx| {
+        // The window is closing if the shell is gone; then there is nothing to do.
+        let _ = shell.update(cx, |this, cx| act(this, window, cx));
+    }
+}
+
+impl Shell {
+    pub(super) fn menu_titles(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        [
+            ("menu-file", strings::MENU_FILE, Which::File),
+            ("menu-view", strings::MENU_VIEW, Which::View),
+        ]
+        .map(|(id, label, which)| self.menu_title(id, label, which, cx))
+        .into()
+    }
+
+    fn menu_title(
+        &self,
+        id: &'static str,
+        label: strings::Text,
+        which: Which,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let shell = cx.entity().downgrade();
+        let title = MenuTitle::new(
+            id,
+            label,
+            self.opened.element(which),
+            on_shell(&shell, move |this, _, _| {
+                this.opened.pressed = this.opened.which().filter(|&open| open == which);
+            }),
+            on_shell(&shell, move |this, window, cx| {
+                this.click_menu(which, window, cx);
+            }),
+            // With a menu open, the pointer on another title opens that one.
+            on_shell(&shell, move |this, window, cx| {
+                if this.opened.which().is_some_and(|open| open != which) {
+                    this.open_menu(which, window, cx);
+                }
+            }),
+        );
+        title.into_any_element()
+    }
+
+    fn click_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
+        if self.opened.pressed.take() == Some(which) {
+            self.opened.menu = None;
+            cx.notify();
+        } else {
+            self.open_menu(which, window, cx);
+        }
+    }
+
+    fn open_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
+        // The keyboard goes back to the window first, so that the new menu returns it there.
+        self.focus.focus(window, cx);
+        let shell = cx.entity().downgrade();
+        let lines = match which {
+            Which::File => vec![MenuLine::Item(MenuItem::new(strings::QUIT, |_, cx| {
+                cx.quit();
+            }))],
+            Which::View => self.view_lines(&shell),
+            Which::Design => self.design_lines(&shell),
+        };
+        let menu = OpenMenu::new(
+            lines,
+            None,
+            |this: &mut Self, cx| {
+                this.opened.menu = None;
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+        self.opened.menu = Some((which, menu));
+        cx.notify();
+    }
+
+    fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
+        let sidebar = MenuItem::new(strings::SIDEBAR_NARROW, |window, cx| {
+            window.dispatch_action(Box::new(ToggleSidebar), cx);
+        })
+        .shortcut(Some(strings::SIDEBAR_KEYS.into()))
+        .checked(self.settings.sidebar_narrow);
+        let motion = MenuItem::new(
+            strings::REDUCE_MOTION,
+            on_shell(shell, |this, _, cx| this.toggle_motion(cx)),
+        )
+        .checked(self.settings.motion == Motion::Reduced);
+        let languages = [
+            (strings::LANGUAGE_SYSTEM.get(), LanguageChoice::System),
+            (strings::LANGUAGE_GERMAN, LanguageChoice::German),
+            (strings::LANGUAGE_ENGLISH, LanguageChoice::English),
+        ]
+        .map(|(label, language)| {
+            let pick = on_shell(shell, move |this, _, cx| this.set_language(language, cx));
+            let item = MenuItem::new(label, pick).checked(self.settings.language == language);
+            MenuLine::Item(item)
+        });
+        vec![
+            MenuLine::Item(sidebar),
+            MenuLine::Item(motion),
+            MenuLine::Separator,
+            MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
+        ]
+    }
+
+    fn design_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
+        let look = self.settings.appearance;
+        let pick = |label: &'static str, chosen: bool, appearance: Appearance| {
+            let pick = on_shell(shell, move |this, _, cx| {
+                this.set_appearance(appearance, cx);
+            });
+            MenuLine::Item(MenuItem::new(label, pick).checked(chosen))
+        };
+        let moods = Mood::ALL.map(|mood| {
+            let chosen = Mood::of(&look) == Some(mood);
+            pick(strings::mood(mood).get(), chosen, mood.appearance())
+        });
+        let schemes = ColorScheme::ALL.map(|scheme| {
+            let changed = Appearance { scheme, ..look };
+            pick(
+                strings::scheme(scheme).get(),
+                look.scheme == scheme,
+                changed,
+            )
+        });
+        vec![
+            MenuLine::Submenu(strings::MOOD.into(), Rc::from(moods)),
+            MenuLine::Submenu(strings::SCHEME.into(), Rc::from(schemes)),
+        ]
+    }
+
+    /// The line below the title bar, with the button that changes the look.
+    pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity().downgrade();
+        let press = on_shell(&shell, |this, _, _| {
+            this.opened.pressed = this.opened.which().filter(|&open| open == Which::Design);
+        });
+        let click = on_shell(&shell, |this, window, cx| {
+            this.click_menu(Which::Design, window, cx);
+        });
+        let button = ToolButton::new("design", "look", strings::DESIGN, move |_, window, cx| {
+            click(window, cx);
+        })
+        .switched_on(self.opened.which() == Some(Which::Design));
+        let menu = self
+            .opened
+            .element(Which::Design)
+            .map(|menu| div().absolute().right_0().top(px(32.)).child(menu));
+        div()
+            .h(px(40.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_end()
+            .px(px(8.))
+            .child(
+                div()
+                    .relative()
+                    .capture_any_mouse_down(move |_, window, cx| press(window, cx))
+                    .child(button)
+                    .children(menu),
+            )
+            .into_any_element()
+    }
+}
