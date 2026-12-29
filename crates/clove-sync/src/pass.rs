@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use clove_core::mail::{AccountId, FolderId, FolderRole};
 use clove_store::{MailStore, NewMessage};
 
-use crate::{Session, SyncError, read};
+use crate::{Session, SyncError, push::push, read};
 
 /// Headers asked for at once. Each batch shows as soon as it is there.
 const BATCH: usize = 200;
@@ -15,18 +15,29 @@ const RECENT: i64 = 90 * 24 * 60 * 60;
 /// How far a long step is: mails done and in all.
 pub(crate) type Progress<'a> = &'a mut (dyn FnMut(usize, usize) + 'a);
 
-/// Takes over new mails, flags and deletions, then loads the contents still missing. `now` is
-/// in seconds since 1970. Returns how many mails the inbox has.
+/// What a look found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Look {
+    /// How many mails the inbox has.
+    pub(crate) mails: usize,
+    /// How many of the user's changes the server would not take.
+    pub(crate) refused: usize,
+}
+
+/// Sends what the user did, takes over new mails, flags and deletions, then loads the
+/// contents still missing. `now` is in seconds since 1970.
 pub(crate) async fn pass(
     session: &mut Session,
     store: &mut MailStore,
     account: AccountId,
     now: i64,
     progress: Progress<'_>,
-) -> Result<usize, SyncError> {
+) -> Result<Look, SyncError> {
     let folder = store.folder(account, FolderRole::Inbox, "INBOX")?.id;
-    let mark = session.examine_inbox().await?;
+    let changing = !store.pending_actions(folder)?.is_empty();
+    let mark = session.open_inbox(changing).await?;
     store.set_uidvalidity(folder, mark)?;
+    let refused = push(session, store, folder).await?;
 
     let there: BTreeSet<u32> = session.all_uids().await?.into_iter().collect();
     let here: BTreeSet<u32> = store.uids(folder)?.into_iter().collect();
@@ -39,7 +50,10 @@ pub(crate) async fn pass(
     let new: Vec<u32> = unknown.copied().collect();
     take_headers(session, store, folder, &new, progress).await?;
     take_contents(session, store, folder, now - RECENT, progress).await?;
-    Ok(there.len())
+    Ok(Look {
+        mails: there.len(),
+        refused,
+    })
 }
 
 async fn take_flags(

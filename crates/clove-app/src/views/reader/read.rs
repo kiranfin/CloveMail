@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use clove_core::{
-    mail::{Body, InlinePicture, Mailbox, Message, MessageKey},
+    mail::{Attachment, Body, InlinePicture, Mailbox, Message, MessageKey},
     mail_html::{self, Document},
 };
 use clove_store::MailStore;
@@ -23,6 +23,7 @@ pub(super) struct Letter {
     pub(super) html: Option<String>,
     pub(super) pictures: Vec<InlinePicture>,
     pub(super) attached: Attached,
+    pub(super) files: Vec<Attachment>,
 }
 
 /// What the database has of a mail.
@@ -34,7 +35,7 @@ pub(super) enum Found {
     Ready(Box<Letter>),
 }
 
-fn letter(mail: Message, body: Body) -> Letter {
+fn letter(mail: Message, body: Body, files: Vec<Attachment>) -> Letter {
     let html = body.html.filter(|html| !html.trim().is_empty());
     let document = match &html {
         Some(html) => mail_html::parse(html),
@@ -54,6 +55,7 @@ fn letter(mail: Message, body: Body) -> Letter {
         html,
         pictures: body.pictures,
         attached,
+        files,
     }
 }
 
@@ -63,7 +65,7 @@ pub(super) fn read(database: &Path, key: MessageKey) -> clove_store::Result<Foun
         return Ok(Found::Gone);
     };
     Ok(match store.body(key)? {
-        Some(body) => Found::Ready(Box::new(letter(mail, body))),
+        Some(body) => Found::Ready(Box::new(letter(mail, body, store.attachments(key)?))),
         None => Found::Unloaded,
     })
 }

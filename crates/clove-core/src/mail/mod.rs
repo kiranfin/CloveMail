@@ -7,6 +7,8 @@ mod address;
 mod clean;
 mod draft;
 mod file_name;
+mod file_size;
+mod folders;
 mod message;
 mod preset;
 
@@ -17,6 +19,8 @@ pub use address::{AddressError, EmailAddress, Mailbox};
 pub use clean::{clean_name, clean_subject, preview};
 pub use draft::{AccountDraft, DraftError};
 pub use file_name::safe_file_name;
+pub use file_size::file_size;
+pub use folders::{ServerFolder, SpecialUse, folder_for, new_folder_name};
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, inbox_order,

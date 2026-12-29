@@ -13,7 +13,8 @@ use jiff::ZonedDateTime;
 use super::{Inbox, Load, date::date_label};
 use crate::{
     components::{
-        MailLines, MailRow, PanelHeading, Scrolled, address_color, address_mark, panel, said,
+        MailLines, MailRow, OpenMenu, PanelHeading, Scrolled, address_color, address_mark, panel,
+        said,
     },
     strings, theme,
 };
@@ -53,7 +54,12 @@ impl Inbox {
             this.pick(key, window, cx);
         });
         let number = u64::try_from(key.0).unwrap_or_default();
+        let inbox = cx.entity().downgrade();
         MailRow::new(("mail", number), mark, lines, pick)
+            .on_menu(move |position, window, cx| {
+                // The window is closing if the inbox is gone; then there is nothing to do.
+                let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
+            })
             .unread(!mail.seen, strings::UNREAD)
             .selected(self.selected == Some(key), cursor)
     }
@@ -159,5 +165,6 @@ impl Render for Inbox {
             .gap(px(8.))
             .child(div().w(px(LIST)).flex_shrink_0().child(list))
             .child(div().flex_1().min_w_0().child(self.reader.clone()))
+            .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

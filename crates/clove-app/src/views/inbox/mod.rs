@@ -2,6 +2,7 @@
 //! picked. The mails are read away from the window thread, so that tens of thousands of them
 //! never make it stop.
 
+mod actions;
 mod date;
 mod keys;
 mod list;
@@ -14,7 +15,7 @@ use std::{
     time::Duration,
 };
 
-use clove_core::mail::{Account, AccountId, MessageKey};
+use clove_core::mail::{Account, AccountId, Action, MessageKey};
 use clove_store::{ListedMail, MailStore};
 use clove_sync::SyncState;
 use gpui_kit::{
@@ -23,9 +24,10 @@ use gpui_kit::{
 
 pub(crate) use date::long_date;
 
-use super::reader::Reader;
+use super::reader::{Reader, Shown};
 use crate::{
     accounts::{AccountBook, Broken},
+    components::OpenMenu,
     services::Servers,
 };
 
@@ -59,6 +61,7 @@ enum Load {
 /// The inbox of all addresses.
 pub(crate) struct Inbox {
     database: PathBuf,
+    servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
     states: HashMap<AccountId, SyncState>,
     broken: Option<Broken>,
@@ -76,6 +79,12 @@ pub(crate) struct Inbox {
     focus: FocusHandle,
     /// Where the picked mail is read.
     reader: Entity<Reader>,
+    /// The menu of a row, while it is open.
+    menu: Option<OpenMenu>,
+    /// How many changes the user made, so that a read from before one is not taken.
+    changes: u64,
+    /// The last change could not be written.
+    not_saved: bool,
 }
 
 impl Inbox {
@@ -84,9 +93,18 @@ impl Inbox {
         servers: Arc<dyn Servers>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let reader = cx.new(|_| Reader::new(database.clone(), servers));
+        let reader = cx.new(|_| Reader::new(database.clone(), Arc::clone(&servers)));
+        // Opening a mail reads it, once its content is on screen.
+        cx.subscribe(&reader, |this, _, &Shown(key), cx| {
+            this.act_on(key, Action::SetSeen(true), cx);
+        })
+        .detach();
         Self {
             reader,
+            servers,
+            menu: None,
+            changes: 0,
+            not_saved: false,
             database,
             accounts: Vec::new(),
             states: HashMap::new(),
@@ -188,11 +206,18 @@ impl Inbox {
         }
         self.reading = true;
         self.stale = false;
-        let database = self.database.clone();
+        let (database, changes) = (self.database.clone(), self.changes);
         cx.spawn(async move |inbox, cx| {
             let found = cx.background_spawn(async move { read(&database) }).await;
             // The window is closing if the inbox is gone; then there is nothing to do.
-            if inbox.update(cx, |this, cx| this.take(found, cx)).is_err() {
+            let taken = inbox.update(cx, |this, cx| {
+                if this.changes == changes {
+                    this.take(found, cx);
+                } else {
+                    this.stale = true;
+                }
+            });
+            if taken.is_err() {
                 return;
             }
             cx.background_executor().timer(PAUSE).await;

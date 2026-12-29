@@ -1,6 +1,7 @@
 //! The reader beside the list: the picked mail, fetched first if only its header is there.
 //! Pictures from the web stay blocked until the click that asks for them.
 
+mod files;
 mod original;
 mod page;
 mod read;
@@ -9,7 +10,8 @@ use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use clove_core::mail::{Account, MessageKey};
 use clove_sync::{ConnectError, SyncError};
-use gpui_kit::{AppContext as _, AsyncApp, Context, WeakEntity};
+use files::Saving;
+use gpui_kit::{AppContext as _, AsyncApp, Context, EventEmitter, WeakEntity};
 
 pub(crate) use original::forget_originals;
 use read::{Found, Letter, read};
@@ -54,6 +56,11 @@ enum State {
     Ready(Box<Opened>),
 }
 
+/// The content of this mail is on screen.
+pub(crate) struct Shown(pub(crate) MessageKey);
+
+impl EventEmitter<Shown> for Reader {}
+
 /// The place where the picked mail is read.
 pub(crate) struct Reader {
     database: PathBuf,
@@ -65,6 +72,8 @@ pub(crate) struct Reader {
     asked: u64,
     /// Something the user tried did not work.
     trouble: Option<strings::Text>,
+    /// The file the user saves or saved.
+    saving: Option<Saving>,
 }
 
 /// Why a mail could not be fetched, in words the user can act on.
@@ -73,6 +82,7 @@ fn reason(error: SyncError) -> strings::Text {
         SyncError::Connect(ConnectError::Rejected) | SyncError::NoPassword => strings::MAIL_LOGIN,
         SyncError::Connect(_) => strings::MAIL_OFFLINE,
         SyncError::Database => strings::MAIL_UNREADABLE,
+        SyncError::Gone => strings::MAIL_GONE,
     }
 }
 
@@ -129,6 +139,7 @@ impl Reader {
             state: State::Nothing,
             asked: 0,
             trouble: None,
+            saving: None,
         }
     }
 
@@ -147,6 +158,7 @@ impl Reader {
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.asked += 1;
         self.trouble = None;
+        self.saving = None;
         let Some((key, _)) = self.shown else {
             self.state = State::Nothing;
             return;
@@ -159,6 +171,9 @@ impl Reader {
             let _ = reader.update(cx, |this, cx| {
                 if this.asked == asked {
                     this.state = state.unwrap_or_else(State::Failed);
+                    if matches!(this.state, State::Ready(_)) {
+                        cx.emit(Shown(key));
+                    }
                     cx.notify();
                 }
             });

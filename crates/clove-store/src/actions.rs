@@ -13,9 +13,7 @@ use crate::{
 pub struct PendingAction {
     /// Which entry, to report it as done.
     pub id: i64,
-    /// Where the mail is on the server.
-    pub folder: FolderId,
-    /// Its number there.
+    /// The mail's number on the server.
     pub uid: u32,
     /// What to do with it.
     pub action: Action,
@@ -68,21 +66,20 @@ impl MailStore {
         Ok(())
     }
 
-    /// Everything that waits, the oldest first.
+    /// What waits for one folder, the oldest first.
     ///
     /// # Errors
     ///
     /// If the database fails.
-    pub fn pending_actions(&self) -> Result<Vec<PendingAction>> {
+    pub fn pending_actions(&self, folder: FolderId) -> Result<Vec<PendingAction>> {
         let mut query = self
             .db
-            .prepare("SELECT id, folder, uid, action FROM pending_actions ORDER BY id")?;
-        let found = query.query_map([], |row| {
+            .prepare("SELECT id, uid, action FROM pending_actions WHERE folder = ?1 ORDER BY id")?;
+        let found = query.query_map([folder.0], |row| {
             Ok(PendingAction {
                 id: row.get(0)?,
-                folder: FolderId(row.get(1)?),
-                uid: row.get(2)?,
-                action: action_of(row.get(3)?).ok_or_else(|| unreadable(3))?,
+                uid: row.get(1)?,
+                action: action_of(row.get(2)?).ok_or_else(|| unreadable(2))?,
             })
         })?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
@@ -118,7 +115,7 @@ mod tests {
         save(&mut store, folder, &new);
         assert!(store.message(key).unwrap().unwrap().flags.seen);
 
-        let pending = store.pending_actions().unwrap();
+        let pending = store.pending_actions(folder).unwrap();
         assert_eq!(pending.len(), 1);
         store.finish_action(pending[0].id).unwrap();
         save(&mut store, folder, &new);
@@ -137,7 +134,7 @@ mod tests {
 
         assert_eq!(save(&mut store, folder, &new), None);
         assert_eq!(store.inbox().unwrap().len(), 0);
-        let pending = store.pending_actions().unwrap();
+        let pending = store.pending_actions(folder).unwrap();
         assert_eq!((pending[0].uid, pending[0].action), (1, Action::Trash));
     }
 
@@ -145,9 +142,10 @@ mod tests {
     fn an_action_on_a_mail_that_is_gone_does_nothing() {
         let scratch = Scratch::new();
         let mut store = scratch.store();
+        let (_, folder) = inbox(&mut store);
 
         store.apply(MessageKey(3), Action::Archive).unwrap();
 
-        assert_eq!(store.pending_actions().unwrap().len(), 0);
+        assert_eq!(store.pending_actions(folder).unwrap().len(), 0);
     }
 }

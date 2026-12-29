@@ -15,7 +15,7 @@ use secrecy::{ExposeSecret, SecretString};
 use tokio::{net::TcpStream, runtime, time};
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
-use crate::ConnectError;
+use crate::{ConnectError, imap::Abilities};
 
 /// How long connecting and logging in, or logging out, may take.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -32,6 +32,8 @@ pub struct Connector {
 pub struct Session {
     pub(crate) imap: async_imap::Session<Secured>,
     pub(crate) patience: Duration,
+    /// What the server said it can do, once it was asked.
+    pub(crate) abilities: Option<Abilities>,
 }
 
 impl Connector {
@@ -100,6 +102,7 @@ impl Connector {
         Ok(Session {
             imap,
             patience: self.patience,
+            abilities: None,
         })
     }
 

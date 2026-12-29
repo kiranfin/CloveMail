@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-Towards 0.2.0. Mails are fetched, listed and read. Nothing can be done with them yet.
+Towards 0.2.0. Mails are fetched, listed, read, marked, put away and deleted, and their files
+can be saved.
 
 - HTML of mails is read into a small model on an allow list, and drawn without a web view. No
   script runs and nothing is fetched.
@@ -28,6 +29,14 @@ Towards 0.2.0. Mails are fetched, listed and read. Nothing can be done with them
   referrer, and never from addresses in the own network.
 - "Open original in browser" for a mail the reader shows badly, without scripts and without
   anything from outside.
+- Opening a mail marks it as read. Mark as read or unread, archive and delete from the
+  toolbar, the right button or with `U`, `E` and `Del`. Deleting moves to the trash of the
+  server.
+- These changes show at once, also offline, and reach the server as soon as it can be reached.
+  One the server refuses is taken back and said. Servers without `MOVE` get a copy, and a
+  missing archive or trash folder is made.
+- Attachments are listed below a mail and saved where you choose, marked as files from the
+  internet. They are fetched from the server when saved.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0

@@ -51,6 +51,9 @@ pub enum SyncError {
     /// There is no saved password to log in with.
     #[error("no saved password")]
     NoPassword,
+    /// What was asked for is not on the server any more.
+    #[error("the mail is not on the server")]
+    Gone,
 }
 
 impl From<StoreError> for SyncError {

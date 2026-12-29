@@ -2,10 +2,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use clove_core::mail::Tls;
+use clove_core::mail::{Action, MessageKey, Tls};
+
+use tokio::time;
 
 use super::*;
 use crate::{
+    ConnectError, SyncError,
     fake_server::{self, Inbox, Mail, Mood, PASSWORD},
     testing::{Scratch, account, connector},
 };
@@ -167,4 +170,34 @@ async fn nothing_is_loaded_with_a_password_that_was_rejected() {
     let loaded = running.syncer.load(running.account.id, MessageKey(1)).await;
 
     assert_eq!(loaded.unwrap(), Err(ConnectError::Rejected.into()));
+}
+
+#[tokio::test]
+async fn a_change_is_sent_without_waiting_for_news() {
+    for idles in [true, false] {
+        let mut running = running(idles, None, PASSWORD).await;
+        running.until(mails(1)).await;
+        let mut store = running.scratch.store();
+        let key = store.inbox().unwrap()[0].key;
+
+        store.apply(key, Action::Trash).unwrap();
+        running.syncer.push(running.account.id);
+
+        running.until(mails(0)).await;
+        assert_eq!(running.inbox.lock().unwrap().moved.len(), 1, "{idles}");
+    }
+}
+
+#[tokio::test]
+async fn a_file_is_fetched_from_the_server_when_it_is_saved() {
+    let mut running = running(true, None, PASSWORD).await;
+    running.until(mails(1)).await;
+    let key = running.scratch.store().inbox().unwrap()[0].key;
+    let account = running.account.id;
+
+    let body = running.syncer.file(account, key, 0).await.unwrap();
+    let none = running.syncer.file(account, key, 9).await.unwrap();
+
+    assert_eq!(body.unwrap(), b"Hallo eins\r\n");
+    assert_eq!(none, Err(SyncError::Gone));
 }

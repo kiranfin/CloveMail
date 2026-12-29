@@ -2,6 +2,7 @@
 
 mod action_button;
 mod address_mark;
+mod attachment_chip;
 mod avatar;
 mod banner;
 mod check_row;
@@ -45,6 +46,7 @@ mod tool_button;
 
 pub use action_button::{ActionButton, ButtonKind};
 pub use address_mark::{address_color, address_mark, symbol_glyph};
+pub use attachment_chip::AttachmentChip;
 pub use avatar::avatar;
 pub use banner::banner;
 pub use check_row::CheckRow;

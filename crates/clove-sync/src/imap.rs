@@ -2,7 +2,7 @@
 //! an answer that breaks off would otherwise look like an empty inbox, and the local mails
 //! would be thrown away.
 
-use std::time::Duration;
+use std::{future::poll_fn, pin::pin, task::Poll, time::Duration};
 
 use async_imap::imap_proto::{
     AttributeValue, Capability, MailboxDatum, Response, ResponseCode, Status,
@@ -14,6 +14,17 @@ use crate::{ConnectError, Session, connect::failure};
 
 /// How long the content of one mail may take.
 const LARGE: Duration = Duration::from_mins(5);
+
+/// What a server can do beyond the basics.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Abilities {
+    /// It tells of new mails by itself.
+    pub(crate) idle: bool,
+    /// It moves a mail in one step.
+    pub(crate) moves: bool,
+    /// It can expunge single mails.
+    pub(crate) uid_expunge: bool,
+}
 
 /// What a `FETCH` said about one mail.
 #[derive(Default)]
@@ -72,7 +83,7 @@ fn is_news(response: &Response<'_>) -> bool {
 
 impl Session {
     /// Runs a command and hands every line of the answer to `heard`.
-    async fn ask(
+    pub(crate) async fn ask(
         &mut self,
         command: &str,
         patience: Duration,
@@ -113,26 +124,38 @@ impl Session {
         Ok(take(line.parsed()))
     }
 
-    /// Whether the server can tell of new mails by itself.
-    pub(crate) async fn can_idle(&mut self) -> Result<bool, ConnectError> {
-        let mut idles = false;
-        let idle = |one: &Capability<'_>| match one {
-            Capability::Atom(name) => name.eq_ignore_ascii_case("IDLE"),
-            _ => false,
-        };
+    /// What the server can do beyond the basics. Asked once for a connection.
+    pub(crate) async fn abilities(&mut self) -> Result<Abilities, ConnectError> {
+        if let Some(known) = self.abilities {
+            return Ok(known);
+        }
+        let mut can = Abilities::default();
         self.ask("CAPABILITY", self.patience, |line| {
             if let Response::Capabilities(all) = line {
-                idles = all.iter().any(idle);
+                for one in all {
+                    if let Capability::Atom(name) = one {
+                        can.idle |= name.eq_ignore_ascii_case("IDLE");
+                        can.moves |= name.eq_ignore_ascii_case("MOVE");
+                        can.uid_expunge |= name.eq_ignore_ascii_case("UIDPLUS");
+                    }
+                }
             }
         })
         .await?;
-        Ok(idles)
+        self.abilities = Some(can);
+        Ok(can)
     }
 
-    /// Opens the inbox for reading only, and returns the mark of its numbering.
-    pub(crate) async fn examine_inbox(&mut self) -> Result<u32, ConnectError> {
+    /// Opens the inbox and returns the mark of its numbering. Only to change something is it
+    /// opened for writing.
+    pub(crate) async fn open_inbox(&mut self, to_change: bool) -> Result<u32, ConnectError> {
         let mut mark = None;
-        self.ask("EXAMINE INBOX", self.patience, |line| {
+        let command = if to_change {
+            "SELECT INBOX"
+        } else {
+            "EXAMINE INBOX"
+        };
+        self.ask(command, self.patience, |line| {
             if let Response::Data { outcome, .. } = line
                 && let Some(ResponseCode::UidValidity(value)) = &outcome.code
             {
@@ -143,10 +166,11 @@ impl Session {
         mark.ok_or(ConnectError::Refused)
     }
 
-    /// The numbers of all mails of the open folder.
+    /// The numbers of all mails of the open folder. One that is marked as deleted is on its
+    /// way out and does not count.
     pub(crate) async fn all_uids(&mut self) -> Result<Vec<u32>, ConnectError> {
         let mut uids = Vec::new();
-        self.ask("UID SEARCH ALL", self.patience, |line| {
+        self.ask("UID SEARCH UNDELETED", self.patience, |line| {
             if let Response::MailboxData(MailboxDatum::Search(found)) = line {
                 uids.extend_from_slice(found);
             }
@@ -189,16 +213,29 @@ impl Session {
         Ok(found.map(|mail| mail.data))
     }
 
-    /// Waits until the server tells of a change, or for `at_most`.
-    pub(crate) async fn idle(&mut self, at_most: Duration) -> Result<(), ConnectError> {
+    /// Waits until the server tells of a change, until `woken` is done or for `at_most`.
+    pub(crate) async fn idle(
+        &mut self,
+        at_most: Duration,
+        woken: impl Future<Output = ()>,
+    ) -> Result<(), ConnectError> {
         let sent = self.imap.run_command("IDLE").await;
         let tag = sent.map_err(|error| failure(&error))?;
         self.go_ahead().await?;
         let end = Instant::now() + at_most;
-        // Running into the end is as good a reason to look as any news.
-        while let Ok(news) = time::timeout_at(end, self.line(at_most, is_news)).await {
-            if news? {
-                break;
+        {
+            let mut news = pin!(async {
+                while !self.line(at_most, is_news).await? {}
+                Ok::<_, ConnectError>(())
+            });
+            let mut woken = pin!(woken);
+            let either = poll_fn(|cx| match woken.as_mut().poll(cx) {
+                Poll::Ready(()) => Poll::Ready(Ok(())),
+                Poll::Pending => news.as_mut().poll(cx),
+            });
+            // Running into the end is as good a reason to look as any news.
+            if let Ok(news) = time::timeout_at(end, either).await {
+                news?;
             }
         }
         let sent = self.imap.run_command_untagged("DONE").await;

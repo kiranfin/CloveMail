@@ -2,9 +2,9 @@
 
 use clove_app::{
     components::{
-        DragChip, GroupHeading, IconButton, Limits, MailLines, MailRow, NavEntry, PanelHeading,
-        Scrolled, Split, TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken,
-        tab_strip, told,
+        AttachmentChip, DragChip, GroupHeading, IconButton, Limits, MailLines, MailRow, NavEntry,
+        PanelHeading, Scrolled, Split, TabActions, TabItem, group_divider, icon, panel,
+        progress_bar, spoken, tab_strip, told,
     },
     theme,
 };
@@ -49,6 +49,7 @@ impl Showcase {
             ],
             vec![
                 block(t("Mailzeilen", "Mail rows"), mail_rows(cx), cx),
+                block(t("Anhang", "Attachment"), vec![attachment()], cx),
                 block("Tabs", vec![self.tabs(cx)], cx),
                 block(t("Flächen", "Panels"), vec![self.panels(cx)], cx),
             ],
@@ -179,6 +180,17 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
         read.into_any_element(),
         chosen.selected(true, true).into_any_element(),
     ]
+}
+
+fn attachment() -> AnyElement {
+    let chip = AttachmentChip::new(
+        "file",
+        t("Jahresabrechnung_2026.pdf", "Annual_statement_2026.pdf"),
+        "214 KB",
+        t("Anhang speichern", "Save attachment"),
+        |_, _, _| {},
+    );
+    div().child(chip).into_any_element()
 }
 
 /// A panel with rows that scroll; each row is read as one sentence.

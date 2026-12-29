@@ -18,6 +18,8 @@ use super::say;
 pub(crate) struct Mail {
     pub(crate) uid: u32,
     pub(crate) seen: bool,
+    /// Marked as deleted but not expunged yet.
+    pub(crate) deleted: bool,
     /// As `INTERNALDATE` writes it.
     pub(crate) date: String,
     pub(crate) raw: String,
@@ -30,6 +32,7 @@ impl Mail {
         Self {
             uid,
             seen: false,
+            deleted: false,
             date: date.to_string(),
             raw: format!(
                 "From: Max <max@example.org>\r\nSubject: {subject}\r\n\r\nHallo {subject}\r\n"
@@ -44,6 +47,15 @@ pub(crate) struct Inbox {
     pub(crate) uidvalidity: u32,
     pub(crate) mails: Vec<Mail>,
     pub(crate) idles: bool,
+    /// Whether it knows `MOVE` and `UIDPLUS`.
+    pub(crate) moves: bool,
+    pub(crate) uidplus: bool,
+    /// Its other folders, each with its attributes.
+    pub(crate) folders: Vec<(&'static str, String)>,
+    /// What was moved or copied, with the folder it went to.
+    pub(crate) moved: Vec<(String, Mail)>,
+    /// Says no to a command that starts like this.
+    pub(crate) refuses: Option<&'static str>,
     /// Drops the line, once, instead of answering a command that starts like this.
     pub(crate) hang_up_on: Option<&'static str>,
     /// How many mails the client was told of last.
@@ -56,6 +68,14 @@ impl Inbox {
             uidvalidity: 1,
             mails: Vec::new(),
             idles: true,
+            moves: true,
+            uidplus: true,
+            folders: vec![
+                ("\\Trash", "Papierkorb".to_owned()),
+                ("\\Archive", "Archiv".to_owned()),
+            ],
+            moved: Vec::new(),
+            refuses: None,
             hang_up_on: None,
             told: 0,
         }))
@@ -71,29 +91,85 @@ impl Inbox {
         hangs
     }
 
-    /// The whole answer to `CAPABILITY`, `EXAMINE`, `UID SEARCH` or `UID FETCH`.
+    /// The whole answer to a command.
     pub(super) fn answer(&mut self, tag: &str, command: &str) -> Vec<u8> {
         let mut answer = Vec::new();
+        if self.refuses.is_some_and(|start| command.starts_with(start)) {
+            answer.extend(format!("{tag} NO not allowed\r\n").bytes());
+            return answer;
+        }
         if command == "CAPABILITY" {
-            let idle = if self.idles { " IDLE" } else { "" };
-            answer.extend(format!("* CAPABILITY IMAP4rev1{idle}\r\n").bytes());
-        } else if command == "EXAMINE INBOX" {
+            let known = [
+                (self.idles, " IDLE"),
+                (self.moves, " MOVE"),
+                (self.uidplus, " UIDPLUS"),
+            ];
+            let known: String = known
+                .iter()
+                .filter_map(|&(has, name)| has.then_some(name))
+                .collect();
+            answer.extend(format!("* CAPABILITY IMAP4rev1{known}\r\n").bytes());
+        } else if command == "EXAMINE INBOX" || command == "SELECT INBOX" {
             let mark = self.uidvalidity;
             answer.extend(format!("* {} EXISTS\r\n", self.mails.len()).bytes());
             answer.extend(format!("* OK [UIDVALIDITY {mark}] valid\r\n").bytes());
-        } else if command == "UID SEARCH ALL" {
+        } else if command == "UID SEARCH UNDELETED" {
             self.told = self.mails.len();
-            let uids: Vec<_> = self.mails.iter().map(|m| format!(" {}", m.uid)).collect();
+            let there = self.mails.iter().filter(|m| !m.deleted);
+            let uids: Vec<_> = there.map(|m| format!(" {}", m.uid)).collect();
             answer.extend(format!("* SEARCH{}\r\n", uids.concat()).bytes());
         } else if let Some(asked) = command.strip_prefix("UID FETCH ") {
             let (set, items) = asked.split_once(' ').unwrap();
             self.fetch(set, items, &mut answer);
-        } else {
+        } else if !self.change(command, &mut answer) {
             answer.extend(format!("{tag} BAD unknown command\r\n").bytes());
             return answer;
         }
         answer.extend(format!("{tag} OK done\r\n").bytes());
         answer
+    }
+
+    /// The commands that change something. `false` for any other.
+    fn change(&mut self, command: &str, answer: &mut Vec<u8>) -> bool {
+        let words: Vec<&str> = command.splitn(4, ' ').collect();
+        match words.as_slice() {
+            ["LIST", ..] => {
+                for (attributes, name) in &self.folders {
+                    let line = format!("* LIST ({attributes}) \"/\" \"{name}\"\r\n");
+                    answer.extend(line.bytes());
+                }
+            }
+            ["CREATE", name] => {
+                let name = name.trim_matches('"').to_owned();
+                self.folders.push(("", name));
+            }
+            ["UID", "STORE", uid, change] => {
+                let on = change.starts_with('+');
+                for mail in self.mails.iter_mut().filter(|m| m.uid.to_string() == *uid) {
+                    if change.contains("Seen") {
+                        mail.seen = on;
+                    } else {
+                        mail.deleted = on;
+                    }
+                }
+            }
+            ["UID", "MOVE" | "COPY", uid, folder] => {
+                let folder = folder.trim_matches('"').to_owned();
+                if let Some(at) = self.mails.iter().position(|m| m.uid.to_string() == *uid) {
+                    let mail = self.mails[at].clone();
+                    self.moved.push((folder, mail));
+                    if words[1] == "MOVE" {
+                        self.mails.remove(at);
+                    }
+                }
+            }
+            ["UID", "EXPUNGE", uid] => {
+                self.mails
+                    .retain(|m| !(m.deleted && m.uid.to_string() == *uid));
+            }
+            _ => return false,
+        }
+        true
     }
 
     fn fetch(&self, set: &str, items: &str, answer: &mut Vec<u8>) {

@@ -1,12 +1,14 @@
 //! Every text the user can read, in one place.
 
 mod account;
+mod actions;
 mod inbox;
 mod reader;
 mod sync;
 mod text;
 
 pub use account::*;
+pub use actions::*;
 pub use inbox::*;
 pub use reader::*;
 pub use sync::*;

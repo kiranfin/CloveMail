@@ -5,7 +5,9 @@ use std::{
     time::Duration,
 };
 
-use clove_core::mail::{Message, Tls};
+use clove_core::mail::{Action, Message, Tls};
+
+use clove_core::mail::FolderRole;
 
 use super::*;
 use crate::{
@@ -47,6 +49,10 @@ impl Setup {
 
     /// Connects anew and looks once.
     async fn look(&mut self) -> Result<usize, SyncError> {
+        self.take_look().await.map(|look| look.mails)
+    }
+
+    async fn take_look(&mut self) -> Result<Look, SyncError> {
         let connector = connector(Duration::from_secs(10));
         let settings = account(self.port, Tls::Direct);
         let mut session = connector.connect(&settings, &PASSWORD.into()).await?;
@@ -65,6 +71,27 @@ impl Setup {
         let mails = self.store.inbox().unwrap().into_iter();
         let whole = mails.map(|mail| self.store.message(mail.key).unwrap());
         whole.map(Option::unwrap).collect()
+    }
+
+    /// Does with the mail of this subject what the user would.
+    fn does(&mut self, subject: &str, action: Action) {
+        let mut mails = self.local().into_iter();
+        let mail = mails.find(|mail| mail.envelope.subject == subject).unwrap();
+        self.store.apply(mail.key, action).unwrap();
+    }
+
+    fn waiting(&mut self) -> usize {
+        let folder = self.store.folder(self.account, FolderRole::Inbox, "INBOX");
+        let folder = folder.unwrap().id;
+        self.store.pending_actions(folder).unwrap().len()
+    }
+
+    fn moved(&self) -> Vec<(String, u32)> {
+        let server = self.server();
+        let moved = server.moved.iter();
+        moved
+            .map(|(folder, mail)| (folder.clone(), mail.uid))
+            .collect()
     }
 
     fn subjects(&self) -> Vec<String> {
@@ -174,4 +201,94 @@ async fn what_broke_off_is_loaded_the_next_time() {
     setup.look().await.unwrap();
 
     assert_eq!(setup.local()[0].preview, "Hallo eins");
+}
+
+#[tokio::test]
+async fn what_the_user_did_reaches_the_server() {
+    let mails = [
+        Mail::new(1, "eins"),
+        Mail::new(2, "zwei"),
+        Mail::new(3, "drei"),
+    ];
+    let mut setup = Setup::new(mails).await;
+    setup.look().await.unwrap();
+
+    setup.does("eins", Action::Trash);
+    setup.does("zwei", Action::Archive);
+    setup.does("drei", Action::SetSeen(true));
+    assert_eq!(setup.look().await, Ok(1));
+
+    let moved = setup.moved();
+    assert_eq!(
+        moved,
+        [("Papierkorb".to_owned(), 1), ("Archiv".to_owned(), 2)]
+    );
+    assert!(setup.server().mails[0].seen);
+    assert_eq!(setup.subjects(), ["drei"]);
+    assert_eq!(setup.waiting(), 0);
+}
+
+#[tokio::test]
+async fn a_change_waits_while_the_line_is_down() {
+    let mut setup = Setup::new([Mail::new(1, "eins")]).await;
+    setup.look().await.unwrap();
+    setup.does("eins", Action::Trash);
+
+    setup.server().hang_up_on = Some("UID MOVE");
+    assert_eq!(setup.look().await, Err(ConnectError::Lost.into()));
+    assert_eq!(setup.waiting(), 1);
+    assert_eq!(setup.local().len(), 0);
+
+    assert_eq!(setup.look().await, Ok(0));
+    assert_eq!(setup.moved().len(), 1);
+    assert_eq!(setup.waiting(), 0);
+}
+
+#[tokio::test]
+async fn a_refused_change_is_dropped_and_the_mail_comes_back() {
+    let mut setup = Setup::new([Mail::new(1, "eins")]).await;
+    setup.look().await.unwrap();
+    setup.does("eins", Action::Trash);
+    setup.server().refuses = Some("UID MOVE");
+
+    let look = setup.take_look().await.unwrap();
+
+    assert_eq!((look.mails, look.refused), (1, 1));
+    assert_eq!(setup.subjects(), ["eins"]);
+    assert_eq!(setup.waiting(), 0);
+}
+
+#[tokio::test]
+async fn a_server_without_move_gets_a_copy_and_loses_only_that_original() {
+    for uidplus in [true, false] {
+        let mut left = Mail::new(2, "zwei");
+        left.deleted = true;
+        let mut setup = Setup::new([Mail::new(1, "eins"), left]).await;
+        {
+            let mut server = setup.server();
+            server.moves = false;
+            server.uidplus = uidplus;
+        }
+        setup.look().await.unwrap();
+        setup.does("eins", Action::Trash);
+
+        assert_eq!(setup.look().await, Ok(0), "{uidplus}");
+
+        assert_eq!(setup.moved(), [("Papierkorb".to_owned(), 1)]);
+        let kept = if uidplus { 1 } else { 2 };
+        assert_eq!(setup.server().mails.len(), kept, "{uidplus}");
+    }
+}
+
+#[tokio::test]
+async fn a_missing_archive_is_made() {
+    let mut setup = Setup::new([Mail::new(1, "eins")]).await;
+    setup.server().folders.clear();
+    setup.look().await.unwrap();
+    setup.does("eins", Action::Archive);
+
+    setup.look().await.unwrap();
+
+    assert_eq!(setup.server().folders[0].1, "Archive");
+    assert_eq!(setup.moved(), [("Archive".to_owned(), 1)]);
 }

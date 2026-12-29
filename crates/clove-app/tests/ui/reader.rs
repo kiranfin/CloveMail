@@ -22,7 +22,7 @@ fn add(app: &mut App<'_>, address: &str) {
 }
 
 /// Puts one mail into the inbox of the first account and returns its key.
-fn arrives(world: &World, uid: u32, html: Option<&str>) -> MessageKey {
+pub fn arrives(world: &World, uid: u32, html: Option<&str>) -> MessageKey {
     let mut store = world.mail_store();
     let folder = store.folder(AccountId(1), FolderRole::Inbox, "INBOX");
     let new = NewMessage {
@@ -53,19 +53,19 @@ fn save(store: &mut MailStore, key: MessageKey, html: &str) {
 }
 
 /// The app with an address whose inbox is listed.
-fn started<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+pub fn started<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
     app
 }
 
-fn open_inbox(app: &mut App<'_>, world: &World) {
+pub fn open_inbox(app: &mut App<'_>, world: &World) {
     world.servers.tell(1, SyncState::UpToDate { mails: 1 });
     app.settle();
     app.click("nav-inbox");
 }
 
-fn pick(app: &mut App<'_>, key: MessageKey) {
+pub fn pick(app: &mut App<'_>, key: MessageKey) {
     app.click(("mail", u64::try_from(key.0).unwrap()));
 }
 

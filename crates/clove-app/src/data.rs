@@ -25,6 +25,13 @@ pub fn database_file() -> PathBuf {
         .join("mail.db")
 }
 
+/// Where saving a file starts.
+#[must_use]
+pub fn downloads_folder() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .map_or_else(data_folder, |home| PathBuf::from(home).join("Downloads"))
+}
+
 /// What passwords are saved under. A run on another data folder keeps its own, so that it
 /// cannot change the ones of the installed app.
 #[must_use]

@@ -3,27 +3,25 @@
 
 use std::{
     collections::HashMap,
-    convert::Infallible,
     path::{Path, PathBuf},
     rc::Rc,
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use clove_core::mail::{Account, AccountId, MessageKey};
-use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{
     runtime,
     sync::{
+        Notify,
         mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
         oneshot,
     },
     task::{JoinHandle, LocalSet, spawn_local},
-    time,
 };
 
-use crate::{ConnectError, Connector, Session, SyncError, load::fetch_one, pass::pass};
+use crate::{ConnectError, Connector, Session, SyncError, follow::follow, load};
 
 /// What the sync of an account is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +40,9 @@ pub enum SyncState {
         /// How many mails it has.
         mails: usize,
     },
+    /// Up to date, but the server would not take so many of the user's changes. The mails
+    /// are shown as it has them.
+    Refused(usize),
     /// It stopped. Except after a rejected login it tries again by itself.
     Failed(SyncError),
 }
@@ -83,11 +84,10 @@ const PACE: Pace = Pace {
     retry: Duration::from_secs(30),
 };
 
-/// How often the wait after a failure doubles.
-const DOUBLINGS: u32 = 4;
-
 /// Says once how the loading of one mail went.
 pub type Loaded = oneshot::Receiver<Result<(), SyncError>>;
+/// Brings one file of a mail, or why there is none.
+pub type Fetched = oneshot::Receiver<Result<Vec<u8>, SyncError>>;
 
 enum Order {
     Watch(Box<Account>, SecretString),
@@ -96,6 +96,12 @@ enum Order {
         MessageKey,
         oneshot::Sender<Result<(), SyncError>>,
     ),
+    File(
+        AccountId,
+        (MessageKey, u32),
+        oneshot::Sender<Result<Vec<u8>, SyncError>>,
+    ),
+    Push(AccountId),
     Forget(AccountId),
 }
 
@@ -104,6 +110,8 @@ pub(crate) struct Watched {
     pub(crate) account: Account,
     pub(crate) password: SecretString,
     pub(crate) task: JoinHandle<()>,
+    /// Ends its waiting, so that what the user did is sent at once.
+    wake: Rc<Notify>,
 }
 
 /// Sends orders to the sync thread, which ends when this is dropped.
@@ -116,7 +124,7 @@ pub(crate) struct Surroundings {
     database: PathBuf,
     /// `None` trusts what Windows trusts.
     connector: Option<Connector>,
-    pace: Pace,
+    pub(crate) pace: Pace,
     events: EventSender,
 }
 
@@ -158,6 +166,19 @@ impl Syncer {
         answer
     }
 
+    /// Fetches the file in one part of a mail.
+    #[must_use]
+    pub fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::File(account, (key, part), done));
+        answer
+    }
+
+    /// Says that changes wait in the database for the server of an account.
+    pub fn push(&self, account: AccountId) {
+        self.order(Order::Push(account));
+    }
+
     /// Stops watching an account.
     pub fn forget(&self, account: AccountId) {
         self.order(Order::Forget(account));
@@ -184,21 +205,41 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
     while let Some(order) = orders.recv().await {
         match order {
             Order::Watch(account, password) => {
+                let wake = Rc::default();
                 let task = follow(
                     Rc::clone(&surroundings),
                     (*account).clone(),
                     password.clone(),
+                    Rc::clone(&wake),
                 );
                 let new = Watched {
                     task: spawn_local(task),
                     account: *account,
                     password,
+                    wake,
                 };
                 if let Some(old) = watched.insert(new.account.id, new) {
                     old.task.abort();
                 }
             }
-            Order::Load(id, key, done) => fetch_one(&surroundings, watched.get(&id), key, done),
+            Order::Load(id, key, done) => {
+                let around = Rc::clone(&surroundings);
+                load::beside(watched.get(&id), done, |account, password| {
+                    load::content(around, account, password, key)
+                });
+            }
+            Order::File(id, which, done) => {
+                let around = Rc::clone(&surroundings);
+                load::beside(watched.get(&id), done, |account, password| {
+                    load::file(around, account, password, which)
+                });
+            }
+            // A change made before the watching started is sent by its first look.
+            Order::Push(id) => {
+                if let Some(one) = watched.get(&id) {
+                    one.wake.notify_one();
+                }
+            }
             Order::Forget(id) => {
                 if let Some(old) = watched.remove(&id) {
                     old.task.abort();
@@ -229,59 +270,9 @@ impl Surroundings {
         &self.database
     }
 
-    fn report(&self, account: AccountId, state: SyncState) {
+    pub(crate) fn report(&self, account: AccountId, state: SyncState) {
         // Nobody listens any more once the window is closed.
         let _ = self.events.send(SyncEvent { account, state });
-    }
-}
-
-/// Watches one account for good, starting over after failures.
-async fn follow(surroundings: Rc<Surroundings>, account: Account, password: SecretString) {
-    let id = account.id;
-    let mut failures = 0;
-    loop {
-        let Err(error) = watch(&surroundings, &account, &password, &mut failures).await;
-        tracing::warn!(account = id.0, %error, "the sync stopped");
-        surroundings.report(id, SyncState::Failed(error));
-        // Trying a wrong password again and again can lock the account.
-        if error == SyncError::Connect(ConnectError::Rejected) {
-            return;
-        }
-        let wait = surroundings.pace.retry * 2_u32.pow(failures.min(DOUBLINGS));
-        failures += 1;
-        time::sleep(wait).await;
-    }
-}
-
-fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX))
-}
-
-/// One connection, used until it fails.
-async fn watch(
-    surroundings: &Surroundings,
-    account: &Account,
-    password: &SecretString,
-    failures: &mut u32,
-) -> Result<Infallible, SyncError> {
-    let id = account.id;
-    surroundings.report(id, SyncState::Connecting);
-    let mut store = MailStore::open(&surroundings.database)?;
-    let mut session = surroundings.session(account, password).await?;
-    let idles = session.can_idle().await?;
-    loop {
-        let mut progress = |done, total| {
-            surroundings.report(id, SyncState::Fetching { done, total });
-        };
-        let mails = pass(&mut session, &mut store, id, now(), &mut progress).await?;
-        surroundings.report(id, SyncState::UpToDate { mails });
-        *failures = 0;
-        if idles {
-            session.idle(surroundings.pace.idle).await?;
-        } else {
-            time::sleep(surroundings.pace.poll).await;
-        }
     }
 }
 

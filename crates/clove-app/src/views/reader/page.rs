@@ -113,7 +113,7 @@ impl Reader {
             let text = strings::OPEN_ORIGINAL.get();
             let hint = strings::OPEN_ORIGINAL_HINT.get();
             let button = TextButton::new("open-original", text, hint, open).icon("external");
-            div().flex().child(button)
+            div().child(button)
         });
         let trouble = self
             .trouble
@@ -135,7 +135,16 @@ impl Reader {
             .children(web_line(opened, cx))
             .children(trouble)
             .child(body(opened, cx))
-            .children(original)
+            .children(self.saving_line(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(8.))
+                    .children(Self::chips(&opened.letter.files, cx))
+                    .children(original),
+            )
             .into_any_element()
     }
 

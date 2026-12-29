@@ -8,7 +8,8 @@ use std::{
 
 use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
 use clove_sync::{
-    ConnectError, Connector, Events, Loaded, SecretString, Syncer, Vault, VaultError, WebPicture,
+    ConnectError, Connector, Events, Fetched, Loaded, SecretString, Syncer, Vault, VaultError,
+    WebPicture,
 };
 
 /// Mail servers and saved passwords.
@@ -57,6 +58,12 @@ pub trait Servers: Send + Sync {
 
     /// Fetches the content of a mail of a watched account into the database.
     fn load(&self, account: AccountId, key: MessageKey) -> Loaded;
+
+    /// Says that changes wait in the database for the server of an account.
+    fn push(&self, account: AccountId);
+
+    /// Fetches the file in one part of a mail.
+    fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched;
 
     /// Fetches pictures from the web, only ever after a click. May take long, so it is not
     /// for the window thread.
@@ -123,6 +130,14 @@ impl Servers for Live {
 
     fn load(&self, account: AccountId, key: MessageKey) -> Loaded {
         self.syncer.load(account, key)
+    }
+
+    fn push(&self, account: AccountId) {
+        self.syncer.push(account);
+    }
+
+    fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched {
+        self.syncer.file(account, key, part)
     }
 
     fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {

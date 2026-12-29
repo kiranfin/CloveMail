@@ -1,5 +1,6 @@
 //! Moving through the list with the keyboard.
 
+use clove_core::mail::Action;
 use gpui_kit::{Context, KeyDownEvent, ScrollStrategy, Window};
 
 use super::{Inbox, Load};
@@ -24,7 +25,26 @@ fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
 }
 
 impl Inbox {
+    /// The keys that do something with the picked mail. `false` for any other.
+    fn on_action_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        if event.keystroke.modifiers.modified() {
+            return false;
+        }
+        match event.keystroke.key.as_str() {
+            "e" => self.act(Action::Archive, cx),
+            "delete" => self.act(Action::Trash, cx),
+            "u" => self.toggle_seen(cx),
+            _ => return false,
+        }
+        true
+    }
+
     pub(super) fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        // A key that is held must not sweep the list away.
+        if !event.is_held && self.on_action_key(event, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let Load::Ready(mails) = &self.load else {
             return;
         };

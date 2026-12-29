@@ -5,8 +5,8 @@ use std::{collections::HashMap, sync::Mutex};
 use clove_app::services::Servers;
 use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
 use clove_sync::{
-    ConnectError, EventSender, Events, Loaded, SecretString, SyncError, SyncEvent, SyncState,
-    VaultError, WebPicture,
+    ConnectError, EventSender, Events, Fetched, Loaded, SecretString, SyncError, SyncEvent,
+    SyncState, VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -37,6 +37,12 @@ pub struct FakeServers {
     pub load_fails: Mutex<Option<SyncError>>,
     /// What puts the content into the database, as the sync would.
     pub delivers: Mutex<Option<Delivery>>,
+    /// Each time an account was told that changes wait.
+    pub pushed: Mutex<Vec<i64>>,
+    /// Each file that was asked for, by mail and part.
+    pub files_asked: Mutex<Vec<(i64, u32)>>,
+    /// What every file holds, unless fetching it shall fail.
+    pub file_fails: Mutex<Option<SyncError>>,
     /// Each time pictures were asked for, with their addresses.
     pub pictures_asked: Mutex<Vec<Vec<String>>>,
     /// Where the window that runs listens.
@@ -125,6 +131,19 @@ impl Servers for FakeServers {
             deliver(key);
         }
         done.send(outcome.map_or(Ok(()), Err)).unwrap();
+        answer
+    }
+
+    fn push(&self, account: AccountId) {
+        self.pushed.lock().unwrap().push(account.0);
+    }
+
+    fn file(&self, _: AccountId, key: MessageKey, part: u32) -> Fetched {
+        self.files_asked.lock().unwrap().push((key.0, part));
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let outcome = *self.file_fails.lock().unwrap();
+        done.send(outcome.map_or_else(|| Ok(b"content".to_vec()), Err))
+            .unwrap();
         answer
     }
 

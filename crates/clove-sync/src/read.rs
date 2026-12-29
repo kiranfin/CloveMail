@@ -111,6 +111,24 @@ fn inline_pictures(message: &Message<'_>) -> Vec<InlinePicture> {
     pictures.collect()
 }
 
+/// The file in `part` of a whole mail, as it was before it was encoded for the mail.
+pub(crate) fn file(raw: &[u8], part: u32) -> Option<Vec<u8>> {
+    let message = MessageParser::default().parse(raw)?;
+    Some(message.part(part)?.decoded().into_owned())
+}
+
+/// A picture the HTML shows in its place is not listed as a file too.
+fn shown_inside(part: &MessagePart<'_>, html: Option<&str>) -> bool {
+    let attached = part
+        .content_disposition()
+        .is_some_and(|how| how.ctype().eq_ignore_ascii_case("attachment"));
+    let named = part.content_id().zip(html).is_some_and(|(id, html)| {
+        let id = id.trim_matches(['<', '>']);
+        html.contains(&format!("cid:{id}"))
+    });
+    named && !attached
+}
+
 /// The content of a whole mail. One that cannot be read is empty, not missing, so that it is
 /// not asked for again and again.
 pub(crate) fn content(raw: &[u8]) -> Content {
@@ -127,8 +145,10 @@ pub(crate) fn content(raw: &[u8]) -> Content {
         (None, Some(html)) => preview(&mail_html::parse(html).text()),
         (None, None) => String::new(),
     };
+    let files = message.attachments();
+    let files = files.filter(|part| !shown_inside(part, body.html.as_deref()));
     Content {
-        attachments: message.attachments().map(attachment).collect(),
+        attachments: files.map(attachment).collect(),
         preview: words,
         body,
     }
@@ -192,8 +212,21 @@ mod tests {
         let pictures = content(raw.as_bytes()).body.pictures;
 
         assert_eq!(pictures.len(), 1);
+        assert_eq!(
+            content(raw.as_bytes()).attachments.len(),
+            1,
+            "the logo is no file"
+        );
         assert_eq!(pictures[0].id, "logo@x");
         assert_eq!(pictures[0].data, [0x89, b'P', b'N', b'G']);
+    }
+
+    #[test]
+    fn a_file_comes_out_of_its_part_as_it_was() {
+        let part = content(MAIL.as_bytes()).attachments[0].part;
+
+        assert_eq!(file(MAIL.as_bytes(), part).unwrap(), b"12345");
+        assert_eq!(file(MAIL.as_bytes(), 99), None);
     }
 
     #[test]

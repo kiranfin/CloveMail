@@ -3,6 +3,7 @@
 mod addresses;
 mod menus;
 mod preferences;
+mod toolbar;
 
 use std::sync::Arc;
 

@@ -1,16 +1,13 @@
-//! The menus of the title line and the toolbar with its own.
+//! The menus of the title line and of the design button.
 
 use std::rc::Rc;
 
 use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion};
-use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Styled as _, WeakEntity, Window, div, px,
-};
+use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
 use super::{Shell, ToggleSidebar};
 use crate::{
-    components::{MenuItem, MenuLine, MenuTitle, OpenMenu, ToolButton},
+    components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
     strings,
 };
 
@@ -27,22 +24,22 @@ pub(super) enum Which {
 pub(super) struct Opened {
     menu: Option<(Which, OpenMenu)>,
     /// The title that was open when the pointer went down on it; its click closes.
-    pressed: Option<Which>,
+    pub(super) pressed: Option<Which>,
 }
 
 impl Opened {
-    fn which(&self) -> Option<Which> {
+    pub(super) fn which(&self) -> Option<Which> {
         self.menu.as_ref().map(|(which, _)| *which)
     }
 
-    fn element(&self, which: Which) -> Option<AnyElement> {
+    pub(super) fn element(&self, which: Which) -> Option<AnyElement> {
         let menu = self.menu.as_ref().filter(|(open, _)| *open == which);
         menu.map(|(_, menu)| menu.element())
     }
 }
 
 /// A handler that calls `act` on the shell, if it still exists.
-fn on_shell(
+pub(super) fn on_shell(
     shell: &WeakEntity<Shell>,
     act: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
 ) -> impl Fn(&mut Window, &mut App) + 'static {
@@ -91,7 +88,7 @@ impl Shell {
         title.into_any_element()
     }
 
-    fn click_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn click_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
         if self.opened.pressed.take() == Some(which) {
             self.opened.menu = None;
             cx.notify();
@@ -210,39 +207,5 @@ impl Shell {
             MenuLine::Submenu(strings::MOOD.into(), Rc::from(moods)),
             MenuLine::Submenu(strings::SCHEME.into(), Rc::from(schemes)),
         ]
-    }
-
-    /// The line below the title bar, with the button that changes the look.
-    pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let shell = cx.entity().downgrade();
-        let press = on_shell(&shell, |this, _, _| {
-            this.opened.pressed = this.opened.which().filter(|&open| open == Which::Design);
-        });
-        let click = on_shell(&shell, |this, window, cx| {
-            this.click_menu(Which::Design, window, cx);
-        });
-        let button = ToolButton::new("design", "look", strings::DESIGN, move |_, window, cx| {
-            click(window, cx);
-        })
-        .switched_on(self.opened.which() == Some(Which::Design));
-        let menu = self
-            .opened
-            .element(Which::Design)
-            .map(|menu| div().absolute().right_0().top(px(32.)).child(menu));
-        div()
-            .h(px(40.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_end()
-            .px(px(8.))
-            .child(
-                div()
-                    .relative()
-                    .capture_any_mouse_down(move |_, window, cx| press(window, cx))
-                    .child(button)
-                    .children(menu),
-            )
-            .into_any_element()
     }
 }

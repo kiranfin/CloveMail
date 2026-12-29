@@ -30,7 +30,8 @@ impl Inbox {
     /// What went wrong with the listed addresses, a line for each.
     fn failures(&self) -> Vec<SharedString> {
         let failed = self.shown().filter_map(|(account, state)| {
-            let state = state.filter(|state| matches!(state, SyncState::Failed(_)))?;
+            let wrong = |s: &SyncState| matches!(s, SyncState::Failed(_) | SyncState::Refused(_));
+            let state = state.filter(wrong)?;
             let status = sync_status(Some(state));
             Some(format!("{}: {status}", account.settings.name).into())
         });
@@ -39,8 +40,12 @@ impl Inbox {
 
     /// Whether mails of a listed address may still arrive.
     fn under_way(&self) -> bool {
-        self.shown()
-            .any(|(_, state)| !matches!(state, Some(SyncState::UpToDate { .. })))
+        self.shown().any(|(_, state)| {
+            !matches!(
+                state,
+                Some(SyncState::UpToDate { .. } | SyncState::Refused(_))
+            )
+        })
     }
 
     /// What to show while there is no row, `None` if there are rows.
@@ -75,7 +80,10 @@ impl Inbox {
 
     /// A line above the mails while an address among them cannot be fetched.
     pub(super) fn trouble(&self, cx: &App) -> Option<AnyElement> {
-        let failures = self.failures();
+        let mut failures = self.failures();
+        if self.not_saved {
+            failures.push(strings::ACTION_FAILED.into());
+        }
         if failures.is_empty() {
             return None;
         }

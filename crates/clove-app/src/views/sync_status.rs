@@ -14,6 +14,7 @@ fn failed(error: SyncError) -> String {
         }
         SyncError::Database => strings::SYNC_DATABASE.into(),
         SyncError::NoPassword => strings::NO_SAVED_PASSWORD.into(),
+        SyncError::Gone => strings::MAIL_GONE.into(),
     }
 }
 
@@ -28,6 +29,7 @@ pub(super) fn sync_status(state: Option<SyncState>) -> String {
         Some(SyncState::UpToDate { mails: 0 }) => strings::NO_MAILS.into(),
         Some(SyncState::UpToDate { mails: 1 }) => strings::ONE_MAIL.into(),
         Some(SyncState::UpToDate { mails }) => format!("{mails} {}", strings::MAILS),
+        Some(SyncState::Refused(_)) => strings::CHANGE_REFUSED.into(),
         Some(SyncState::Failed(error)) => failed(error),
     }
 }

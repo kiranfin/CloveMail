@@ -2,9 +2,9 @@
 //! and at the right when it came and to which address.
 
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, Rgba, SharedString, Styled as _, Svg, Window, base::Button,
-    div, prelude::FluentBuilder as _, px,
+    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba, SharedString, Styled as _,
+    Svg, Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{shown::shown, spoken::spoken};
@@ -14,6 +14,7 @@ use crate::theme::{self, Palette};
 pub const MAIL_ROW: f32 = 48.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 
 /// What a row says. Sender and subject come from strangers and are cleaned before they are
 /// drawn.
@@ -42,6 +43,7 @@ pub struct MailRow {
     /// Whether the keys of the list are on it.
     cursor: bool,
     on_click: ClickHandler,
+    on_menu: Option<MenuHandler>,
 }
 
 impl MailRow {
@@ -60,7 +62,18 @@ impl MailRow {
             selected: false,
             cursor: false,
             on_click: Box::new(on_click),
+            on_menu: None,
         }
+    }
+
+    /// Called when the right button goes down, with the place for the menu.
+    #[must_use]
+    pub fn on_menu(
+        mut self,
+        on_menu: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_menu = Some(Box::new(on_menu));
+        self
     }
 
     /// Marks it as not read yet; `word` is what a screen reader says for that.
@@ -133,6 +146,17 @@ fn dot(unread: bool, c: &Palette) -> Div {
         .when(unread, |this| this.bg(c.accent))
 }
 
+fn on_right_click(row: Button, on_menu: MenuHandler) -> Button {
+    row.on_mouse_down(
+        MouseButton::Right,
+        move |event: &MouseDownEvent, window, cx| {
+            // The row must not take the keyboard from the menu it opens.
+            window.prevent_default();
+            on_menu(event.position, window, cx);
+        },
+    )
+}
+
 impl RenderOnce for MailRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = theme::current(cx);
@@ -166,6 +190,7 @@ impl RenderOnce for MailRow {
             .hover(move |style| style.bg(if selected { c.selection } else { c.control }))
             .when(selected, |this| this.bg(c.selection))
             .on_click(self.on_click)
+            .when_some(self.on_menu, on_right_click)
             .child(dot)
             .child(div().ml(px(5.)).mr(px(11.)).child(self.mark))
             .child(text)
