@@ -9,6 +9,7 @@ mod inline;
 mod limits;
 mod style;
 mod table;
+mod text;
 mod walk;
 
 #[cfg(test)]

@@ -1,0 +1,228 @@
+//! A mail as it is listed and kept, and what can be done with it.
+
+use std::{cmp::Ordering, fmt};
+
+use super::{AccountId, Mailbox};
+
+/// Which folder of which account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FolderId(pub i64);
+
+/// Which mail in the local store. The server's own number can change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct MessageKey(pub i64);
+
+/// The folders that are used: the inbox is shown, the others are where mails move to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FolderRole {
+    /// Where mails arrive.
+    Inbox,
+    /// Deleted mails.
+    Trash,
+    /// Mails put away.
+    Archive,
+}
+
+/// What the server remembers about a mail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Flags {
+    /// It was read.
+    pub seen: bool,
+    /// It was starred.
+    pub flagged: bool,
+    /// It was replied to.
+    pub answered: bool,
+}
+
+/// What the user does with a mail. Deleting only ever moves to the trash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Mark as read or as unread.
+    SetSeen(bool),
+    /// Move to the archive.
+    Archive,
+    /// Move to the trash.
+    Trash,
+}
+
+impl Action {
+    /// Where the mail goes, if it moves.
+    #[must_use]
+    pub const fn moves_to(self) -> Option<FolderRole> {
+        match self {
+            Self::SetSeen(_) => None,
+            Self::Archive => Some(FolderRole::Archive),
+            Self::Trash => Some(FolderRole::Trash),
+        }
+    }
+
+    /// The flags after it.
+    #[must_use]
+    pub const fn flags_after(self, flags: Flags) -> Flags {
+        match self {
+            Self::SetSeen(seen) => Flags { seen, ..flags },
+            Self::Archive | Self::Trash => flags,
+        }
+    }
+}
+
+/// What a mail says about itself. Names and subject are cleaned before they get here.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Envelope {
+    /// Its `Message-ID`, to group conversations later.
+    pub message_id: Option<String>,
+    /// The `Message-ID` it replies to.
+    pub in_reply_to: Option<String>,
+    /// The sender.
+    pub from: Mailbox,
+    /// Recipients.
+    pub to: Vec<Mailbox>,
+    /// Recipients of a copy.
+    pub cc: Vec<Mailbox>,
+    /// The subject, empty if there is none.
+    pub subject: String,
+    /// When the server received it, in seconds since 1970. The date the sender writes can
+    /// say anything.
+    pub received: i64,
+    /// Size on the server, in bytes.
+    pub size: u32,
+}
+
+impl fmt::Debug for Envelope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Envelope")
+            .field("received", &self.received)
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A file that came with a mail.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Attachment {
+    /// A safe file name.
+    pub name: String,
+    /// Its media type, such as `application/pdf`.
+    pub media_type: String,
+    /// Size in bytes.
+    pub size: u64,
+    /// Which part of the mail holds it.
+    pub part: u32,
+}
+
+impl fmt::Debug for Attachment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Attachment")
+            .field("size", &self.size)
+            .field("part", &self.part)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A mail of the local store.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Message {
+    /// Which one.
+    pub key: MessageKey,
+    /// Of which address.
+    pub account: AccountId,
+    /// In which folder.
+    pub folder: FolderId,
+    /// The server's number for it in that folder.
+    pub uid: u32,
+    /// What it says about itself.
+    pub envelope: Envelope,
+    /// What happened to it.
+    pub flags: Flags,
+    /// Its first words.
+    pub preview: String,
+    /// Whether files came with it.
+    pub has_attachments: bool,
+}
+
+impl fmt::Debug for Message {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Message")
+            .field("key", &self.key)
+            .field("account", &self.account)
+            .field("uid", &self.uid)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The order of the bundled inbox: the newest first, whatever the address. Mails of the same
+/// second keep a fixed order, so that the list does not jump.
+#[must_use]
+pub fn inbox_order(a: &Message, b: &Message) -> Ordering {
+    (b.envelope.received, b.key).cmp(&(a.envelope.received, a.key))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mail(key: i64, account: i64, received: i64) -> Message {
+        Message {
+            key: MessageKey(key),
+            account: AccountId(account),
+            folder: FolderId(1),
+            uid: 1,
+            envelope: Envelope {
+                subject: "secret".to_owned(),
+                received,
+                ..Envelope::default()
+            },
+            flags: Flags::default(),
+            preview: "secret".to_owned(),
+            has_attachments: false,
+        }
+    }
+
+    #[test]
+    fn the_bundled_inbox_shows_the_newest_first_across_addresses() {
+        let mut mails = [
+            mail(1, 1, 100),
+            mail(2, 2, 300),
+            mail(3, 1, 200),
+            mail(4, 2, 200),
+        ];
+
+        mails.sort_by(inbox_order);
+
+        assert_eq!(mails.map(|m| m.key.0), [2, 4, 3, 1]);
+    }
+
+    #[test]
+    fn marking_changes_only_the_read_flag_and_moving_none() {
+        let flags = Flags {
+            flagged: true,
+            ..Flags::default()
+        };
+
+        assert_eq!(
+            Action::SetSeen(true).flags_after(flags),
+            Flags {
+                seen: true,
+                ..flags
+            }
+        );
+        assert_eq!(Action::Trash.flags_after(flags), flags);
+        assert_eq!(Action::SetSeen(true).moves_to(), None);
+        assert_eq!(Action::Archive.moves_to(), Some(FolderRole::Archive));
+        assert_eq!(Action::Trash.moves_to(), Some(FolderRole::Trash));
+    }
+
+    #[test]
+    fn debug_output_says_nothing_of_the_content() {
+        let attachment = Attachment {
+            name: "secret.pdf".to_owned(),
+            media_type: "application/pdf".to_owned(),
+            size: 1,
+            part: 2,
+        };
+
+        let written = format!("{:?} {attachment:?}", mail(1, 1, 1));
+
+        assert!(!written.contains("secret"), "{written}");
+    }
+}

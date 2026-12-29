@@ -8,30 +8,6 @@ macro_rules! fixture {
     };
 }
 
-/// Every word a reader would see, links and picture words included.
-fn words(blocks: &[Block]) -> String {
-    let mut found = String::new();
-    for block in blocks {
-        match block {
-            Block::Text(paragraph) => {
-                paragraph.spans.iter().for_each(|s| found.push_str(&s.text));
-            }
-            Block::List { items, .. } => items.iter().for_each(|i| found.push_str(&words(i))),
-            Block::Quote(blocks) => found.push_str(&words(blocks)),
-            Block::Table(rows) => {
-                let cells = rows.iter().flatten();
-                cells.for_each(|c| found.push_str(&words(&c.blocks)));
-            }
-            Block::Frame(cell) => found.push_str(&words(&cell.blocks)),
-            Block::Picture(picture) => found.push_str(&picture.alt),
-            Block::Button(button) => found.push_str(&button.label),
-            Block::Rule => {}
-        }
-        found.push('\n');
-    }
-    found
-}
-
 fn assert_in_order(text: &str, expected: &[&str]) {
     let mut rest = text;
     for part in expected {
@@ -45,7 +21,7 @@ fn assert_in_order(text: &str, expected: &[&str]) {
 #[test]
 fn a_newsletter_keeps_its_words_in_order_and_hides_the_preview_line() {
     let mail = parse(fixture!("01-shop"));
-    let text = words(&mail.blocks);
+    let text = mail.text();
 
     assert_in_order(
         &text,
@@ -82,7 +58,7 @@ fn layouts_of_several_columns_stay_side_by_side() {
     let mail = parse(fixture!("03-columns"));
 
     assert_eq!(widest(&mail.blocks), 3);
-    assert!(words(&mail.blocks).contains("Night concert"));
+    assert!(mail.text().contains("Night concert"));
 }
 
 #[test]
@@ -102,7 +78,7 @@ fn a_link_with_a_fill_is_a_button() {
 fn only_the_web_and_addresses_can_be_linked_and_nothing_local_is_touched() {
     let mail = parse(fixture!("07-hostile-links"));
     let html = to_html(&mail);
-    let text = words(&mail.blocks);
+    let text = mail.text();
 
     assert_in_order(
         &text,
@@ -160,7 +136,7 @@ fn wrapping_tables_and_boxes_are_taken_apart() {
 
     // Only the two boxes with a width remain.
     assert!(depth(&mail.blocks) <= 6, "{:?}", mail.blocks);
-    assert!(words(&mail.blocks).contains("Deeply wrapped"));
+    assert!(mail.text().contains("Deeply wrapped"));
 }
 
 #[test]
@@ -175,12 +151,12 @@ fn every_fixture_is_read_completely() {
         let mail = parse(html);
         assert!(mail.complete && !mail.blocks.is_empty());
     }
-    let receipt = words(&parse(fixture!("04-receipt")).blocks);
+    let receipt = parse(fixture!("04-receipt")).text();
     assert_in_order(
         &receipt,
         &["Order 4711", "Fountain pen", "33,80 Euro", "here"],
     );
-    let broken = words(&parse(fixture!("09-broken")).blocks);
+    let broken = parse(fixture!("09-broken")).text();
     assert_in_order(&broken, &["Unclosed cell", "another one", "bare ampersand"]);
 }
 
@@ -188,7 +164,7 @@ fn every_fixture_is_read_completely() {
 fn line_breaks_stay_and_white_space_collapses() {
     let mail = parse("<p>  one \n\t two<br>three  </p>");
 
-    assert_eq!(words(&mail.blocks), "one two\nthree\n");
+    assert_eq!(mail.text(), "one two\nthree\n");
 }
 
 fn in_time(html: &str) -> Document {
@@ -211,7 +187,7 @@ fn nesting_without_end_comes_out_as_bare_text() {
         let mail = in_time(&html);
 
         assert!(!mail.complete);
-        assert_eq!(words(&mail.blocks), "inside\n");
+        assert_eq!(mail.text(), "inside\n");
     }
 }
 
@@ -237,14 +213,14 @@ fn cells_count_too_so_that_a_bare_table_is_cut_off() {
     let mail = in_time(&html);
 
     assert!(!mail.complete);
-    assert!(words(&mail.blocks).len() < 40_000);
+    assert!(mail.text().len() < 40_000);
 }
 
 #[test]
 fn the_words_of_missing_pictures_do_not_run_together() {
     let mail = parse(r#"<img src="file:///a" alt="one"><img src="x.png" alt="two">"#);
 
-    assert_eq!(words(&mail.blocks), "one two\n");
+    assert_eq!(mail.text(), "one two\n");
 }
 
 #[test]

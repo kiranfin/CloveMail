@@ -2,6 +2,7 @@
 
 mod accent;
 mod appearance;
+pub mod mail;
 pub mod mail_html;
 #[cfg(test)]
 mod scheme_contrast;

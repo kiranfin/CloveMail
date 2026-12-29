@@ -1,0 +1,19 @@
+//! Accounts and mails as the app knows them, and the rules about them. What holds an address,
+//! a name or a subject does not write it out when it is debug printed, so that none of it can
+//! reach the log by accident.
+
+mod account;
+mod address;
+mod clean;
+mod file_name;
+mod message;
+mod preset;
+
+pub use account::{Account, AccountError, AccountId, AccountSettings, AddressColor, Server, Tls};
+pub use address::{AddressError, EmailAddress, Mailbox};
+pub use clean::{clean_name, clean_subject, preview};
+pub use file_name::safe_file_name;
+pub use message::{
+    Action, Attachment, Envelope, Flags, FolderId, FolderRole, Message, MessageKey, inbox_order,
+};
+pub use preset::{Preset, Provider, preset_for};
