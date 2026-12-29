@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+Write and send. In progress.
+
+- The rules for writing mails in `clove-core`: sender and recipients of replies, subjects,
+  quoting, conversation headers, what is asked before sending, Markdown to HTML and the states
+  of a mail on its way out. Nothing of it is visible in the app yet.
+
 ## 0.2.0
 
 Receive and read. Add IMAP addresses with a password or app password, read their mails in one

@@ -1,0 +1,24 @@
+//! The rules for writing mails: who a reply goes to, what it quotes, what is asked before
+//! sending, the HTML that is made and the states a mail goes through on its way out.
+
+mod checks;
+mod draft;
+mod markdown;
+mod outbox;
+mod quote;
+mod recipients;
+mod reply;
+mod sender;
+mod subject;
+mod thread;
+
+pub use checks::{Question, questions};
+pub use draft::Draft;
+pub use markdown::to_html;
+pub use outbox::{Event, Failure, State, after, after_restart};
+pub use quote::quoted;
+pub use recipients::{parse_recipient, split_recipients};
+pub use reply::{Original, Recipients, reply, reply_all};
+pub use sender::{Identity, new_mail_sender, reply_sender};
+pub use subject::{forward_subject, reply_subject};
+pub use thread::{Thread, reply_thread};
