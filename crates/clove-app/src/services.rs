@@ -1,10 +1,13 @@
-//! What the app reaches outside its window: the mail servers and the Credential Manager. A
-//! test puts its own in their place, so that it never touches a real one.
+//! What the app reaches outside its window: the mail servers, the sync and the Credential
+//! Manager. A test puts its own in their place, so that it never touches a real one.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+};
 
-use clove_core::mail::AccountSettings;
-use clove_sync::{ConnectError, Connector, SecretString, Vault, VaultError};
+use clove_core::mail::{Account, AccountId, AccountSettings};
+use clove_sync::{ConnectError, Connector, Events, SecretString, Syncer, Vault, VaultError};
 
 /// Mail servers and saved passwords.
 pub trait Servers: Send + Sync {
@@ -40,19 +43,33 @@ pub trait Servers: Send + Sync {
     ///
     /// If it cannot be removed.
     fn delete_password(&self, account: &AccountSettings) -> Result<(), VaultError>;
+
+    /// Keeps the inbox of an account up to date from now on.
+    fn watch(&self, account: Account, password: SecretString);
+
+    /// Stops doing so.
+    fn forget(&self, account: AccountId);
+
+    /// The news of the sync, for the one window that asks first.
+    fn events(&self) -> Option<Events>;
 }
 
 /// The real servers and the Windows Credential Manager.
 pub struct Live {
     vault: Vault,
+    syncer: Syncer,
+    events: Mutex<Option<Events>>,
 }
 
 impl Live {
-    /// Keeps passwords under `service`.
+    /// Keeps passwords under `service` and mails in `database`.
     #[must_use]
-    pub fn new(service: &str) -> Self {
+    pub fn new(service: &str, database: PathBuf) -> Self {
+        let (sender, events) = clove_sync::events();
         Self {
             vault: Vault::named(service),
+            syncer: Syncer::start(database, sender),
+            events: Mutex::new(Some(events)),
         }
     }
 }
@@ -80,6 +97,19 @@ impl Servers for Live {
 
     fn delete_password(&self, account: &AccountSettings) -> Result<(), VaultError> {
         self.vault.delete(account)
+    }
+
+    fn watch(&self, account: Account, password: SecretString) {
+        self.syncer.watch(account, password);
+    }
+
+    fn forget(&self, account: AccountId) {
+        self.syncer.forget(account);
+    }
+
+    fn events(&self) -> Option<Events> {
+        let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
+        events.take()
     }
 }
 

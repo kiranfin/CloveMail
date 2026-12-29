@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Towards 0.2.0. Addresses can be added, mails are not fetched yet.
+Towards 0.2.0. Mails are fetched, but not shown yet.
 
 - HTML of mails is read into a small model on an allow list, and drawn without a web view. No
   script runs and nothing is fetched.
@@ -15,6 +15,9 @@ Towards 0.2.0. Addresses can be added, mails are not fetched yet.
 - Add, change and remove IMAP addresses, with settings filled in for GMX, Web.de and Gmail, a
   connection test before saving and help for app passwords and switching IMAP on. Addresses
   have a sign and a color in the side panel.
+- The inbox of each address is kept up to date in the background: headers of every mail, the
+  content of the last 90 days, flags and deletions, with `IDLE` or a look every 5 minutes. The
+  start page says how far each address is and what went wrong.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0

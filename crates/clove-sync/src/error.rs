@@ -4,6 +4,7 @@
 use std::io;
 
 use clove_core::mail::AccountError;
+use clove_store::StoreError;
 use thiserror::Error;
 
 /// Why there is no logged in connection.
@@ -36,6 +37,27 @@ pub enum ConnectError {
     /// The line broke off.
     #[error("the connection was lost")]
     Lost,
+}
+
+/// Why the inbox of an account is not up to date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum SyncError {
+    /// The way to the server failed.
+    #[error(transparent)]
+    Connect(#[from] ConnectError),
+    /// The local database failed.
+    #[error("the database failed")]
+    Database,
+    /// There is no saved password to log in with.
+    #[error("no saved password")]
+    NoPassword,
+}
+
+impl From<StoreError> for SyncError {
+    fn from(error: StoreError) -> Self {
+        tracing::warn!(%error, "the database failed");
+        Self::Database
+    }
 }
 
 /// Why the Windows Credential Manager could not do something. Holds nothing else on purpose:

@@ -7,8 +7,8 @@ A fast, calm mail client for Windows 11, written in Rust with
 your mails.
 
 **Early days.** Version 0.1.0 is the foundation: the window, the look and the tooling. On the way
-to 0.2.0 you can add IMAP addresses with a password or app password, but no mail is fetched or
-sent yet.
+to 0.2.0 you can add IMAP addresses with a password or app password and their inboxes are
+fetched, but no mail is shown or sent yet.
 
 ## Planned
 

@@ -90,19 +90,21 @@ impl MailStore {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// The server numbers of mails received since `since` whose content is still missing,
-    /// the newest first.
+    /// The mails received since `since` whose content is still missing, each with its
+    /// server number, the newest first.
     ///
     /// # Errors
     ///
     /// If the database fails.
-    pub fn without_body(&self, folder: FolderId, since: i64) -> Result<Vec<u32>> {
+    pub fn without_body(&self, folder: FolderId, since: i64) -> Result<Vec<(MessageKey, u32)>> {
         let mut query = self.db.prepare(
-            "SELECT uid FROM messages WHERE folder = ?1 AND received >= ?2
+            "SELECT id, uid FROM messages WHERE folder = ?1 AND received >= ?2
              AND NOT EXISTS (SELECT 1 FROM bodies WHERE message = messages.id)
              ORDER BY received DESC, id DESC",
         )?;
-        let found = query.query_map(params![folder.0, since], |row| row.get(0))?;
+        let found = query.query_map(params![folder.0, since], |row| {
+            Ok((MessageKey(row.get(0)?), row.get(1)?))
+        })?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 }
@@ -127,7 +129,7 @@ mod tests {
         let mut store = scratch.store();
         let (_, folder) = inbox(&mut store);
         let key = save(&mut store, folder, &envelope(1, "Betreff")).unwrap();
-        assert_eq!(store.without_body(folder, 0).unwrap(), [1]);
+        assert_eq!(store.without_body(folder, 0).unwrap(), [(key, 1)]);
         assert_eq!(store.body(key).unwrap(), None);
         let body = Body {
             text: None,
@@ -167,6 +169,7 @@ mod tests {
             save(&mut store, folder, &envelope(uid, "x"));
         }
 
-        assert_eq!(store.without_body(folder, 5).unwrap(), [9, 5]);
+        let missing = store.without_body(folder, 5).unwrap();
+        assert_eq!(missing.iter().map(|m| m.1).collect::<Vec<_>>(), [9, 5]);
     }
 }

@@ -1,9 +1,11 @@
 //! Every text the user can read, in one place.
 
 mod account;
+mod sync;
 mod text;
 
 pub use account::*;
+pub use sync::*;
 pub use text::*;
 
 /// Name of the app.
@@ -70,13 +72,6 @@ pub const NO_ADDRESS: Text = Text::new("Noch keine Adresse", "No address yet");
 pub const NO_ADDRESS_DETAIL: Text = Text::new(
     "Füge deine erste Adresse hinzu. Es geht mit GMX, WEB.DE, Gmail und eigenen Domains.",
     "Add your first address. GMX, WEB.DE, Gmail and your own domains work.",
-);
-/// Heading of the start page once there is an address.
-pub const NO_MAIL_YET: Text = Text::new("Noch keine Mails", "No mail yet");
-/// Below it.
-pub const NO_MAIL_YET_DETAIL: Text = Text::new(
-    "Diese Version richtet deine Adressen ein. Mails holt sie noch nicht.",
-    "This version sets up your addresses. It does not fetch mail yet.",
 );
 
 /// The settings file cannot be read; it is left as it is.

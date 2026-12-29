@@ -21,8 +21,11 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
-tokio = { version = "1", features = ["net", "rt", "time"] }
+tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+# The date a server received a mail. GPUI Kit builds the same version.
+jiff = "1"
 
 # Passwords: in the Windows Credential Manager, and wiped from memory after use.
 keyring = "4"
@@ -43,7 +46,7 @@ tracing-subscriber = "0.3"
 # Mail: HTML from mails becomes blocks. GPUI Kit builds the same versions.
 html5ever = "0.27"
 markup5ever_rcdom = "0.3"
-# Reads mail files. Only the newsletter trial so far, the sync uses it too.
+# Reads mails and mail files.
 mail-parser = "1"
 
 # Build: puts the app icon into the program. GPUI builds the same crate for its manifest.

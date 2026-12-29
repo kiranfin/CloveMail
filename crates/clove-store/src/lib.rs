@@ -16,7 +16,7 @@ mod testing;
 
 use std::{path::Path, time::Duration};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 pub use actions::PendingAction;
 pub use error::{Result, StoreError};
@@ -42,6 +42,9 @@ impl MailStore {
     fn open_as(path: &Path, migrations: &[&str]) -> Result<Self> {
         let mut db = Connection::open(path)?;
         db.busy_timeout(Duration::from_secs(10))?;
+        // Several connections write. One that only asks for the lock after reading fails at
+        // once instead of waiting.
+        db.set_transaction_behavior(TransactionBehavior::Immediate);
         // First only a look, so that a file that is refused stays as it is.
         let version = schema::version(&db)?;
         schema::refuse_newer(version, migrations)?;

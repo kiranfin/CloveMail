@@ -5,6 +5,7 @@ mod menus;
 mod preferences;
 
 use clove_core::{Settings, Store, UiLanguage};
+use clove_sync::Events;
 use gpui_kit::{
     Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, Window, actions, div, px,
@@ -62,7 +63,9 @@ impl Shell {
         cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx))
             .detach();
         let (settings, trouble) = preferences::read(&store);
-        let book = AccountBook::open(&services.database, services.servers);
+        let news = services.servers.events();
+        let mut book = AccountBook::open(&services.database, services.servers);
+        book.watch_all();
         let mut this = Self {
             store,
             book,
@@ -74,8 +77,28 @@ impl Shell {
             trouble,
         };
         this.follow_settings(cx);
+        Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this
+    }
+
+    /// Takes in the news of the sync as long as the window lives.
+    fn listen(news: Option<Events>, cx: &mut Context<Self>) {
+        let Some(mut news) = news else {
+            return;
+        };
+        cx.spawn(async move |shell, cx| {
+            while let Some(event) = news.recv().await {
+                let noted = shell.update(cx, |shell, cx| {
+                    shell.book.note(event);
+                    cx.notify();
+                });
+                if noted.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     /// The added addresses.

@@ -30,8 +30,8 @@ pub struct Connector {
 
 /// A connection that is logged in.
 pub struct Session {
-    imap: async_imap::Session<Secured>,
-    patience: Duration,
+    pub(crate) imap: async_imap::Session<Secured>,
+    pub(crate) patience: Duration,
 }
 
 impl Connector {
@@ -48,7 +48,7 @@ impl Connector {
         Ok(Self::with(config, PATIENCE))
     }
 
-    fn with(config: ClientConfig, patience: Duration) -> Self {
+    pub(crate) fn with(config: ClientConfig, patience: Duration) -> Self {
         Self {
             tls: TlsConnector::from(Arc::new(config)),
             patience,
@@ -151,7 +151,8 @@ pub(crate) fn provider() -> Arc<CryptoProvider> {
 }
 
 /// The TLS settings without the part that says whom to trust.
-fn builder() -> Result<rustls::ConfigBuilder<ClientConfig, rustls::WantsVerifier>, ConnectError> {
+pub(crate) fn builder()
+-> Result<rustls::ConfigBuilder<ClientConfig, rustls::WantsVerifier>, ConnectError> {
     ClientConfig::builder_with_provider(provider())
         .with_safe_default_protocol_versions()
         .map_err(|_| ConnectError::Tls)
@@ -189,7 +190,7 @@ async fn ask_for_tls(tcp: TcpStream) -> Result<TcpStream, ConnectError> {
 }
 
 /// What an IMAP error means. Its text is what the server said and is dropped here.
-fn failure(error: &ImapError) -> ConnectError {
+pub(crate) fn failure(error: &ImapError) -> ConnectError {
     match error {
         // `Validate`: a password with a line break cannot even be sent.
         ImapError::No(_) | ImapError::Validate(_) => ConnectError::Rejected,

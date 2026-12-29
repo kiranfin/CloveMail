@@ -1,11 +1,11 @@
 //! The added addresses: the database holds them, the Credential Manager their passwords,
 //! and the two are changed together.
 
-use std::{fs, path::Path, sync::Arc};
+use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
 use clove_core::mail::{Account, AccountId, AccountSettings};
 use clove_store::{MailStore, StoreError};
-use clove_sync::SecretString;
+use clove_sync::{SecretString, SyncError, SyncEvent, SyncState};
 
 use crate::services::Servers;
 
@@ -34,6 +34,8 @@ pub struct AccountBook {
     servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
     broken: Option<Broken>,
+    /// What the sync last said about each account.
+    states: HashMap<AccountId, SyncState>,
 }
 
 fn open(database: &Path) -> clove_store::Result<(MailStore, Vec<Account>)> {
@@ -68,6 +70,7 @@ impl AccountBook {
             servers,
             accounts,
             broken,
+            states: HashMap::new(),
         }
     }
 
@@ -89,6 +92,39 @@ impl AccountBook {
         Arc::clone(&self.servers)
     }
 
+    /// What the sync last said about an account.
+    #[must_use]
+    pub fn state(&self, id: AccountId) -> Option<SyncState> {
+        self.states.get(&id).copied()
+    }
+
+    /// Takes in news of the sync.
+    pub fn note(&mut self, event: SyncEvent) {
+        // News about an account that was just removed may still be on their way.
+        if self.accounts.iter().any(|a| a.id == event.account) {
+            self.states.insert(event.account, event.state);
+        }
+    }
+
+    /// Has every account kept up to date.
+    pub fn watch_all(&mut self) {
+        for account in self.accounts.clone() {
+            self.watch(account);
+        }
+    }
+
+    fn watch(&mut self, account: Account) {
+        if let Ok(Some(password)) = self.servers.password(&account.settings) {
+            self.states.remove(&account.id);
+            self.servers.watch(account, password);
+        } else {
+            // Without a password nothing is tried, and what ran before must stop.
+            self.servers.forget(account.id);
+            let none = SyncState::Failed(SyncError::NoPassword);
+            self.states.insert(account.id, none);
+        }
+    }
+
     /// Saves a new account, or what changed about the account `id`. Without a `password`
     /// the saved one stays.
     ///
@@ -107,18 +143,28 @@ impl AccountBook {
         }
         let before = self.accounts.iter().find(|a| Some(a.id) == id);
         let before = before.map(|a| a.settings.clone());
-        if let Err(error) = self.write(id, settings) {
-            tracing::warn!(%error, "the account cannot be saved");
-            // A password without its account would stay behind unseen.
-            if before.is_none() {
-                self.forget_password(settings);
+        let saved = match self.write(id, settings) {
+            Ok(saved) => saved,
+            Err(error) => {
+                tracing::warn!(%error, "the account cannot be saved");
+                // A password without its account would stay behind unseen.
+                if before.is_none() {
+                    self.forget_password(settings);
+                }
+                return Err(BookError::Database);
             }
-            return Err(BookError::Database);
-        }
+        };
         if let Some(before) = before.filter(|before| !before.shares_login(settings)) {
             self.forget_password(&before);
+            self.forget_mails(saved)?;
         }
-        self.reload()
+        self.reload()?;
+        // Also without a change: saving is how a stopped sync is started again.
+        self.watch(Account {
+            id: saved,
+            settings: settings.clone(),
+        });
+        Ok(())
     }
 
     /// Removes an account, its password and its local mails. Nothing on the server changes.
@@ -137,24 +183,40 @@ impl AccountBook {
             tracing::warn!(%error, "the account cannot be removed");
             BookError::Database
         })?;
+        self.servers.forget(id);
+        self.states.remove(&id);
         self.reload()
+    }
+
+    /// Drops the local mails of an account that now points at another mailbox.
+    fn forget_mails(&mut self, id: AccountId) -> Result<(), BookError> {
+        // The sync of the old mailbox must not bring them back.
+        self.servers.forget(id);
+        let store = self.store.as_mut().ok_or(BookError::Database)?;
+        store.forget_mails(id).map_err(|error| {
+            tracing::warn!(%error, "the old mails stay");
+            BookError::Database
+        })
     }
 
     fn write(
         &mut self,
         id: Option<AccountId>,
         settings: &AccountSettings,
-    ) -> clove_store::Result<()> {
+    ) -> clove_store::Result<AccountId> {
         // Without a database nothing can be asked for that would be written.
         let Some(store) = self.store.as_mut() else {
             return Err(StoreError::Damaged);
         };
         match id {
-            Some(id) => store.update_account(&Account {
-                id,
-                settings: settings.clone(),
-            }),
-            None => store.add_account(settings).map(|_| ()),
+            Some(id) => {
+                let account = Account {
+                    id,
+                    settings: settings.clone(),
+                };
+                store.update_account(&account).map(|()| id)
+            }
+            None => store.add_account(settings),
         }
     }
 

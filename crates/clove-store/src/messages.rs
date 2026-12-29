@@ -130,6 +130,35 @@ impl MailStore {
         Ok(keys)
     }
 
+    /// Takes over what the server says happened to known mails. A read mark that is still
+    /// waiting to reach the server wins.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails. Nothing is changed then.
+    pub fn set_flags(&mut self, folder: FolderId, flags: &[(u32, Flags)]) -> Result<()> {
+        let change = self.db.transaction()?;
+        for &(uid, mut flags) in flags {
+            for action in waiting(&change, folder, uid)? {
+                flags = action.flags_after(flags);
+            }
+            change
+                .prepare_cached(
+                    "UPDATE messages SET seen = ?3, flagged = ?4, answered = ?5
+                     WHERE folder = ?1 AND uid = ?2",
+                )?
+                .execute(params![
+                    folder.0,
+                    uid,
+                    flags.seen,
+                    flags.flagged,
+                    flags.answered
+                ])?;
+        }
+        change.commit()?;
+        Ok(())
+    }
+
     /// Forgets mails the server does not have any more.
     ///
     /// # Errors

@@ -10,7 +10,12 @@ use std::{
 };
 
 use clove_app::{app, services::Services, views::Shell};
-use clove_core::{Settings, Store, UiLanguage, mail::Account};
+use clove_core::{
+    Settings, Store, UiLanguage,
+    mail::{Account, AccountId},
+};
+use clove_store::MailStore;
+use clove_sync::SyncState;
 use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, base::Root,
     test::TestWindowExt as _,
@@ -40,6 +45,11 @@ impl World {
             windows_speaks: UiLanguage::German,
             servers: Arc::default(),
         }
+    }
+
+    /// The database as the sync would open it.
+    pub fn mail_store(&self) -> MailStore {
+        MailStore::open(&self.folder.join("mail.db")).unwrap()
     }
 
     /// Writes the database file as it is.
@@ -118,6 +128,13 @@ impl App<'_> {
     pub fn click(&mut self, id: impl Into<ElementId>) {
         self.cx.update(|window, cx| window.click(id, cx));
         self.settle();
+    }
+
+    /// What the window knows about the sync of an account.
+    pub fn state(&mut self, account: i64) -> Option<SyncState> {
+        let shell = self.shell.clone();
+        self.cx
+            .update(|_, cx| shell.read(cx).book().state(AccountId(account)))
     }
 
     pub fn accounts(&mut self) -> Vec<Account> {

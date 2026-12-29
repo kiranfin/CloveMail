@@ -27,17 +27,25 @@ fn account_trouble(error: AccountError) -> (Option<Field>, Text) {
 
 /// What to say when the server gave no login.
 fn connect_trouble(error: ConnectError) -> (Option<Field>, Text) {
-    let text = match error {
-        ConnectError::Settings(error) => return account_trouble(error),
+    match error {
+        ConnectError::Settings(error) => account_trouble(error),
+        ConnectError::Rejected => (Some(Field::Password), connect_text(error)),
+        _ => (None, connect_text(error)),
+    }
+}
+
+/// Why there is no login, in words.
+pub(in crate::views) fn connect_text(error: ConnectError) -> Text {
+    match error {
+        ConnectError::Settings(error) => account_trouble(error).1,
         ConnectError::Unreachable(_) => strings::UNREACHABLE,
         ConnectError::Timeout => strings::TIMEOUT,
         ConnectError::Certificate => strings::CERTIFICATE,
         ConnectError::Tls | ConnectError::NoStartTls => strings::NO_ENCRYPTION,
         ConnectError::Refused => strings::REFUSED,
-        ConnectError::Rejected => return (Some(Field::Password), strings::REJECTED),
+        ConnectError::Rejected => strings::REJECTED,
         ConnectError::Lost => strings::LOST,
-    };
-    (None, text)
+    }
 }
 
 /// Whether the server or the login differs from what was saved.

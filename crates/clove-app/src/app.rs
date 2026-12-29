@@ -124,9 +124,10 @@ fn open_main_window(store: Store, cx: &mut App) {
     };
     gpui_kit::open_window(options, cx, |window, cx| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
+        let database = database_file();
         let services = Services {
-            database: database_file(),
-            servers: Arc::new(Live::new(password_service())),
+            servers: Arc::new(Live::new(password_service(), database.clone())),
+            database,
         };
         cx.new(|cx| Shell::new(store, services, system_language(), window, cx))
     })

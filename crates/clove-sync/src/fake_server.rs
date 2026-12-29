@@ -1,7 +1,11 @@
 //! A small IMAP server inside the test program, on a port of this PC that Windows picks. It
 //! writes down what it was told and whether that came encrypted.
 
+mod mailbox;
+
 use std::sync::{Arc, Mutex};
+
+pub(crate) use mailbox::{Inbox, Mail};
 
 use rustls::{
     ServerConfig,
@@ -56,20 +60,27 @@ fn acceptor() -> TlsAcceptor {
     TlsAcceptor::from(Arc::new(config))
 }
 
-/// Starts a server for one connection and returns its port.
+/// Starts a server with an empty inbox and returns its port.
 pub(crate) async fn start(mood: Mood) -> (u16, Heard) {
+    start_with(mood, Inbox::shared()).await
+}
+
+/// Starts a server on `inbox`, which the test can change while the server runs.
+pub(crate) async fn start_with(mood: Mood, inbox: Arc<Mutex<Inbox>>) -> (u16, Heard) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let heard = Heard::default();
     let log = Arc::clone(&heard);
     tokio::spawn(async move {
-        let (tcp, _) = listener.accept().await.unwrap();
-        serve(mood, tcp, &log).await;
+        while let Ok((tcp, _)) = listener.accept().await {
+            let (log, inbox) = (Arc::clone(&log), Arc::clone(&inbox));
+            tokio::spawn(async move { serve(mood, tcp, &log, &inbox).await });
+        }
     });
     (port, heard)
 }
 
-async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard) {
+async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard, inbox: &Mutex<Inbox>) {
     match mood {
         Mood::Silent => {
             let _open = tcp;
@@ -88,7 +99,7 @@ async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard) {
             }
             say(&mut plain, &format!("{tag} OK go ahead")).await;
             if let Ok(tls) = acceptor().accept(plain.into_inner()).await {
-                commands(BufStream::new(tls), heard).await;
+                commands(BufStream::new(tls), heard, inbox).await;
             }
         }
         Mood::Direct | Mood::Goodbye => {
@@ -102,20 +113,40 @@ async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard) {
                 return;
             }
             say(&mut stream, "* OK ready").await;
-            commands(stream, heard).await;
+            commands(stream, heard, inbox).await;
         }
     }
 }
 
-/// Answers `LOGIN` and `LOGOUT` until the client leaves.
-async fn commands<S: AsyncRead + AsyncWrite + Unpin>(mut stream: BufStream<S>, heard: &Heard) {
+/// Answers what it is asked until the client leaves.
+async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: BufStream<S>,
+    heard: &Heard,
+    inbox: &Mutex<Inbox>,
+) {
     while let Some((tag, command)) = hear(&mut stream, true, heard).await {
-        let answer = match command.strip_prefix("LOGIN ") {
-            Some(who) if who == ACCEPTED => format!("{tag} OK welcome"),
-            Some(_) => format!("{tag} NO [AUTHENTICATIONFAILED] wrong for jo@example.org"),
-            None => format!("* BYE\r\n{tag} OK done"),
-        };
-        say(&mut stream, &answer).await;
+        if inbox.lock().unwrap().hangs_up_on(&command) {
+            return;
+        }
+        if let Some(who) = command.strip_prefix("LOGIN ") {
+            let answer = if who == ACCEPTED {
+                format!("{tag} OK welcome")
+            } else {
+                format!("{tag} NO [AUTHENTICATIONFAILED] wrong for jo@example.org")
+            };
+            say(&mut stream, &answer).await;
+        } else if command == "LOGOUT" {
+            say(&mut stream, &format!("* BYE\r\n{tag} OK done")).await;
+        } else if command == "IDLE" {
+            if mailbox::idle(&mut stream, &tag, inbox).await.is_none() {
+                return;
+            }
+        } else {
+            let answer = inbox.lock().unwrap().answer(&tag, &command);
+            if stream.write_all(&answer).await.is_err() || stream.flush().await.is_err() {
+                return;
+            }
+        }
     }
 }
 

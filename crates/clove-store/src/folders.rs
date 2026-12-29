@@ -39,6 +39,18 @@ impl MailStore {
         Ok(folder)
     }
 
+    /// Forgets every folder of an account with its mails, for when the account now points
+    /// at another mailbox.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn forget_mails(&mut self, account: AccountId) -> Result<()> {
+        self.db
+            .execute("DELETE FROM folders WHERE account = ?1", [account.0])?;
+        Ok(())
+    }
+
     /// Takes over the server's numbering. If it changed, the old numbers mean nothing any
     /// more: the mails of the folder and what was waiting for them are forgotten.
     ///
@@ -76,6 +88,19 @@ mod tests {
             .unwrap();
 
         assert_eq!((again.id, again.name.as_str()), (inbox, "Posteingang"));
+    }
+
+    #[test]
+    fn forgetting_the_mails_of_an_account_leaves_the_account() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (account, folder) = inbox(&mut store);
+        save(&mut store, folder, &envelope(1, "Zebra"));
+
+        store.forget_mails(account).unwrap();
+
+        assert_eq!(store.inbox(None).unwrap().len(), 0);
+        assert_eq!(store.accounts().unwrap().len(), 1);
     }
 
     #[test]

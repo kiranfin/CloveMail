@@ -4,6 +4,8 @@
 mod form;
 mod submit;
 
+pub(super) use submit::connect_text;
+
 use std::sync::Arc;
 
 use clove_core::mail::{

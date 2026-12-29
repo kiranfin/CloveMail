@@ -1,0 +1,227 @@
+//! The few IMAP commands the sync needs. Each one counts only if the server says `OK` to it:
+//! an answer that breaks off would otherwise look like an empty inbox, and the local mails
+//! would be thrown away.
+
+use std::time::Duration;
+
+use async_imap::imap_proto::{
+    AttributeValue, Capability, MailboxDatum, Response, ResponseCode, Status,
+};
+use clove_core::mail::Flags;
+use tokio::time::{self, Instant};
+
+use crate::{ConnectError, Session, connect::failure};
+
+/// How long the content of one mail may take.
+const LARGE: Duration = Duration::from_mins(5);
+
+/// What a `FETCH` said about one mail.
+#[derive(Default)]
+pub(crate) struct Fetched {
+    pub(crate) uid: u32,
+    pub(crate) flags: Flags,
+    /// When the server received it, in seconds since 1970.
+    pub(crate) received: i64,
+    pub(crate) size: u32,
+    /// The header or the whole mail, whichever was asked for.
+    pub(crate) data: Vec<u8>,
+}
+
+fn flags(named: &[std::borrow::Cow<'_, str>]) -> Flags {
+    let has = |flag: &str| named.iter().any(|one| one.eq_ignore_ascii_case(flag));
+    Flags {
+        seen: has("\\Seen"),
+        flagged: has("\\Flagged"),
+        answered: has("\\Answered"),
+    }
+}
+
+fn seconds(date: &str) -> i64 {
+    let parsed = jiff::Timestamp::strptime("%d-%b-%Y %H:%M:%S %z", date.trim_start());
+    parsed.map_or(0, jiff::Timestamp::as_second)
+}
+
+fn fetched(response: &Response<'_>) -> Option<Fetched> {
+    let Response::Fetch(_, attributes) = response else {
+        return None;
+    };
+    let mut mail = Fetched::default();
+    for attribute in attributes {
+        match attribute {
+            AttributeValue::Uid(uid) => mail.uid = *uid,
+            AttributeValue::Flags(named) => mail.flags = flags(named),
+            AttributeValue::InternalDate(date) => mail.received = seconds(date),
+            AttributeValue::Rfc822Size(size) => mail.size = *size,
+            AttributeValue::BodySection {
+                data: Some(data), ..
+            } => mail.data = data.to_vec(),
+            _ => {}
+        }
+    }
+    // Without a number it is only a note about a mail, sent unasked.
+    (mail.uid != 0).then_some(mail)
+}
+
+/// Whether the server tells of a change.
+fn is_news(response: &Response<'_>) -> bool {
+    matches!(
+        response,
+        Response::MailboxData(MailboxDatum::Exists(_)) | Response::Expunge(_) | Response::Fetch(..)
+    )
+}
+
+impl Session {
+    /// Runs a command and hands every line of the answer to `heard`.
+    async fn ask(
+        &mut self,
+        command: &str,
+        patience: Duration,
+        mut heard: impl FnMut(&Response<'_>),
+    ) -> Result<(), ConnectError> {
+        let sent = time::timeout(patience, self.imap.run_command(command)).await;
+        let tag = sent
+            .map_err(|_| ConnectError::Timeout)?
+            .map_err(|error| failure(&error))?;
+        loop {
+            let end = self.line(patience, |line| match line {
+                Response::Done {
+                    tag: done, status, ..
+                } if *done == tag => Some(*status == Status::Ok),
+                other => {
+                    heard(other);
+                    None
+                }
+            });
+            match end.await? {
+                Some(true) => return Ok(()),
+                Some(false) => return Err(ConnectError::Refused),
+                None => {}
+            }
+        }
+    }
+
+    /// The next line of the server, given to `take`.
+    async fn line<T>(
+        &mut self,
+        patience: Duration,
+        take: impl FnOnce(&Response<'_>) -> T,
+    ) -> Result<T, ConnectError> {
+        let read = time::timeout(patience, self.imap.read_response()).await;
+        let line = read.map_err(|_| ConnectError::Timeout)?;
+        let line = line.map_err(|_| ConnectError::Lost)?;
+        let line = line.ok_or(ConnectError::Lost)?;
+        Ok(take(line.parsed()))
+    }
+
+    /// Whether the server can tell of new mails by itself.
+    pub(crate) async fn can_idle(&mut self) -> Result<bool, ConnectError> {
+        let mut idles = false;
+        let idle = |one: &Capability<'_>| match one {
+            Capability::Atom(name) => name.eq_ignore_ascii_case("IDLE"),
+            _ => false,
+        };
+        self.ask("CAPABILITY", self.patience, |line| {
+            if let Response::Capabilities(all) = line {
+                idles = all.iter().any(idle);
+            }
+        })
+        .await?;
+        Ok(idles)
+    }
+
+    /// Opens the inbox for reading only, and returns the mark of its numbering.
+    pub(crate) async fn examine_inbox(&mut self) -> Result<u32, ConnectError> {
+        let mut mark = None;
+        self.ask("EXAMINE INBOX", self.patience, |line| {
+            if let Response::Data { outcome, .. } = line
+                && let Some(ResponseCode::UidValidity(value)) = &outcome.code
+            {
+                mark = Some(*value);
+            }
+        })
+        .await?;
+        mark.ok_or(ConnectError::Refused)
+    }
+
+    /// The numbers of all mails of the open folder.
+    pub(crate) async fn all_uids(&mut self) -> Result<Vec<u32>, ConnectError> {
+        let mut uids = Vec::new();
+        self.ask("UID SEARCH ALL", self.patience, |line| {
+            if let Response::MailboxData(MailboxDatum::Search(found)) = line {
+                uids.extend_from_slice(found);
+            }
+        })
+        .await?;
+        Ok(uids)
+    }
+
+    async fn fetch(
+        &mut self,
+        set: &str,
+        items: &str,
+        patience: Duration,
+    ) -> Result<Vec<Fetched>, ConnectError> {
+        let mut mails = Vec::new();
+        let command = format!("UID FETCH {set} ({items})");
+        self.ask(&command, patience, |line| mails.extend(fetched(line)))
+            .await?;
+        Ok(mails)
+    }
+
+    /// Headers, flags, date and size of the mails with these numbers.
+    pub(crate) async fn headers(&mut self, uids: &[u32]) -> Result<Vec<Fetched>, ConnectError> {
+        let set: Vec<_> = uids.iter().map(u32::to_string).collect();
+        let items = "UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER]";
+        self.fetch(&set.join(","), items, self.patience).await
+    }
+
+    /// The flags of every mail of the open folder, which must not be empty.
+    pub(crate) async fn all_flags(&mut self) -> Result<Vec<Fetched>, ConnectError> {
+        self.fetch("1:*", "UID FLAGS", self.patience).await
+    }
+
+    /// The whole mail, without marking it as read. `None` if it is gone.
+    pub(crate) async fn whole(&mut self, uid: u32) -> Result<Option<Vec<u8>>, ConnectError> {
+        let mails = self
+            .fetch(&uid.to_string(), "UID BODY.PEEK[]", LARGE)
+            .await?;
+        let found = mails.into_iter().find(|mail| mail.uid == uid);
+        Ok(found.map(|mail| mail.data))
+    }
+
+    /// Waits until the server tells of a change, or for `at_most`.
+    pub(crate) async fn idle(&mut self, at_most: Duration) -> Result<(), ConnectError> {
+        let sent = self.imap.run_command("IDLE").await;
+        let tag = sent.map_err(|error| failure(&error))?;
+        self.go_ahead().await?;
+        let end = Instant::now() + at_most;
+        // Running into the end is as good a reason to look as any news.
+        while let Ok(news) = time::timeout_at(end, self.line(at_most, is_news)).await {
+            if news? {
+                break;
+            }
+        }
+        let sent = self.imap.run_command_untagged("DONE").await;
+        sent.map_err(|error| failure(&error))?;
+        let answered =
+            |line: &Response<'_>| matches!(line, Response::Done { tag: done, .. } if *done == tag);
+        while !self.line(self.patience, answered).await? {}
+        Ok(())
+    }
+
+    /// Waits for the server to agree to a command that goes on.
+    async fn go_ahead(&mut self) -> Result<(), ConnectError> {
+        loop {
+            let answer = self.line(self.patience, |line| match line {
+                Response::Continue { .. } => Some(true),
+                Response::Done { .. } => Some(false),
+                _ => None,
+            });
+            match answer.await? {
+                Some(true) => return Ok(()),
+                Some(false) => return Err(ConnectError::Refused),
+                None => {}
+            }
+        }
+    }
+}

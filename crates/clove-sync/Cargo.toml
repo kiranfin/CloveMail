@@ -12,7 +12,10 @@ workspace = true
 [dependencies]
 async-imap.workspace = true
 clove-core.workspace = true
+clove-store.workspace = true
+jiff.workspace = true
 keyring.workspace = true
+mail-parser.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 secrecy.workspace = true

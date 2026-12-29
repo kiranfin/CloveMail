@@ -2,40 +2,14 @@
 
 use std::time::Instant;
 
-use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress};
-use rustls::RootCertStore;
-
 use super::*;
-use crate::fake_server::{self, Mood, PASSWORD};
-
-/// Trusts the test root and nothing else.
-fn trusting_the_test_root(patience: Duration) -> Connector {
-    let mut roots = RootCertStore::empty();
-    roots.add(fake_server::test_root()).unwrap();
-    let config = builder()
-        .unwrap()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    Connector::with(config, patience)
-}
+use crate::{
+    fake_server::{self, Mood, PASSWORD},
+    testing::{self, account},
+};
 
 fn connector() -> Connector {
-    trusting_the_test_root(Duration::from_secs(10))
-}
-
-fn account(port: u16, tls: Tls) -> AccountSettings {
-    AccountSettings {
-        address: EmailAddress::parse("jo@example.org").unwrap(),
-        name: "Test".to_owned(),
-        color: AddressColor::Blau,
-        symbol: AddressSymbol::Home,
-        server: Server {
-            host: "127.0.0.1".to_owned(),
-            port,
-            tls,
-        },
-        user: "jo@example.org".to_owned(),
-    }
+    testing::connector(Duration::from_secs(10))
 }
 
 async fn attempt(
@@ -111,7 +85,7 @@ async fn a_certificate_for_another_name_is_not_trusted() {
 #[tokio::test]
 async fn a_silent_server_runs_into_the_timeout() {
     let (port, _) = fake_server::start(Mood::Silent).await;
-    let impatient = trusting_the_test_root(Duration::from_millis(200));
+    let impatient = testing::connector(Duration::from_millis(200));
     let started = Instant::now();
 
     let error = failure_of(&impatient, &account(port, Tls::Direct)).await;

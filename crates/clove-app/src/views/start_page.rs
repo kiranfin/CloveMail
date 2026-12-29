@@ -1,12 +1,12 @@
 //! The first page. While there is no address it says so and offers to add one.
 
-use clove_core::Scene;
+use clove_core::{Scene, mail::Account};
 use gpui_kit::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement as _,
-    Styled as _, StyledImage as _, base::TestSupportExt as _, div, img, px,
+    SharedString, Styled as _, StyledImage as _, base::TestSupportExt as _, div, img, px,
 };
 
-use super::AddAddress;
+use super::{AddAddress, sync_status::sync_status};
 use crate::{
     accounts::{AccountBook, Broken},
     assets::scene_path,
@@ -38,13 +38,12 @@ fn state(book: &AccountBook, cx: &App) -> AnyElement {
         );
     }
     if !book.accounts().is_empty() {
-        let details = [strings::NO_MAIL_YET_DETAIL.into()];
         let none = Vec::new();
         return state_screen(
             "start-ready",
             sign("inbox"),
-            strings::NO_MAIL_YET,
-            details,
+            strings::INBOXES,
+            inbox_lines(book),
             none,
             cx,
         );
@@ -60,6 +59,17 @@ fn state(book: &AccountBook, cx: &App) -> AnyElement {
         vec![add],
         cx,
     )
+}
+
+/// One line for each address about its mail, and what comes of it.
+fn inbox_lines(book: &AccountBook) -> Vec<SharedString> {
+    let line = |account: &Account| {
+        let status = sync_status(book.state(account.id));
+        SharedString::from(format!("{}: {status}", account.settings.name))
+    };
+    let mut lines: Vec<_> = book.accounts().iter().map(line).collect();
+    lines.push(strings::NO_LIST_YET.into());
+    lines
 }
 
 /// The start page with the picture `scene` at its foot.

@@ -1,0 +1,161 @@
+//! Turns what a server sends into what the app keeps. All of it is written by strangers: names
+//! and subjects are cleaned here, and HTML stays untrusted until it is drawn.
+
+use clove_core::{
+    mail::{Attachment, Body, Envelope, Mailbox, clean_subject, preview, safe_file_name},
+    mail_html,
+};
+use mail_parser::{AddressList, MessageParser, MessagePart, PartKind};
+
+/// The content of a mail as it is saved.
+#[derive(Default)]
+pub(crate) struct Content {
+    pub(crate) body: Body,
+    pub(crate) attachments: Vec<Attachment>,
+    pub(crate) preview: String,
+}
+
+fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
+    let all = list.into_iter().flat_map(|list| list.mailboxes());
+    all.map(|one| {
+        Mailbox::new(
+            one.name().unwrap_or_default(),
+            one.address().unwrap_or_default(),
+        )
+    })
+    .collect()
+}
+
+/// What the header of a mail says. A header that cannot be read gives an empty one, so that
+/// the mail still shows.
+pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
+    let known = Envelope {
+        received,
+        size,
+        ..Envelope::default()
+    };
+    let Some(message) = MessageParser::default().parse_headers(header) else {
+        return known;
+    };
+    let replied = message.in_reply_to().and_then(|list| list.first());
+    Envelope {
+        message_id: message.message_id().map(str::to_owned),
+        in_reply_to: replied.map(str::to_owned),
+        from: mailboxes(message.from())
+            .into_iter()
+            .next()
+            .unwrap_or_default(),
+        to: mailboxes(message.to()),
+        cc: mailboxes(message.cc()),
+        subject: clean_subject(message.subject().unwrap_or_default()),
+        ..known
+    }
+}
+
+/// The text of the first part that is of the wanted kind. The parser would otherwise make
+/// HTML of plain text and the other way round.
+fn part_text<'m>(parts: impl Iterator<Item = MessagePart<'m>>, html: bool) -> Option<String> {
+    let mut wanted = parts.filter(|part| match part.kind() {
+        PartKind::Html => html,
+        PartKind::Text => !html,
+        _ => false,
+    });
+    let part = wanted.next()?;
+    let text = if html {
+        part.message().body_html(0)
+    } else {
+        part.message().body_text(0)
+    };
+    text.map(std::borrow::Cow::into_owned)
+}
+
+fn attachment(part: MessagePart<'_>) -> Attachment {
+    let kind = part.content_type();
+    let media_type = kind.and_then(|kind| {
+        let subtype = kind.subtype()?;
+        Some(format!("{}/{subtype}", kind.ctype()).to_ascii_lowercase())
+    });
+    Attachment {
+        name: safe_file_name(part.attachment_name().unwrap_or_default()),
+        media_type: media_type.unwrap_or_else(|| "application/octet-stream".to_owned()),
+        size: part.decoded().len() as u64,
+        part: part.id(),
+    }
+}
+
+/// The content of a whole mail. One that cannot be read is empty, not missing, so that it is
+/// not asked for again and again.
+pub(crate) fn content(raw: &[u8]) -> Content {
+    let Some(message) = MessageParser::default().parse(raw) else {
+        return Content::default();
+    };
+    let body = Body {
+        text: part_text(message.text_body(), false),
+        html: part_text(message.html_body(), true),
+    };
+    let words = match (&body.text, &body.html) {
+        (Some(text), _) => preview(text),
+        (None, Some(html)) => preview(&mail_html::parse(html).text()),
+        (None, None) => String::new(),
+    };
+    Content {
+        attachments: message.attachments().map(attachment).collect(),
+        preview: words,
+        body,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MAIL: &str = "From: \"Max  Muster\" <max@example.org>\r\n\
+        To: jo@example.org, Kim <kim@example.org>\r\n\
+        Subject: =?utf-8?q?Gr=C3=BC=C3=9Fe?=\r\n\
+        Message-ID: <two@example.org>\r\n\
+        In-Reply-To: <one@example.org>\r\n\
+        Content-Type: multipart/mixed; boundary=x\r\n\
+        \r\n\
+        --x\r\n\
+        Content-Type: text/html; charset=utf-8\r\n\
+        \r\n\
+        <p>Hallo <b>Jo</b></p>\r\n\
+        --x\r\n\
+        Content-Type: application/pdf\r\n\
+        Content-Disposition: attachment; filename=\"../CON.pdf\"\r\n\
+        \r\n\
+        12345\r\n\
+        --x--\r\n";
+
+    #[test]
+    fn a_header_becomes_a_clean_envelope() {
+        let envelope = envelope(MAIL.as_bytes(), 7, 100);
+
+        assert_eq!(envelope.from.name(), "Max Muster");
+        assert_eq!(envelope.to.len(), 2);
+        assert_eq!(envelope.subject, "Grüße");
+        assert_eq!(envelope.message_id.as_deref(), Some("two@example.org"));
+        assert_eq!(envelope.in_reply_to.as_deref(), Some("one@example.org"));
+        assert_eq!((envelope.received, envelope.size), (7, 100));
+    }
+
+    #[test]
+    fn a_mail_of_html_keeps_no_made_up_text_and_its_file_gets_a_safe_name() {
+        let content = content(MAIL.as_bytes());
+
+        assert_eq!(content.body.text, None);
+        assert!(content.body.html.unwrap().contains("<b>Jo</b>"));
+        assert_eq!(content.preview, "Hallo Jo");
+        let file = &content.attachments[0];
+        assert_eq!((file.name.as_str(), file.size), ("_CON.pdf", 5));
+        assert_eq!(file.media_type, "application/pdf");
+    }
+
+    #[test]
+    fn a_plain_mail_has_text_and_no_html() {
+        let content = content(b"Subject: x\r\n\r\nNur Text\r\n> Zitat\r\n");
+
+        assert_eq!(content.body.html, None);
+        assert_eq!(content.preview, "Nur Text");
+    }
+}
