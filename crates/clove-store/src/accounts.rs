@@ -5,7 +5,7 @@ use rusqlite::{Row, params};
 
 use crate::{
     MailStore, Result,
-    rows::{color_number, color_of, tls_number, tls_of, unreadable},
+    rows::{color_number, color_of, symbol_number, symbol_of, tls_number, tls_of, unreadable},
 };
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
@@ -16,6 +16,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
             address: EmailAddress::parse(&address).map_err(|_| unreadable(1))?,
             name: row.get("name")?,
             color: color_of(row.get("color")?),
+            symbol: symbol_of(row.get("symbol")?),
             server: Server {
                 host: row.get("host")?,
                 port: row.get("port")?,
@@ -46,8 +47,8 @@ impl MailStore {
     pub fn add_account(&mut self, settings: &AccountSettings) -> Result<AccountId> {
         let server = &settings.server;
         self.db.execute(
-            "INSERT INTO accounts (address, name, color, host, port, tls, user)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO accounts (address, name, color, host, port, tls, user, symbol)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 settings.address.as_str(),
                 settings.name,
@@ -56,6 +57,7 @@ impl MailStore {
                 server.port,
                 tls_number(server.tls),
                 settings.user,
+                symbol_number(settings.symbol),
             ],
         )?;
         Ok(AccountId(self.db.last_insert_rowid()))
@@ -71,7 +73,7 @@ impl MailStore {
         let server = &settings.server;
         self.db.execute(
             "UPDATE accounts SET address = ?2, name = ?3, color = ?4, host = ?5, port = ?6,
-             tls = ?7, user = ?8 WHERE id = ?1",
+             tls = ?7, user = ?8, symbol = ?9 WHERE id = ?1",
             params![
                 account.id.0,
                 settings.address.as_str(),
@@ -81,6 +83,7 @@ impl MailStore {
                 server.port,
                 tls_number(server.tls),
                 settings.user,
+                symbol_number(settings.symbol),
             ],
         )?;
         Ok(())
@@ -100,7 +103,7 @@ impl MailStore {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::{AddressColor, Tls};
+    use clove_core::mail::{AddressColor, AddressSymbol, Tls};
 
     use crate::testing::{Scratch, count, envelope, inbox, save, settings};
 
@@ -113,6 +116,7 @@ mod tests {
 
         let mut changed = store.accounts().unwrap().remove(0);
         changed.settings.color = AddressColor::Ocker;
+        changed.settings.symbol = AddressSymbol::Star;
         changed.settings.server.tls = Tls::StartTls;
         store.update_account(&changed).unwrap();
 

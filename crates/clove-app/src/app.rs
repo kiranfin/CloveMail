@@ -1,6 +1,10 @@
 //! Application start: log, fonts, theme and the main window.
 
-use std::{fs, io, path::Path, sync::Mutex};
+use std::{
+    fs, io,
+    path::Path,
+    sync::{Arc, Mutex},
+};
 
 use clove_core::{Appearance, Settings, Store, UiLanguage};
 use gpui_kit::{
@@ -9,7 +13,8 @@ use gpui_kit::{
 
 use crate::{
     assets,
-    data::{SETTINGS, data_folder},
+    data::{SETTINGS, data_folder, database_file, password_service},
+    services::{Live, Services},
     strings, theme,
     views::{Shell, ToggleSidebar},
     window_place,
@@ -119,7 +124,11 @@ fn open_main_window(store: Store, cx: &mut App) {
     };
     gpui_kit::open_window(options, cx, |window, cx| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
-        cx.new(|cx| Shell::new(store, system_language(), window, cx))
+        let services = Services {
+            database: database_file(),
+            servers: Arc::new(Live::new(password_service())),
+        };
+        cx.new(|cx| Shell::new(store, services, system_language(), window, cx))
     })
     .detach();
 }

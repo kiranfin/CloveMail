@@ -3,21 +3,28 @@
 use std::{
     fs,
     path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
-use clove_app::{app, views::Shell};
-use clove_core::{Settings, Store, UiLanguage};
+use clove_app::{app, services::Services, views::Shell};
+use clove_core::{Settings, Store, UiLanguage, mail::Account};
 use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, base::Root,
     test::TestWindowExt as _,
 };
+
+use crate::servers::FakeServers;
 
 /// A folder below the system temp folder, removed when dropped, and what Windows speaks.
 pub struct World {
     folder: PathBuf,
     /// German, so that the tests do not depend on the PC.
     pub windows_speaks: UiLanguage,
+    /// Outlives a restart of the app, as the real servers do.
+    pub servers: Arc<FakeServers>,
 }
 
 impl World {
@@ -31,7 +38,17 @@ impl World {
         Self {
             folder,
             windows_speaks: UiLanguage::German,
+            servers: Arc::default(),
         }
+    }
+
+    /// Writes the database file as it is.
+    pub fn seed_database(&self, content: &str) {
+        fs::write(self.folder.join("mail.db"), content).unwrap();
+    }
+
+    pub fn database(&self) -> String {
+        fs::read_to_string(self.folder.join("mail.db")).unwrap_or_default()
     }
 
     /// Writes the settings file as it is.
@@ -53,11 +70,15 @@ impl World {
     pub fn start<'a>(&self, cx: &'a mut TestAppContext) -> App<'a> {
         let store = Store::new(self.folder.clone());
         let system = self.windows_speaks;
+        let services = Services {
+            database: self.folder.join("mail.db"),
+            servers: self.servers.clone(),
+        };
         cx.update(app::init);
         let mut shell = None;
         // Inside the same root as the real window, which is what keeps Tab in a dialog.
         let (_, cx) = cx.add_window_view(|window, cx| {
-            let view = cx.new(|cx| Shell::new(store, system, window, cx));
+            let view = cx.new(|cx| Shell::new(store, services, system, window, cx));
             shell = Some(view.clone());
             Root::new(view, window, cx)
         });
@@ -99,6 +120,28 @@ impl App<'_> {
         self.settle();
     }
 
+    pub fn accounts(&mut self) -> Vec<Account> {
+        let shell = self.shell.clone();
+        self.cx
+            .update(|_, cx| shell.read(cx).book().accounts().to_vec())
+    }
+
+    /// Clicks into a field and types at the end of what is there.
+    pub fn type_into(&mut self, id: &'static str, text: &str) {
+        self.click(id);
+        self.press("end");
+        self.cx.simulate_input(text);
+        self.settle();
+    }
+
+    /// Types over all of what is in a field.
+    pub fn replace(&mut self, id: &'static str, text: &str) {
+        self.click(id);
+        self.press("ctrl-a");
+        self.cx.simulate_input(text);
+        self.settle();
+    }
+
     pub fn press(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
         self.settle();
@@ -108,6 +151,12 @@ impl App<'_> {
     pub fn width(&mut self, id: impl Into<ElementId>) -> f32 {
         self.cx
             .update(|window, _| window.find(id).bounds().size.width.into())
+    }
+
+    /// Where the upper edge of the element is.
+    pub fn top(&mut self, id: impl Into<ElementId>) -> f32 {
+        self.cx
+            .update(|window, _| window.find(id).bounds().origin.y.into())
     }
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {

@@ -12,7 +12,7 @@ use rustls::{
 };
 use rustls_platform_verifier::BuilderVerifierExt;
 use secrecy::{ExposeSecret, SecretString};
-use tokio::{net::TcpStream, time};
+use tokio::{net::TcpStream, runtime, time};
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
 use crate::ConnectError;
@@ -53,6 +53,29 @@ impl Connector {
             tls: TlsConnector::from(Arc::new(config)),
             patience,
         }
+    }
+
+    /// Logs in and out again, to see that an account works. Blocks until then, so it is
+    /// for a thread that may wait.
+    ///
+    /// # Errors
+    ///
+    /// Says which step failed, see [`ConnectError`].
+    pub fn check(
+        &self,
+        account: &AccountSettings,
+        password: &SecretString,
+    ) -> Result<(), ConnectError> {
+        let runtime = runtime::Builder::new_current_thread().enable_all().build();
+        let runtime = runtime.map_err(|error| ConnectError::Unreachable(error.kind()))?;
+        runtime.block_on(async {
+            let session = self.connect(account, password).await?;
+            // The login is what was asked about; how the goodbye goes changes nothing.
+            if let Err(error) = session.logout().await {
+                tracing::info!(%error, "no goodbye from the server");
+            }
+            Ok(())
+        })
     }
 
     /// Connects to the server of an account and logs in.

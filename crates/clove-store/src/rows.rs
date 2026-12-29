@@ -1,6 +1,6 @@
 //! How the models are written into columns and read back.
 
-use clove_core::mail::{Action, AddressColor, FolderRole, Mailbox, Tls};
+use clove_core::mail::{Action, AddressColor, AddressSymbol, FolderRole, Mailbox, Tls};
 use rusqlite::types::Type;
 
 /// A value that no version of the app has written.
@@ -17,6 +17,17 @@ pub(crate) fn color_number(color: AddressColor) -> u8 {
 
 pub(crate) fn color_of(number: u8) -> AddressColor {
     let found = AddressColor::ALL.get(usize::from(number));
+    found.copied().unwrap_or_default()
+}
+
+pub(crate) fn symbol_number(symbol: AddressSymbol) -> u8 {
+    let mut all = (0..).zip(AddressSymbol::ALL);
+    all.find_map(|(number, known)| (known == symbol).then_some(number))
+        .unwrap_or_default()
+}
+
+pub(crate) fn symbol_of(number: u8) -> AddressSymbol {
+    let found = AddressSymbol::ALL.get(usize::from(number));
     found.copied().unwrap_or_default()
 }
 

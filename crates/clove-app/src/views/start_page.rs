@@ -1,4 +1,4 @@
-//! The first page. While there is no address it says what will stand here.
+//! The first page. While there is no address it says so and offers to add one.
 
 use clove_core::Scene;
 use gpui_kit::{
@@ -6,28 +6,67 @@ use gpui_kit::{
     Styled as _, StyledImage as _, base::TestSupportExt as _, div, img, px,
 };
 
+use super::AddAddress;
 use crate::{
+    accounts::{AccountBook, Broken},
     assets::scene_path,
-    components::{icon, state_screen},
+    components::{ActionButton, ButtonKind, icon, state_screen},
     strings, theme,
 };
 
 /// Height of the picture at the foot of the page.
 const SCENE_HEIGHT: f32 = 170.;
 
+/// What stands above the picture: no database, no address, or addresses without mails.
+fn state(book: &AccountBook, cx: &App) -> AnyElement {
+    let accent = theme::current(cx).colors.accent;
+    let sign = |name| Some(icon(name, accent).size(px(40.)).into_any_element());
+    if let Some(broken) = book.broken() {
+        let detail = match broken {
+            Broken::Newer => strings::DATABASE_NEWER,
+            Broken::Unreadable => strings::DATABASE_UNREADABLE,
+        };
+        let details = [detail.into()];
+        let none = Vec::new();
+        return state_screen(
+            "start-broken",
+            sign("warn"),
+            strings::NO_DATABASE,
+            details,
+            none,
+            cx,
+        );
+    }
+    if !book.accounts().is_empty() {
+        let details = [strings::NO_MAIL_YET_DETAIL.into()];
+        let none = Vec::new();
+        return state_screen(
+            "start-ready",
+            sign("inbox"),
+            strings::NO_MAIL_YET,
+            details,
+            none,
+            cx,
+        );
+    }
+    let add = ActionButton::new("start-add", strings::ADD_ADDRESS, ButtonKind::Primary)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(AddAddress), cx));
+    let details = [strings::NO_ADDRESS_DETAIL.into()];
+    state_screen(
+        "start-empty",
+        sign("inbox"),
+        strings::NO_ADDRESS,
+        details,
+        vec![add],
+        cx,
+    )
+}
+
 /// The start page with the picture `scene` at its foot.
-pub(super) fn start_page(scene: Scene, cx: &App) -> AnyElement {
+pub(super) fn start_page(scene: Scene, book: &AccountBook, cx: &App) -> AnyElement {
     let theme = theme::current(cx);
     let c = &theme.colors;
-    let sign = icon("inbox", c.accent).size(px(40.)).into_any_element();
-    let message = state_screen(
-        "start-empty",
-        Some(sign),
-        strings::NO_ADDRESS,
-        [strings::NO_ADDRESS_DETAIL.into()],
-        Vec::new(),
-        cx,
-    );
+    let message = state(book, cx);
     let path = scene_path(scene, c);
     let picture = path.map(|path| {
         img(path)

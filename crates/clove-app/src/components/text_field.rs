@@ -4,6 +4,7 @@ use super::text_menu::field_menu;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
+    base::TestSupportExt as _,
     component::input::{Input, InputState},
     div,
     prelude::FluentBuilder as _,
@@ -158,6 +159,7 @@ impl RenderOnce for TextField {
         let focused = gpui_kit::Focusable::focus_handle(self.state.read(cx), cx).is_focused(window);
         let input = div()
             .id(self.id)
+            .test_support()
             .w_full()
             .h(px(32.))
             .px(px(2.))

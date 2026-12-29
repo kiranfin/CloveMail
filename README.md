@@ -6,8 +6,9 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.1.0 is the foundation: the window, the look and the tooling. It cannot
-fetch or send mail yet.
+**Early days.** Version 0.1.0 is the foundation: the window, the look and the tooling. On the way
+to 0.2.0 you can add IMAP addresses with a password or app password, but no mail is fetched or
+sent yet.
 
 ## Planned
 

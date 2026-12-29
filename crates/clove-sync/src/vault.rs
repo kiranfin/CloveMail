@@ -84,7 +84,7 @@ fn failed(error: Error) -> VaultError {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::{AddressColor, EmailAddress, Server, Tls};
+    use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress, Server, Tls};
 
     use super::*;
 
@@ -93,6 +93,7 @@ mod tests {
             address: EmailAddress::parse("jo@example.org").unwrap(),
             name: "Test".to_owned(),
             color: AddressColor::Blau,
+            symbol: AddressSymbol::Home,
             server: Server {
                 host: "imap.example.org".to_owned(),
                 port: 993,

@@ -51,6 +51,39 @@ impl AddressColor {
     }
 }
 
+/// The sign of an address, which tells addresses apart also without their colors.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AddressSymbol {
+    /// A house, for private mail.
+    #[default]
+    Home,
+    /// A graduation cap, for studies.
+    Study,
+    /// Brackets, for projects.
+    Code,
+    /// A suitcase, for work.
+    Work,
+    /// A leaf, for a club.
+    Club,
+    /// A star.
+    Star,
+    /// A folder, for the old and the rest.
+    Folder,
+}
+
+impl AddressSymbol {
+    /// All symbols, in the order they are offered and stored.
+    pub const ALL: [Self; 7] = [
+        Self::Home,
+        Self::Study,
+        Self::Code,
+        Self::Work,
+        Self::Club,
+        Self::Star,
+        Self::Folder,
+    ];
+}
+
 /// How the line to a server is secured. There is no way without.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Tls {
@@ -105,8 +138,10 @@ pub struct AccountSettings {
     pub address: EmailAddress,
     /// What the side panel calls it.
     pub name: String,
-    /// Its mark.
+    /// The color of its mark.
     pub color: AddressColor,
+    /// The sign of its mark.
+    pub symbol: AddressSymbol,
     /// Where the mails come from.
     pub server: Server,
     /// Who logs in there.
@@ -114,6 +149,12 @@ pub struct AccountSettings {
 }
 
 impl AccountSettings {
+    /// Whether both log in as the same user at the same server, and so share a password.
+    #[must_use]
+    pub fn shares_login(&self, other: &Self) -> bool {
+        self.user == other.user && self.server.host.eq_ignore_ascii_case(&other.server.host)
+    }
+
     /// Whether this can be used to connect.
     ///
     /// # Errors
@@ -159,6 +200,7 @@ mod tests {
             address: EmailAddress::parse("jo@example.org").unwrap(),
             name: "Private".to_owned(),
             color: AddressColor::Blau,
+            symbol: AddressSymbol::Home,
             server: Server {
                 host: "imap.example.org".to_owned(),
                 port: 993,

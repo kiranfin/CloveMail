@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Towards 0.2.0. There are still no mail features in the app.
+Towards 0.2.0. Addresses can be added, mails are not fetched yet.
 
 - HTML of mails is read into a small model on an allow list, and drawn without a web view. No
   script runs and nothing is fetched.
@@ -12,6 +12,9 @@ Towards 0.2.0. There are still no mail features in the app.
   text index.
 - IMAP connections and logins in `clove-sync`, encrypted only and with certificate checks, and
   passwords in the Windows Credential Manager. Tested against a fake server inside the tests.
+- Add, change and remove IMAP addresses, with settings filled in for GMX, Web.de and Gmail, a
+  connection test before saving and help for app passwords and switching IMAP on. Addresses
+  have a sign and a color in the side panel.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0

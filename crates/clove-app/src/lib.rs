@@ -1,9 +1,11 @@
 //! Clove Mail, a calm mail client for Windows.
 
+pub mod accounts;
 pub mod app;
 pub mod assets;
 pub mod components;
 pub mod data;
+pub mod services;
 pub mod strings;
 pub mod theme;
 pub mod views;

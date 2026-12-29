@@ -5,13 +5,17 @@
 mod account;
 mod address;
 mod clean;
+mod draft;
 mod file_name;
 mod message;
 mod preset;
 
-pub use account::{Account, AccountError, AccountId, AccountSettings, AddressColor, Server, Tls};
+pub use account::{
+    Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, Tls,
+};
 pub use address::{AddressError, EmailAddress, Mailbox};
 pub use clean::{clean_name, clean_subject, preview};
+pub use draft::{AccountDraft, DraftError};
 pub use file_name::safe_file_name;
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, Message, MessageKey,

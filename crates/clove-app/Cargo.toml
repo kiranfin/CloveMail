@@ -15,6 +15,8 @@ driver = ["gpui-kit/driver"]
 
 [dependencies]
 clove-core.workspace = true
+clove-store.workspace = true
+clove-sync.workspace = true
 gpui-kit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,6 +29,7 @@ embed-resource.workspace = true
 
 [dev-dependencies]
 mail-parser.workspace = true
+secrecy.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 
 # `main.rs` has no tests, so no test program is built for it.

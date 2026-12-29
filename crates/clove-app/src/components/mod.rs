@@ -1,6 +1,7 @@
 //! The building blocks of every screen. Views use these, never the UI toolkit directly.
 
 mod action_button;
+mod address_mark;
 mod check_row;
 mod choice;
 mod color_wheel;
@@ -40,6 +41,7 @@ mod toast;
 mod tool_button;
 
 pub use action_button::{ActionButton, ButtonKind};
+pub use address_mark::{address_color, address_mark, symbol_glyph};
 pub use check_row::CheckRow;
 pub use choice::Choice;
 pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};

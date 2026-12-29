@@ -1,17 +1,20 @@
 //! The main window: title bar, toolbar, side panel and start page.
 
+mod addresses;
 mod menus;
 mod preferences;
 
 use clove_core::{Settings, Store, UiLanguage};
 use gpui_kit::{
-    Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, actions, div, px,
+    Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    Styled as _, Subscription, Window, actions, div, px,
 };
 
-use super::{side_panel, start_page};
+use super::{account::AccountDialog, side_panel, start_page};
 use crate::{
+    accounts::AccountBook,
     components::{SmoothScroll, title_bar, toast},
+    services::Services,
     strings, theme,
 };
 
@@ -19,7 +22,9 @@ actions!(
     clove,
     [
         /// Folds the side panel to its icons, or unfolds it.
-        ToggleSidebar
+        ToggleSidebar,
+        /// Opens the dialog for a new address.
+        AddAddress
     ]
 );
 
@@ -28,6 +33,9 @@ use menus::Opened;
 /// The main window.
 pub struct Shell {
     store: Store,
+    book: AccountBook,
+    /// The dialog of an address, while it is open.
+    dialog: Option<(Entity<AccountDialog>, Subscription)>,
     settings: Settings,
     /// What Windows speaks, for the choice that follows it.
     system: UiLanguage,
@@ -39,9 +47,11 @@ pub struct Shell {
 }
 
 impl Shell {
-    /// The window on the data folder of `store`, on a Windows that speaks `system`.
+    /// The window on the data folder of `store` with the mails and servers of `services`, on
+    /// a Windows that speaks `system`.
     pub fn new(
         store: Store,
+        services: Services,
         system: UiLanguage,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -52,8 +62,11 @@ impl Shell {
         cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx))
             .detach();
         let (settings, trouble) = preferences::read(&store);
+        let book = AccountBook::open(&services.database, services.servers);
         let mut this = Self {
             store,
+            book,
+            dialog: None,
             settings,
             system,
             focus,
@@ -65,6 +78,12 @@ impl Shell {
         this
     }
 
+    /// The added addresses.
+    #[must_use]
+    pub fn book(&self) -> &AccountBook {
+        &self.book
+    }
+
     /// The settings as they are now.
     #[must_use]
     pub fn settings(&self) -> &Settings {
@@ -74,6 +93,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let can_add = self.book.broken().is_none();
+        let accounts = self.book.accounts().to_vec();
         let narrow = self.settings.sidebar_narrow;
         let bar = title_bar(self.menu_titles(cx), None, cx);
         let tools = self.toolbar(cx);
@@ -84,8 +105,12 @@ impl Render for Shell {
             .gap(px(8.))
             .px(px(8.))
             .pb(px(8.))
-            .child(side_panel::side_panel(narrow, cx))
-            .child(start_page::start_page(self.settings.appearance.scene, cx));
+            .child(side_panel::side_panel(narrow, &accounts, can_add, cx))
+            .child(start_page::start_page(
+                self.settings.appearance.scene,
+                &self.book,
+                cx,
+            ));
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
         let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
@@ -93,6 +118,9 @@ impl Render for Shell {
             .id("shell")
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
+                this.open_address(None, window, cx);
+            }))
             .relative()
             .size_full()
             .flex()
@@ -105,7 +133,8 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .children(notice);
+            .children(notice)
+            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
         SmoothScroll::new(content)
     }
 }

@@ -1154,9 +1154,12 @@ name = "clove-app"
 version = "0.1.0"
 dependencies = [
  "clove-core",
+ "clove-store",
+ "clove-sync",
  "embed-resource",
  "gpui-kit",
  "mail-parser",
+ "secrecy",
  "serde",
  "serde_json",
  "sys-locale",

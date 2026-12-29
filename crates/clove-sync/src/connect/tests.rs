@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use clove_core::mail::{AddressColor, EmailAddress};
+use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress};
 use rustls::RootCertStore;
 
 use super::*;
@@ -28,6 +28,7 @@ fn account(port: u16, tls: Tls) -> AccountSettings {
         address: EmailAddress::parse("jo@example.org").unwrap(),
         name: "Test".to_owned(),
         color: AddressColor::Blau,
+        symbol: AddressSymbol::Home,
         server: Server {
             host: "127.0.0.1".to_owned(),
             port,
@@ -182,4 +183,24 @@ async fn settings_that_cannot_connect_open_no_connection() {
     let error = failure_of(&connector(), &account(0, Tls::Direct)).await;
 
     assert_eq!(error, ConnectError::Settings(AccountError::Port));
+}
+
+/// Not a `tokio` test: `check` brings a runtime of its own, as the app has none.
+#[test]
+fn a_check_without_a_runtime_logs_in_and_out() {
+    let (ready, port) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = runtime::Builder::new_current_thread().enable_all().build();
+        runtime.unwrap().block_on(async {
+            let (port, heard) = fake_server::start(Mood::Direct).await;
+            ready.send((port, heard)).unwrap();
+            std::future::pending::<()>().await;
+        });
+    });
+    let (port, heard) = port.recv().unwrap();
+
+    let checked = connector().check(&account(port, Tls::Direct), &PASSWORD.into());
+
+    assert_eq!(checked, Ok(()));
+    assert_eq!(heard.lock().unwrap()[1].1, "LOGOUT");
 }

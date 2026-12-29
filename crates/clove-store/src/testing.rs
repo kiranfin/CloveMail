@@ -7,8 +7,8 @@ use std::{
 };
 
 use clove_core::mail::{
-    AccountId, AccountSettings, AddressColor, EmailAddress, Envelope, Flags, FolderId, FolderRole,
-    Mailbox, MessageKey, Server, Tls,
+    AccountId, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Envelope, Flags,
+    FolderId, FolderRole, Mailbox, MessageKey, Server, Tls,
 };
 
 use crate::{MailStore, NewMessage};
@@ -77,6 +77,7 @@ pub(crate) fn settings() -> AccountSettings {
         address: EmailAddress::parse("jo@example.org").unwrap(),
         name: "Privat".to_owned(),
         color: AddressColor::Moos,
+        symbol: AddressSymbol::Club,
         server: Server {
             host: "imap.example.org".to_owned(),
             port: 993,

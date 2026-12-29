@@ -14,6 +14,7 @@ CREATE TABLE accounts (
     address TEXT NOT NULL,
     name TEXT NOT NULL,
     color INTEGER NOT NULL,
+    symbol INTEGER NOT NULL,
     host TEXT NOT NULL,
     port INTEGER NOT NULL,
     tls INTEGER NOT NULL,

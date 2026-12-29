@@ -105,9 +105,7 @@ impl Shell {
         self.focus.focus(window, cx);
         let shell = cx.entity().downgrade();
         let lines = match which {
-            Which::File => vec![MenuLine::Item(MenuItem::new(strings::QUIT, |_, cx| {
-                cx.quit();
-            }))],
+            Which::File => self.file_lines(&shell),
             Which::View => self.view_lines(&shell),
             Which::Design => self.design_lines(&shell),
         };
@@ -123,6 +121,18 @@ impl Shell {
         );
         self.opened.menu = Some((which, menu));
         cx.notify();
+    }
+
+    fn file_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
+        let quit = MenuLine::Item(MenuItem::new(strings::QUIT, |_, cx| cx.quit()));
+        if self.book.broken().is_some() {
+            return vec![quit];
+        }
+        let add = on_shell(shell, |this, window, cx| {
+            this.open_address(None, window, cx);
+        });
+        let add = MenuLine::Item(MenuItem::new(strings::ADD_ADDRESS, add));
+        vec![add, MenuLine::Separator, quit]
     }
 
     fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {

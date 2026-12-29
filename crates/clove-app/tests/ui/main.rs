@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
 
 mod common;
+mod servers;
 
+mod addresses;
 mod mail;
 mod shell;
