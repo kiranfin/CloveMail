@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/clove-core", "crates/clove-store", "crates/clove-app"]
+members = ["crates/clove-core", "crates/clove-store", "crates/clove-sync", "crates/clove-app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,18 @@ clove-core = { path = "crates/clove-core" }
 
 # The local mail database. SQLite is built into the program, with its full text search.
 rusqlite = { version = "0.44", features = ["bundled"] }
+
+# Reaching mail servers: IMAP over TLS, with the certificates Windows trusts. `ring` is the
+# crypto provider, so that the build needs no extra tools.
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+tokio = { version = "1", features = ["net", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+# Passwords: in the Windows Credential Manager, and wiped from memory after use.
+keyring = "4"
+secrecy = "0.10"
 
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.2.0"

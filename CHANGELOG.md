@@ -10,6 +10,8 @@ Towards 0.2.0. There are still no mail features in the app.
   rules in `clove-core`.
 - The local mail database in `clove-store`, with upgrades that keep a copy of before and a full
   text index.
+- IMAP connections and logins in `clove-sync`, encrypted only and with certificate checks, and
+  passwords in the Windows Credential Manager. Tested against a fake server inside the tests.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0
