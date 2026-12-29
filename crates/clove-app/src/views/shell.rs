@@ -1,20 +1,20 @@
-//! The main window: title bar, toolbar, side panel and start page.
+//! The main window: title bar, toolbar, side panel and the page beside it.
 
 mod addresses;
 mod menus;
 mod preferences;
 
-use clove_core::{Settings, Store, UiLanguage};
+use clove_core::{Settings, Store, UiLanguage, mail::AccountId};
 use clove_sync::Events;
 use gpui_kit::{
-    Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, Subscription, Window, actions, div, px,
+    AnyElement, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
 };
 
-use super::{account::AccountDialog, side_panel, start_page};
+use super::{account::AccountDialog, inbox::Inbox, side_panel, start_page};
 use crate::{
     accounts::AccountBook,
-    components::{SmoothScroll, title_bar, toast},
+    components::{OpenMenu, SmoothScroll, title_bar, toast},
     services::Services,
     strings, theme,
 };
@@ -31,10 +31,21 @@ actions!(
 
 use menus::Opened;
 
+/// What stands beside the side panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Page {
+    Start,
+    Inbox,
+}
+
 /// The main window.
 pub struct Shell {
     store: Store,
     book: AccountBook,
+    page: Page,
+    inbox: Entity<Inbox>,
+    /// The menu of an address, while it is open.
+    address_menu: Option<OpenMenu>,
     /// The dialog of an address, while it is open.
     dialog: Option<(Entity<AccountDialog>, Subscription)>,
     settings: Settings,
@@ -64,11 +75,18 @@ impl Shell {
             .detach();
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
+        let database = services.database.clone();
+        let inbox = cx.new(|cx| Inbox::new(database, cx));
+        // The side panel shows the numbers of the inbox.
+        cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
             store,
             book,
+            page: Page::Start,
+            inbox,
+            address_menu: None,
             dialog: None,
             settings,
             system,
@@ -77,6 +95,7 @@ impl Shell {
             trouble,
         };
         this.follow_settings(cx);
+        this.inform_inbox(cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this
@@ -91,6 +110,7 @@ impl Shell {
             while let Some(event) = news.recv().await {
                 let noted = shell.update(cx, |shell, cx| {
                     shell.book.note(event);
+                    shell.inform_inbox(cx);
                     cx.notify();
                 });
                 if noted.is_err() {
@@ -99,6 +119,47 @@ impl Shell {
             }
         })
         .detach();
+    }
+
+    /// Hands the inbox what it shows of the addresses.
+    fn inform_inbox(&self, cx: &mut Context<Self>) {
+        let book = &self.book;
+        self.inbox.update(cx, |inbox, cx| inbox.follow(book, cx));
+    }
+
+    pub(super) fn show_start(&mut self, cx: &mut Context<Self>) {
+        self.page = Page::Start;
+        cx.notify();
+    }
+
+    /// Shows the inbox of all addresses, or of one.
+    pub(super) fn show_inbox(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
+        self.page = Page::Inbox;
+        self.inbox.update(cx, |inbox, cx| inbox.show(only, cx));
+        cx.notify();
+    }
+
+    fn side_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let inbox = self.inbox.read(cx);
+        let accounts = self.book.accounts().to_vec();
+        let only = inbox.only();
+        let unread = accounts.iter().map(|a| inbox.unread(a.id)).collect();
+        let shown = side_panel::Shown {
+            narrow: self.settings.sidebar_narrow,
+            accounts: &accounts,
+            known: self.book.broken().is_none(),
+            page: self.page,
+            only,
+            unread,
+        };
+        side_panel::side_panel(&shown, cx)
+    }
+
+    fn page(&self, cx: &mut Context<Self>) -> AnyElement {
+        match self.page {
+            Page::Start => start_page::start_page(self.settings.appearance.scene, &self.book, cx),
+            Page::Inbox => self.inbox.clone().into_any_element(),
+        }
     }
 
     /// The added addresses.
@@ -116,9 +177,6 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let can_add = self.book.broken().is_none();
-        let accounts = self.book.accounts().to_vec();
-        let narrow = self.settings.sidebar_narrow;
         let bar = title_bar(self.menu_titles(cx), None, cx);
         let tools = self.toolbar(cx);
         let body = div()
@@ -128,12 +186,8 @@ impl Render for Shell {
             .gap(px(8.))
             .px(px(8.))
             .pb(px(8.))
-            .child(side_panel::side_panel(narrow, &accounts, can_add, cx))
-            .child(start_page::start_page(
-                self.settings.appearance.scene,
-                &self.book,
-                cx,
-            ));
+            .child(self.side_panel(cx))
+            .child(self.page(cx));
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
         let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
@@ -157,6 +211,7 @@ impl Render for Shell {
             .child(tools)
             .child(body)
             .children(notice)
+            .children(self.address_menu.as_ref().map(OpenMenu::element))
             .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
         SmoothScroll::new(content)
     }

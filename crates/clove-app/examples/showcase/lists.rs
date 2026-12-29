@@ -2,8 +2,9 @@
 
 use clove_app::{
     components::{
-        DragChip, GroupHeading, IconButton, Limits, NavEntry, PanelHeading, Scrolled, Split,
-        TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
+        DragChip, GroupHeading, IconButton, Limits, MailLines, MailRow, NavEntry, PanelHeading,
+        Scrolled, Split, TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken,
+        tab_strip, told,
     },
     theme,
 };
@@ -47,6 +48,7 @@ impl Showcase {
                 ),
             ],
             vec![
+                block(t("Mailzeilen", "Mail rows"), mail_rows(cx), cx),
                 block("Tabs", vec![self.tabs(cx)], cx),
                 block(t("Flächen", "Panels"), vec![self.panels(cx)], cx),
             ],
@@ -140,6 +142,43 @@ impl Showcase {
             .on_resize(resize);
         div().h(px(300.)).child(split).into_any_element()
     }
+}
+
+/// An unread row, a read one and the chosen one with the keyboard on it.
+fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
+    let c = &theme::current(cx).colors;
+    let row = |number: usize, sender: &'static str, subject: &'static str| {
+        let lines = MailLines {
+            sender: sender.into(),
+            subject: subject.into(),
+            date: "08:04".into(),
+            address: "Privat".into(),
+            color: c.addr_koralle,
+        };
+        let mark = icon("start", c.addr_koralle);
+        MailRow::new(("row", number), mark, lines, |_, _, _| {})
+    };
+    let new = row(
+        1,
+        "Miriam Vogt",
+        t("Wer bringt was mit?", "Who brings what?"),
+    );
+    let read = row(
+        2,
+        "Tom Hartwig",
+        t("Fotos von der Wanderung", "Photos of the hike"),
+    );
+    let chosen = row(
+        3,
+        "Lea Brandt",
+        t("Angebot ist freigegeben", "Offer approved"),
+    );
+    vec![
+        new.unread(true, t("Ungelesen", "Unread"))
+            .into_any_element(),
+        read.into_any_element(),
+        chosen.selected(true, true).into_any_element(),
+    ]
 }
 
 /// A panel with rows that scroll; each row is read as one sentence.

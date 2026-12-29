@@ -1,0 +1,142 @@
+//! What stands in place of the list, and above it: loading, empty and what went wrong.
+
+use clove_core::mail::Account;
+use clove_sync::SyncState;
+use gpui_kit::{
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, base::TestSupportExt as _, div, px,
+};
+
+use super::{Inbox, Load};
+use crate::{
+    components::{ActionButton, ButtonKind, said, state_screen},
+    strings, theme,
+    views::{AddAddress, start_page::broken_screen, sync_status::sync_status},
+};
+
+fn quiet(id: &'static str, heading: strings::Text, detail: strings::Text, cx: &App) -> AnyElement {
+    let details = [detail.into()];
+    state_screen(id, None, heading, details, Vec::new(), cx)
+}
+
+impl Inbox {
+    /// The listed addresses with their state.
+    fn shown(&self) -> impl Iterator<Item = (&Account, Option<SyncState>)> {
+        let wanted = self.accounts.iter();
+        let wanted = wanted.filter(|a| self.only.is_none_or(|only| only == a.id));
+        wanted.map(|account| (account, self.states.get(&account.id).copied()))
+    }
+
+    /// What went wrong with the listed addresses, a line for each.
+    fn failures(&self) -> Vec<SharedString> {
+        let failed = self.shown().filter_map(|(account, state)| {
+            let state = state.filter(|state| matches!(state, SyncState::Failed(_)))?;
+            let status = sync_status(Some(state));
+            Some(format!("{}: {status}", account.settings.name).into())
+        });
+        failed.collect()
+    }
+
+    /// Whether mails of a listed address may still arrive.
+    fn under_way(&self) -> bool {
+        self.shown()
+            .any(|(_, state)| !matches!(state, Some(SyncState::UpToDate { .. })))
+    }
+
+    /// What to show while there is no row, `None` if there are rows.
+    pub(super) fn instead(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some(broken) = self.broken {
+            return Some(broken_screen("inbox-broken", broken, cx));
+        }
+        if self.accounts.is_empty() {
+            return Some(no_address(cx));
+        }
+        match self.load {
+            Load::Waiting => Some(loading(cx)),
+            Load::Failed => Some(unreadable(cx)),
+            Load::Ready(_) if !self.listed.is_empty() => None,
+            Load::Ready(_) => Some(self.no_mails(cx)),
+        }
+    }
+
+    fn no_mails(&self, cx: &App) -> AnyElement {
+        let failures = self.failures();
+        if !failures.is_empty() {
+            let id = "inbox-unfetched";
+            let none = Vec::new();
+            return state_screen(id, None, strings::FETCH_FAILED, failures, none, cx);
+        }
+        if self.under_way() {
+            return loading(cx);
+        }
+        let (heading, detail) = (strings::INBOX_EMPTY, strings::INBOX_EMPTY_DETAIL);
+        quiet("inbox-empty", heading, detail, cx)
+    }
+
+    /// A line above the mails while an address among them cannot be fetched.
+    pub(super) fn trouble(&self, cx: &App) -> Option<AnyElement> {
+        let failures = self.failures();
+        if failures.is_empty() {
+            return None;
+        }
+        let bad = theme::current(cx).colors.bad;
+        let lines = div()
+            .id("inbox-trouble")
+            .test_support()
+            .flex_shrink_0()
+            .px(px(8.))
+            .pb(px(6.))
+            .text_size(px(12.))
+            .text_color(bad)
+            .children(failures.into_iter().map(said));
+        Some(lines.into_any_element())
+    }
+}
+
+fn unreadable(cx: &mut Context<Inbox>) -> AnyElement {
+    let again = cx.listener(|this: &mut Inbox, _, _, cx| {
+        this.load = Load::Waiting;
+        this.refresh(cx);
+        cx.notify();
+    });
+    let again =
+        ActionButton::new("inbox-again", strings::TRY_AGAIN, ButtonKind::Secondary).on_click(again);
+    let none = Vec::new();
+    let buttons = vec![again];
+    state_screen(
+        "inbox-failed",
+        None,
+        strings::INBOX_FAILED,
+        none,
+        buttons,
+        cx,
+    )
+}
+
+fn loading(cx: &App) -> AnyElement {
+    let none = Vec::new();
+    let buttons = Vec::new();
+    state_screen(
+        "inbox-loading",
+        None,
+        strings::LOADING_MAILS,
+        none,
+        buttons,
+        cx,
+    )
+}
+
+fn no_address(cx: &App) -> AnyElement {
+    let add = ActionButton::new("inbox-add", strings::ADD_ADDRESS, ButtonKind::Primary)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(AddAddress), cx));
+    let details = [strings::NO_ADDRESS_DETAIL.into()];
+    let buttons = vec![add];
+    state_screen(
+        "inbox-no-address",
+        None,
+        strings::NO_ADDRESS,
+        details,
+        buttons,
+        cx,
+    )
+}

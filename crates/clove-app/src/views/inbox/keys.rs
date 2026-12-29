@@ -1,0 +1,57 @@
+//! Moving through the list with the keyboard.
+
+use gpui_kit::{Context, KeyDownEvent, ScrollStrategy, Window};
+
+use super::{Inbox, Load};
+
+/// How many rows a page key jumps.
+const PAGE: usize = 10;
+
+/// The row a key leads to from `at`, of `count` rows. `None` for any other key.
+fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    let at_or = |first: usize, step: fn(usize) -> usize| at.map_or(first, step);
+    let row = match key {
+        "up" => at_or(0, |at| at.saturating_sub(1)),
+        "down" => at_or(0, |at| at + 1),
+        "pageup" => at_or(0, |at| at.saturating_sub(PAGE)),
+        "pagedown" => at_or(0, |at| at + PAGE),
+        "home" => 0,
+        "end" => last,
+        _ => return None,
+    };
+    Some(row.min(last))
+}
+
+impl Inbox {
+    pub(super) fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Load::Ready(mails) = &self.load else {
+            return;
+        };
+        let mut rows = self.listed.iter().map(|&i| mails[i].key);
+        let at = rows.position(|key| Some(key) == self.selected);
+        let Some(row) = target(&event.keystroke.key, at, self.listed.len()) else {
+            return;
+        };
+        self.selected = self.listed.get(row).map(|&i| mails[i].key);
+        self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        cx.stop_propagation();
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_move_through_the_list_and_stop_at_its_ends() {
+        assert_eq!(target("down", None, 30), Some(0));
+        assert_eq!(target("down", Some(29), 30), Some(29));
+        assert_eq!(target("up", Some(0), 30), Some(0));
+        assert_eq!(target("pagedown", Some(25), 30), Some(29));
+        assert_eq!(target("end", Some(3), 30), Some(29));
+        assert_eq!(target("a", Some(3), 30), None);
+        assert_eq!(target("down", None, 0), None);
+    }
+}

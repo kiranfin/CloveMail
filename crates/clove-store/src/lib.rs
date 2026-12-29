@@ -7,6 +7,7 @@ mod bodies;
 mod error;
 mod folders;
 mod index;
+mod list;
 mod messages;
 mod rows;
 mod schema;
@@ -21,6 +22,7 @@ use rusqlite::{Connection, TransactionBehavior};
 pub use actions::PendingAction;
 pub use error::{Result, StoreError};
 pub use folders::Folder;
+pub use list::ListedMail;
 pub use messages::NewMessage;
 
 /// One connection to the database.

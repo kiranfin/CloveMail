@@ -1,0 +1,173 @@
+//! One mail of a list: a dot while it is unread, the mark of its address, sender and subject,
+//! and at the right when it came and to which address.
+
+use gpui_kit::{
+    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, Rgba, SharedString, Styled as _, Svg, Window, base::Button,
+    div, prelude::FluentBuilder as _, px,
+};
+
+use super::{shown::shown, spoken::spoken};
+use crate::theme::{self, Palette};
+
+/// Height of every row, so that a long list only has to draw what is on screen.
+pub const MAIL_ROW: f32 = 48.;
+
+type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// What a row says. Sender and subject come from strangers and are cleaned before they are
+/// drawn.
+pub struct MailLines {
+    /// Name or address of the sender.
+    pub sender: SharedString,
+    /// The subject.
+    pub subject: SharedString,
+    /// When it came.
+    pub date: SharedString,
+    /// Name of the address it came to.
+    pub address: SharedString,
+    /// The color of that address.
+    pub color: Rgba,
+}
+
+/// A row of a mail list.
+#[derive(IntoElement)]
+pub struct MailRow {
+    id: ElementId,
+    mark: Svg,
+    lines: MailLines,
+    /// Said in front of the rest while the mail is unread.
+    unread: Option<SharedString>,
+    selected: bool,
+    /// Whether the keys of the list are on it.
+    cursor: bool,
+    on_click: ClickHandler,
+}
+
+impl MailRow {
+    /// A row that calls `on_click`.
+    pub fn new(
+        id: impl Into<ElementId>,
+        mark: Svg,
+        lines: MailLines,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            mark,
+            lines,
+            unread: None,
+            selected: false,
+            cursor: false,
+            on_click: Box::new(on_click),
+        }
+    }
+
+    /// Marks it as not read yet; `word` is what a screen reader says for that.
+    #[must_use]
+    pub fn unread(mut self, unread: bool, word: impl Into<SharedString>) -> Self {
+        self.unread = unread.then(|| word.into());
+        self
+    }
+
+    /// Marks the chosen row; `cursor` rings it while the list has the keyboard.
+    #[must_use]
+    pub fn selected(mut self, selected: bool, cursor: bool) -> Self {
+        self.selected = selected;
+        self.cursor = selected && cursor;
+        self
+    }
+}
+
+/// One of the two lines: the text, which gives way, and a short note at the right.
+fn line(left: SharedString, right: SharedString) -> (Div, Div) {
+    let left = div().flex_1().min_w_0().truncate().child(left);
+    let right = div()
+        .flex_shrink_0()
+        .max_w(px(120.))
+        .truncate()
+        .child(right);
+    (left, right)
+}
+
+/// The two lines of a row, and the sentence a screen reader says for them.
+fn text(lines: MailLines, unread: Option<&str>, c: &Palette) -> (Div, SharedString) {
+    let sender = shown(lines.sender);
+    let subject = shown(lines.subject);
+    let address = shown(lines.address);
+    let said = spoken([
+        unread.unwrap_or_default(),
+        &sender,
+        &subject,
+        &lines.date,
+        &address,
+    ]);
+    let (name, date) = line(sender, lines.date);
+    let (title, place) = line(subject, address);
+    let name = name.when(unread.is_some(), |this| {
+        this.font_weight(FontWeight::SEMIBOLD)
+    });
+    let first = div().flex().gap(px(8.)).child(name);
+    let second = div()
+        .flex()
+        .gap(px(8.))
+        .child(title.text_color(c.muted))
+        .child(place.text_color(lines.color));
+    let both = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .line_height(px(19.))
+        .child(first.child(date.text_color(c.muted)))
+        .child(second);
+    (both, said)
+}
+
+/// The dot in front of a mail that is not read yet.
+fn dot(unread: bool, c: &Palette) -> Div {
+    div()
+        .size(px(6.))
+        .flex_shrink_0()
+        .rounded(px(3.))
+        .when(unread, |this| this.bg(c.accent))
+}
+
+impl RenderOnce for MailRow {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = theme::current(cx);
+        let (c, radius) = (theme.colors.clone(), theme.radii.row);
+        let selected = self.selected;
+        let dot = dot(self.unread.is_some(), &c);
+        let (text, said) = text(self.lines, self.unread.as_deref(), &c);
+        let ring = if self.cursor {
+            c.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
+        Button::new(self.id)
+            .focusable(false)
+            .accessibility_label(said)
+            .when(
+                self.cursor,
+                gpui_kit::StatefulInteractiveElement::aria_active_descendant,
+            )
+            .selected(selected)
+            .w_full()
+            .h(px(MAIL_ROW))
+            .flex_shrink_0()
+            .justify_start()
+            .text_left()
+            .pl(px(3.))
+            .pr(px(9.))
+            .rounded(px(radius))
+            .border_1()
+            .border_color(ring)
+            .hover(move |style| style.bg(if selected { c.selection } else { c.control }))
+            .when(selected, |this| this.bg(c.selection))
+            .on_click(self.on_click)
+            .child(dot)
+            .child(div().ml(px(5.)).mr(px(11.)).child(self.mark))
+            .child(text)
+    }
+}

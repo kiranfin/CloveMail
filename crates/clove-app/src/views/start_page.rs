@@ -17,25 +17,25 @@ use crate::{
 /// Height of the picture at the foot of the page.
 const SCENE_HEIGHT: f32 = 170.;
 
+/// Says that the database cannot be used, and why.
+pub(super) fn broken_screen(id: &'static str, broken: Broken, cx: &App) -> AnyElement {
+    let detail = match broken {
+        Broken::Newer => strings::DATABASE_NEWER,
+        Broken::Unreadable => strings::DATABASE_UNREADABLE,
+    };
+    let accent = theme::current(cx).colors.accent;
+    let sign = icon("warn", accent).size(px(40.)).into_any_element();
+    let details = [detail.into()];
+    let none = Vec::new();
+    state_screen(id, Some(sign), strings::NO_DATABASE, details, none, cx)
+}
+
 /// What stands above the picture: no database, no address, or addresses without mails.
 fn state(book: &AccountBook, cx: &App) -> AnyElement {
     let accent = theme::current(cx).colors.accent;
     let sign = |name| Some(icon(name, accent).size(px(40.)).into_any_element());
     if let Some(broken) = book.broken() {
-        let detail = match broken {
-            Broken::Newer => strings::DATABASE_NEWER,
-            Broken::Unreadable => strings::DATABASE_UNREADABLE,
-        };
-        let details = [detail.into()];
-        let none = Vec::new();
-        return state_screen(
-            "start-broken",
-            sign("warn"),
-            strings::NO_DATABASE,
-            details,
-            none,
-            cx,
-        );
+        return broken_screen("start-broken", broken, cx);
     }
     if !book.accounts().is_empty() {
         let none = Vec::new();
@@ -67,9 +67,7 @@ fn inbox_lines(book: &AccountBook) -> Vec<SharedString> {
         let status = sync_status(book.state(account.id));
         SharedString::from(format!("{}: {status}", account.settings.name))
     };
-    let mut lines: Vec<_> = book.accounts().iter().map(line).collect();
-    lines.push(strings::NO_LIST_YET.into());
-    lines
+    book.accounts().iter().map(line).collect()
 }
 
 /// The start page with the picture `scene` at its foot.

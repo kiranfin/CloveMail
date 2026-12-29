@@ -4,11 +4,6 @@ use super::Text;
 
 /// Heading of the start page once there is an address.
 pub const INBOXES: Text = Text::new("Posteingänge", "Inboxes");
-/// Below the states of the addresses.
-pub const NO_LIST_YET: Text = Text::new(
-    "Diese Version holt deine Mails, zeigt sie aber noch nicht an.",
-    "This version fetches your mail but does not show it yet.",
-);
 /// State of an address.
 pub const WAITING: Text = Text::new("wartet", "waiting");
 /// State of an address.

@@ -6,6 +6,7 @@ mod common;
 mod servers;
 
 mod addresses;
+mod inbox;
 mod mail;
 mod shell;
 mod sync;

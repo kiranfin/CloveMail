@@ -1158,6 +1158,7 @@ dependencies = [
  "clove-sync",
  "embed-resource",
  "gpui-kit",
+ "jiff 1.1.1",
  "mail-parser",
  "secrecy",
  "serde",

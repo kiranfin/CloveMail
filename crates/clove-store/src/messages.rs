@@ -189,22 +189,6 @@ impl MailStore {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// The inboxes of all accounts together, or of one, the newest first.
-    ///
-    /// # Errors
-    ///
-    /// If the database fails.
-    pub fn inbox(&self, account: Option<AccountId>) -> Result<Vec<Message>> {
-        let sql = format!(
-            "{SELECT} WHERE folders.role = ?1 AND (?2 IS NULL OR folders.account = ?2)
-             ORDER BY received DESC, messages.id DESC"
-        );
-        let mut query = self.db.prepare(&sql)?;
-        let which = params![role_number(FolderRole::Inbox), account.map(|a| a.0)];
-        let found = query.query_map(which, message)?;
-        Ok(found.collect::<rusqlite::Result<_>>()?)
-    }
-
     /// One mail, if it is still there.
     ///
     /// # Errors

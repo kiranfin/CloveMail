@@ -1,7 +1,16 @@
 use clove_core::mail::{FolderRole, inbox_order};
 
+use clove_core::mail::Message;
+
 use super::*;
 use crate::testing::{Scratch, count, envelope, inbox, save, settings};
+
+/// The whole mails of the inbox, in the order of the list.
+fn listed(store: &MailStore) -> Vec<Message> {
+    let mails = store.inbox().unwrap();
+    let whole = mails.iter().map(|mail| store.message(mail.key).unwrap());
+    whole.map(Option::unwrap).collect()
+}
 
 #[test]
 fn a_mail_comes_back_with_everything_it_had() {
@@ -43,13 +52,13 @@ fn saving_the_same_number_again_updates_and_keeps_the_preview() {
     let second = save(&mut store, folder, &new);
 
     assert_eq!(first, second);
-    let mails = store.inbox(None).unwrap();
+    let mails = listed(&store);
     assert_eq!(mails.len(), 1);
     assert!(mails[0].flags.seen && mails[0].preview == "first words");
 }
 
 #[test]
-fn the_inbox_bundles_all_accounts_newest_first_and_can_be_narrowed() {
+fn the_inbox_bundles_all_accounts_newest_first() {
     let scratch = Scratch::new();
     let mut store = scratch.store();
     let (one, first) = inbox(&mut store);
@@ -60,11 +69,13 @@ fn the_inbox_bundles_all_accounts_newest_first_and_can_be_narrowed() {
         save(&mut store, folder, &envelope(uid, "x"));
     }
 
-    let all = store.inbox(None).unwrap();
+    let all = listed(&store);
 
     assert_eq!(all.iter().map(|m| m.uid).collect::<Vec<_>>(), [3, 2, 1]);
     assert!(all.is_sorted_by(|a, b| inbox_order(a, b).is_le()));
-    assert_eq!(store.inbox(Some(one)).unwrap().len(), 2);
+    let rows = store.inbox().unwrap();
+    assert_eq!(rows.iter().filter(|mail| mail.account == one).count(), 2);
+    assert!(rows[0].from.name() == "Max" && rows[0].subject == "x");
     assert_eq!(store.unread().unwrap(), [(one, 2), (two, 1)]);
 }
 

@@ -48,7 +48,7 @@ fn saving_again_starts_the_sync_over(cx: &mut TestAppContext) {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(("address", 1_u64));
+    app.edit(1);
     app.click("account-save");
 
     assert_eq!(watched(&world).len(), 2);
@@ -60,7 +60,7 @@ fn a_removed_address_is_not_watched_any_more(cx: &mut TestAppContext) {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(("address", 1_u64));
+    app.edit(1);
     app.click("account-remove");
     app.click("remove-confirm");
 
@@ -102,14 +102,14 @@ fn mails_of_another_server_do_not_stay(cx: &mut TestAppContext) {
     add(&mut app, "jo@gmx.de");
     fetched(&world);
 
-    app.click(("address", 1_u64));
+    app.edit(1);
     app.click("account-save");
-    assert_eq!(world.mail_store().inbox(None).unwrap().len(), 1);
+    assert_eq!(world.mail_store().inbox().unwrap().len(), 1);
 
-    app.click(("address", 1_u64));
+    app.edit(1);
     app.click("account-server");
     app.replace("account-host", "imap.elsewhere.example");
     app.type_into("account-password", "secret");
     app.click("account-save");
-    assert_eq!(world.mail_store().inbox(None).unwrap().len(), 0);
+    assert_eq!(world.mail_store().inbox().unwrap().len(), 0);
 }

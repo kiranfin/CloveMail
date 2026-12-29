@@ -1,12 +1,13 @@
-//! The panel on the left: the start page and the addresses, later with their folders.
+//! The panel on the left: the start page, the bundled inbox and the addresses, later with
+//! their folders.
 
-use clove_core::mail::Account;
+use clove_core::mail::{Account, AccountId};
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{Shell, ToggleSidebar};
+use super::{Shell, ToggleSidebar, shell::Page};
 use crate::{
     components::{IconButton, NavEntry, address_mark, icon, said},
     strings, theme,
@@ -16,27 +17,31 @@ use crate::{
 const WIDE: f32 = 196.;
 const NARROW: f32 = 42.;
 
-/// The side panel, `narrow` when folded to icons. `known` is false while the addresses
-/// cannot be read; it then neither offers to add one nor says that there is none.
-pub(super) fn side_panel(
-    narrow: bool,
-    accounts: &[Account],
-    known: bool,
-    cx: &mut Context<Shell>,
-) -> AnyElement {
-    let text = theme::current(cx).colors.text;
-    let start = NavEntry::new(
-        "nav-start",
-        icon("start", text),
-        strings::START,
-        // The start page is the only page so far, and it is on screen.
-        |_, _, _| {},
-    )
-    .icon_only(narrow)
-    .current(true);
-    let entries = accounts.iter().map(|account| entry(account, narrow, cx));
+/// What the panel shows.
+pub(super) struct Shown<'a> {
+    /// Folded to icons.
+    pub(super) narrow: bool,
+    pub(super) accounts: &'a [Account],
+    /// False while the addresses cannot be read; the panel then neither offers to add one
+    /// nor says that there is none.
+    pub(super) known: bool,
+    pub(super) page: Page,
+    /// The address the inbox is narrowed to.
+    pub(super) only: Option<AccountId>,
+    /// How many mails of each address are unread, in the order of the accounts.
+    pub(super) unread: Vec<usize>,
+}
+
+pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyElement {
+    let (narrow, known) = (shown.narrow, shown.known);
+    let [start, inbox] = pages(shown, cx);
+    let entries = shown.accounts.iter().zip(&shown.unread);
+    let entries = entries.map(|(account, &unread)| {
+        let current = shown.page == Page::Inbox && shown.only == Some(account.id);
+        entry(account, narrow, cx).count(unread).current(current)
+    });
     let entries: Vec<_> = entries.collect();
-    let none = (!narrow && known && accounts.is_empty()).then(|| {
+    let none = (!narrow && known && shown.accounts.is_empty()).then(|| {
         let muted = theme::current(cx).colors.muted;
         said(strings::NO_ADDRESS)
             .id("no-address")
@@ -54,22 +59,52 @@ pub(super) fn side_panel(
         .flex_col()
         .gap(px(2.))
         .child(start)
+        .child(inbox)
         .child(heading(narrow, known, cx))
         .children(entries)
         .children(none)
         .into_any_element()
 }
 
-/// The entry of an address, which opens its settings until there is an inbox to filter.
+/// The entries above the addresses: the start page and the inbox of all of them.
+fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> [NavEntry; 2] {
+    let text = theme::current(cx).colors.text;
+    let start = NavEntry::new(
+        "nav-start",
+        icon("start", text),
+        strings::START,
+        cx.listener(|this: &mut Shell, _, _, cx| this.show_start(cx)),
+    )
+    .icon_only(shown.narrow)
+    .current(shown.page == Page::Start);
+    let inbox = NavEntry::new(
+        "nav-inbox",
+        icon("inbox", text),
+        strings::INBOX,
+        cx.listener(|this: &mut Shell, _, _, cx| this.show_inbox(None, cx)),
+    )
+    .icon_only(shown.narrow)
+    .count(shown.unread.iter().sum())
+    .current(shown.page == Page::Inbox && shown.only.is_none());
+    [start, inbox]
+}
+
+/// The entry of an address, which narrows the inbox to it. The right button opens its menu.
 fn entry(account: &Account, narrow: bool, cx: &mut Context<Shell>) -> NavEntry {
     let id = account.id;
     let settings = &account.settings;
     let mark = address_mark(settings.symbol, settings.color, cx);
-    let open = cx.listener(move |this: &mut Shell, _, window, cx| {
-        this.open_address(Some(id), window, cx);
-    });
+    let show = cx.listener(move |this: &mut Shell, _, _, cx| this.show_inbox(Some(id), cx));
+    let shell = cx.entity().downgrade();
     let number = u64::try_from(id.0).unwrap_or_default();
-    NavEntry::new(("address", number), mark, settings.name.clone(), open).icon_only(narrow)
+    NavEntry::new(("address", number), mark, settings.name.clone(), show)
+        .icon_only(narrow)
+        .on_menu(move |position, window, cx| {
+            // The window is closing if the shell is gone; then there is nothing to do.
+            let _ = shell.update(cx, |this, cx| {
+                this.open_address_menu(id, position, window, cx);
+            });
+        })
 }
 
 /// The word "addresses" with the buttons to add one and to fold the panel.

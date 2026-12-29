@@ -131,7 +131,7 @@ fn a_new_name_is_saved_without_asking_the_server(cx: &mut TestAppContext) {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(FIRST);
+    app.edit(1);
     app.replace("account-name", "Privat");
     app.click("account-save");
 
@@ -146,7 +146,7 @@ fn a_new_password_is_tried_before_it_replaces_the_old_one(cx: &mut TestAppContex
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(FIRST);
+    app.edit(1);
     app.type_into("account-password", "newer");
     *world.servers.refuses.lock().unwrap() = Some(ConnectError::Timeout);
     app.click("account-save");
@@ -163,7 +163,7 @@ fn another_server_never_gets_the_saved_password(cx: &mut TestAppContext) {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(FIRST);
+    app.edit(1);
     app.click("account-server");
     app.replace("account-host", "imap.elsewhere.example");
     app.click("account-save");
@@ -178,7 +178,7 @@ fn removing_asks_first_and_takes_the_password_along(cx: &mut TestAppContext) {
     let mut app = world.start(cx);
     add(&mut app, "jo@gmx.de");
 
-    app.click(FIRST);
+    app.edit(1);
     app.click("account-remove");
     app.click("remove-cancel");
     assert_eq!(saved(&mut app).len(), 1);

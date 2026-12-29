@@ -132,7 +132,29 @@ impl Shell {
             this.open_address(None, window, cx);
         });
         let add = MenuLine::Item(MenuItem::new(strings::ADD_ADDRESS, add));
-        vec![add, MenuLine::Separator, quit]
+        let mut lines = vec![add];
+        if !self.book.accounts().is_empty() {
+            lines.push(self.edit_lines(shell));
+        }
+        lines.extend([MenuLine::Separator, quit]);
+        lines
+    }
+
+    /// The settings of each address, for those who do not use the right button.
+    fn edit_lines(&self, shell: &WeakEntity<Shell>) -> MenuLine {
+        let lines: Vec<_> = self
+            .book
+            .accounts()
+            .iter()
+            .map(|account| {
+                let id = account.id;
+                let edit = on_shell(shell, move |this, window, cx| {
+                    this.open_address(Some(id), window, cx);
+                });
+                MenuLine::Item(MenuItem::new(account.settings.name.clone(), edit))
+            })
+            .collect();
+        MenuLine::Submenu(strings::ADDRESS_SETTINGS_MENU.into(), Rc::from(lines))
     }
 
     fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {

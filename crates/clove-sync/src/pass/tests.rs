@@ -62,7 +62,9 @@ impl Setup {
     }
 
     fn local(&self) -> Vec<Message> {
-        self.store.inbox(None).unwrap()
+        let mails = self.store.inbox().unwrap().into_iter();
+        let whole = mails.map(|mail| self.store.message(mail.key).unwrap());
+        whole.map(Option::unwrap).collect()
     }
 
     fn subjects(&self) -> Vec<String> {

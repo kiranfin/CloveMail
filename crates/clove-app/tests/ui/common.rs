@@ -7,6 +7,7 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 use clove_app::{app, services::Services, views::Shell};
@@ -17,8 +18,8 @@ use clove_core::{
 use clove_store::MailStore;
 use clove_sync::SyncState;
 use gpui_kit::{
-    AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, base::Root,
-    test::TestWindowExt as _,
+    AppContext as _, ElementId, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
+    base::Root, test::TestWindowExt as _,
 };
 
 use crate::servers::FakeServers;
@@ -116,6 +117,9 @@ pub struct App<'a> {
 impl App<'_> {
     pub fn settle(&mut self) {
         self.cx.run_until_parked();
+        // Past the pause between two reads of the inbox.
+        self.cx.executor().advance_clock(Duration::from_secs(1));
+        self.cx.run_until_parked();
         self.cx.update(|window, _| window.refresh());
         self.cx.run_until_parked();
     }
@@ -128,6 +132,19 @@ impl App<'_> {
     pub fn click(&mut self, id: impl Into<ElementId>) {
         self.cx.update(|window, cx| window.click(id, cx));
         self.settle();
+    }
+
+    /// Opens the settings of an address by its menu.
+    pub fn edit(&mut self, account: u64) {
+        let entry = ("address", account);
+        let middle = self
+            .cx
+            .update(|window, _| window.find(entry).bounds().center());
+        self.cx
+            .simulate_mouse_down(middle, MouseButton::Right, Modifiers::none());
+        self.settle();
+        self.press("down");
+        self.press("enter");
     }
 
     /// What the window knows about the sync of an account.
