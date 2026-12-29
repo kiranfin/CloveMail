@@ -1,0 +1,17 @@
+<html><head><base href="file:///C:/"><meta http-equiv="refresh" content="0;url=https://evil.example.com">
+<link rel="stylesheet" href="https://evil.example.com/a.css"></head>
+<body background="https://evil.example.com/bg.png" onload="alert(1)">
+<script>document.write("script text")</script>
+<p style="background-image:url(https://evil.example.com/p.png)">Visible line one.</p>
+<p><a href="javascript:alert(1)">script link</a> <a href="file:///C:/Windows/win.ini">file link</a>
+<a href="  JaVaScRiPt:alert(1)">sly link</a> <a href="data:text/html,hi">data link</a>
+<a href="https://ok.example.com/">good link</a></p>
+<img src="file:///C:/secret.png" alt="file picture"><img src="\\server\share\x.png" alt="share picture">
+<img src="https://track.example.com/pixel" width="1" height="1">
+<img src="https://track.example.com/unsized.png" alt="remote picture">
+<iframe src="https://evil.example.com">iframe text</iframe>
+<object data="x.swf">object text</object>
+<p>invoice&#x202E;fdp.exe</p>
+<form action="https://evil.example.com"><p>Visible line two.</p><input value="password"></form>
+<svg><script>alert(2)</script></svg>
+</body></html>

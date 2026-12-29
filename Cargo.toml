@@ -23,6 +23,12 @@ thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
+# Mail: HTML from mails becomes blocks. GPUI Kit builds the same versions.
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
+# Reads mail files. Only the newsletter trial so far, the sync uses it too.
+mail-parser = "1"
+
 # Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
 embed-resource = "3.0"
 

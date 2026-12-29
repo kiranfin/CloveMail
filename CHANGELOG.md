@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Towards 0.2.0. There are still no mail features in the app.
+
+- HTML of mails is read into a small model on an allow list, and drawn without a web view. No
+  script runs and nothing is fetched.
+- A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
+
 ## 0.1.0
 
 Project setup. There are no mail features yet.

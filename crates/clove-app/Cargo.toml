@@ -26,6 +26,7 @@ tracing-subscriber.workspace = true
 embed-resource.workspace = true
 
 [dev-dependencies]
+mail-parser.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 
 # `main.rs` has no tests, so no test program is built for it.

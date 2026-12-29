@@ -111,3 +111,11 @@ pub const fn scheme(scheme: clove_core::ColorScheme) -> Text {
         Scheme::Nebel => Text::new("Nebel", "Mist"),
     }
 }
+
+/// In place of a picture from the web.
+pub const PICTURE_BLOCKED: Text = Text::new("Bild blockiert", "Picture blocked");
+/// Below a mail that could not be shown as a whole.
+pub const MAIL_CUT: Text = Text::new(
+    "Diese Mail wird nicht vollständig angezeigt.",
+    "This mail is not shown as a whole.",
+);

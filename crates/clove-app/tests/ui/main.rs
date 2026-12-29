@@ -4,4 +4,5 @@
 
 mod common;
 
+mod mail;
 mod shell;

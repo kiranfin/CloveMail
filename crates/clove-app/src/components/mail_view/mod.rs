@@ -1,0 +1,258 @@
+//! A read mail, drawn from its blocks on paper of its own: mails bring their colors with
+//! them and count on a light page below.
+
+mod picture;
+mod text;
+
+use std::{collections::HashMap, rc::Rc, sync::Arc};
+
+use clove_core::{
+    AccentColor, ColorScheme,
+    mail_html::{Align, Block, Button, Cell, Document, Width},
+};
+use gpui_kit::{
+    AnyElement, App, Div, Image, InteractiveElement as _, IntoElement, ParentElement as _,
+    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    base::Button as BaseButton, div, prelude::FluentBuilder as _, px, relative,
+};
+
+pub use picture::picture_of;
+
+use super::icon::hint;
+use crate::{
+    strings,
+    theme::{self, Palette},
+};
+
+/// The pictures a mail brought along, by their `Content-ID`.
+pub type Attached = HashMap<String, Arc<Image>>;
+
+/// A mail. Links open in the browser or the mail program, after showing where they lead.
+#[derive(IntoElement)]
+pub struct MailView {
+    mail: Rc<Document>,
+    attached: Rc<Attached>,
+}
+
+impl MailView {
+    /// Draws `mail`, with the pictures it brought along.
+    #[must_use]
+    pub fn new(mail: Rc<Document>, attached: Rc<Attached>) -> Self {
+        Self { mail, attached }
+    }
+}
+
+impl RenderOnce for MailView {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let accent = theme::current(cx).appearance.accent;
+        let paper = Palette::load(ColorScheme::Hell, accent);
+        let mut painter = Painter {
+            ink: paper.text,
+            paper,
+            attached: self.attached,
+            radius: theme::current(cx).radii.control,
+            next: 0,
+        };
+        let cut = (!self.mail.complete).then(|| {
+            div()
+                .text_color(painter.paper.muted)
+                .child(strings::MAIL_CUT.get())
+        });
+        div()
+            .w_full()
+            .p(px(16.))
+            .rounded(px(theme::current(cx).radii.panel))
+            .bg(painter.paper.panel)
+            .text_color(painter.paper.text)
+            .text_size(px(14.))
+            .line_height(relative(1.45))
+            .child(painter.column(&self.mail.blocks))
+            .children(cut)
+    }
+}
+
+/// What is needed to draw one mail.
+struct Painter {
+    paper: Palette,
+    /// Color of text that brings none, which depends on what is behind it.
+    ink: Rgba,
+    attached: Rc<Attached>,
+    radius: f32,
+    next: usize,
+}
+
+fn rgba(color: AccentColor) -> Rgba {
+    gpui_kit::rgb(u32::from_be_bytes([0, color.red, color.green, color.blue]))
+}
+
+fn aligned(element: Div, align: Align) -> Div {
+    match align {
+        Align::Left => element,
+        Align::Center => element.text_center().items_center(),
+        Align::Right => element.text_right().items_end(),
+    }
+}
+
+impl Painter {
+    /// A number nothing else in this mail has, for element ids.
+    fn id(&mut self) -> usize {
+        self.next += 1;
+        self.next
+    }
+
+    /// Blocks one below the other. Pictures that follow each other stand side by side.
+    fn column(&mut self, blocks: &[Block]) -> Div {
+        let mut column = div().w_full().min_w_0().flex().flex_col().gap(px(8.));
+        let mut rest = blocks;
+        while let Some(first) = rest.first() {
+            let pictures = rest
+                .iter()
+                .take_while(|b| matches!(b, Block::Picture(_)))
+                .count();
+            if pictures > 1 {
+                column = column.child(self.picture_row(&rest[..pictures]));
+                rest = &rest[pictures..];
+            } else {
+                column = column.child(self.block(first));
+                rest = &rest[1..];
+            }
+        }
+        column
+    }
+
+    fn picture_row(&mut self, pictures: &[Block]) -> AnyElement {
+        let row = div()
+            .flex()
+            .flex_wrap()
+            .justify_center()
+            .items_center()
+            .gap(px(8.));
+        row.children(pictures.iter().map(|picture| self.block(picture)))
+            .into_any_element()
+    }
+
+    fn block(&mut self, block: &Block) -> AnyElement {
+        match block {
+            Block::Text(paragraph) => self.paragraph(paragraph),
+            Block::List { ordered, items } => self.list(*ordered, items),
+            Block::Quote(blocks) => div()
+                .border_l_2()
+                .border_color(self.paper.line_strong)
+                .pl(px(12.))
+                .child(self.column(blocks))
+                .into_any_element(),
+            Block::Table(rows) => self.table(rows),
+            Block::Frame(cell) => self.area(cell).into_any_element(),
+            Block::Picture(picture) => self.picture(picture),
+            Block::Button(button) => self.button(button),
+            Block::Rule => div()
+                .h(px(1.))
+                .w_full()
+                .bg(self.paper.line)
+                .into_any_element(),
+        }
+    }
+
+    fn list(&mut self, ordered: bool, items: &[Vec<Block>]) -> AnyElement {
+        let entries: Vec<Div> = items
+            .iter()
+            .enumerate()
+            .map(|(at, blocks)| {
+                let marker: SharedString = if ordered {
+                    format!("{}.", at + 1).into()
+                } else {
+                    "•".into()
+                };
+                let marker = div().w(px(20.)).flex_shrink_0().child(marker);
+                let entry = self.column(blocks).flex_1();
+                div().flex().gap(px(6.)).child(marker).child(entry)
+            })
+            .collect();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .children(entries)
+            .into_any_element()
+    }
+
+    fn table(&mut self, rows: &[Vec<Cell>]) -> AnyElement {
+        let rows: Vec<Div> = rows
+            .iter()
+            .map(|cells| {
+                let cells: Vec<Div> = cells.iter().map(|cell| self.cell(cell)).collect();
+                div().w_full().flex().gap(px(4.)).children(cells)
+            })
+            .collect();
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .children(rows)
+            .into_any_element()
+    }
+
+    /// An area as a column of a row: it takes the share it asks for.
+    fn cell(&mut self, cell: &Cell) -> Div {
+        let area = self.area(cell);
+        let area = area.min_w_0().flex_shrink_1();
+        match cell.frame.width {
+            Some(Width::Pixels(wide)) => area.flex_grow_1().flex_basis(px(f32::from(wide))),
+            Some(Width::Percent(share)) => area
+                .flex_grow_0()
+                .flex_basis(relative(f32::from(share) / 100.)),
+            None => area.flex_1(),
+        }
+    }
+
+    /// Blocks with their fill, padding and width, in the middle of the room.
+    fn area(&mut self, cell: &Cell) -> Div {
+        let frame = cell.frame;
+        let outer = self.ink;
+        if let Some(fill) = frame.background {
+            self.ink = rgba(fill.ink());
+        }
+        let ink = self.ink;
+        let content = self.column(&cell.blocks);
+        self.ink = outer;
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .mx_auto()
+            .when_some(frame.width, |this, width| match width {
+                Width::Pixels(wide) => this.max_w(px(f32::from(wide))),
+                Width::Percent(share) => this.w(relative(f32::from(share) / 100.)),
+            })
+            .when_some(frame.background, |this, fill| {
+                this.bg(rgba(fill)).text_color(ink)
+            })
+            .p(px(f32::from(frame.padding)))
+            .child(content)
+    }
+
+    fn button(&mut self, button: &Button) -> AnyElement {
+        let words = button.ink.unwrap_or_else(|| button.fill.ink());
+        let link = button.link.clone();
+        let label: SharedString = button.label.clone().into();
+        let accent = self.paper.accent;
+        let pressable = BaseButton::new(("mail-button", self.id()))
+            .accessibility_label(label.clone())
+            .px(px(20.))
+            .py(px(8.))
+            .rounded(px(self.radius))
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(accent))
+            .bg(rgba(button.fill))
+            .text_color(rgba(words))
+            .tooltip(hint(link.clone().into()))
+            .on_click(move |_, _, cx| cx.open_url(&link))
+            .child(label);
+        aligned(div().flex().flex_col(), button.align)
+            .when(button.align == Align::Left, gpui_kit::Styled::items_start)
+            .child(pressable)
+            .into_any_element()
+    }
+}

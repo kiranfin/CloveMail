@@ -1,0 +1,110 @@
+//! Running text with its looks and links.
+
+use std::ops::Range;
+
+use clove_core::mail_html::{Align, Marks, Paragraph};
+use gpui_kit::{
+    AnyElement, Div, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement as _,
+    ParentElement as _, SharedString, StrikethroughStyle, Styled as _, StyledText, UnderlineStyle,
+    div, px, relative,
+};
+
+use super::{Painter, aligned, rgba};
+use crate::components::icon::hint;
+
+/// Heights of headings 1 to 6, in pixels.
+const HEADINGS: [f32; 6] = [24., 20., 17., 15., 14., 13.];
+
+/// The whole text and where each look and each link begins and ends.
+struct Runs {
+    text: String,
+    looks: Vec<(Range<usize>, HighlightStyle)>,
+    links: Vec<(Range<usize>, String)>,
+}
+
+impl Painter {
+    fn look(&self, marks: &Marks) -> HighlightStyle {
+        let linked = marks.link.is_some();
+        let link_color = (linked && self.ink == self.paper.text).then_some(self.paper.accent);
+        HighlightStyle {
+            color: marks.color.map(rgba).or(link_color).map(Into::into),
+            font_weight: marks.bold.then_some(FontWeight::SEMIBOLD),
+            font_style: marks.italic.then_some(FontStyle::Italic),
+            underline: (marks.underline || linked).then(|| UnderlineStyle {
+                thickness: px(1.),
+                ..UnderlineStyle::default()
+            }),
+            strikethrough: marks.strike.then(|| StrikethroughStyle {
+                thickness: px(1.),
+                ..StrikethroughStyle::default()
+            }),
+            ..HighlightStyle::default()
+        }
+    }
+
+    fn runs(&self, paragraph: &Paragraph) -> Runs {
+        let mut runs = Runs {
+            text: String::new(),
+            looks: Vec::new(),
+            links: Vec::new(),
+        };
+        for span in &paragraph.spans {
+            let start = runs.text.len();
+            runs.text.push_str(&span.text);
+            let range = start..runs.text.len();
+            let look = self.look(&span.marks);
+            if look != HighlightStyle::default() {
+                runs.looks.push((range.clone(), look));
+            }
+            if let Some(link) = &span.marks.link {
+                runs.links.push((range, link.clone()));
+            }
+        }
+        runs
+    }
+
+    pub(super) fn paragraph(&mut self, paragraph: &Paragraph) -> AnyElement {
+        // One height for the whole paragraph, the largest that any of it asks for.
+        let asked = paragraph.spans.iter().filter_map(|s| s.marks.size).max();
+        let heading = usize::from(paragraph.heading)
+            .checked_sub(1)
+            .and_then(|at| HEADINGS.get(at).copied());
+        let size = asked.map(f32::from).or(heading);
+        let runs = self.runs(paragraph);
+        let styled = StyledText::new(SharedString::from(runs.text)).with_highlights(runs.looks);
+        let linked = !runs.links.is_empty();
+        let (ranges, targets): (Vec<_>, Vec<_>) = runs.links.into_iter().unzip();
+        let shown = ranges.clone();
+        let hints = targets.clone();
+        let text = InteractiveText::new(("mail-text", self.id()), styled)
+            .on_click(ranges, move |at, _, cx| cx.open_url(&targets[at]))
+            .tooltip(move |index, window, cx| {
+                let at = shown.iter().position(|range| range.contains(&index))?;
+                Some(hint(hints[at].clone().into())(window, cx))
+            });
+        let mut element = div().w_full().min_w_0().line_height(relative(1.45));
+        if let Some(size) = size {
+            element = element.text_size(px(size));
+        }
+        if paragraph.heading > 0 {
+            element = element.font_weight(FontWeight::SEMIBOLD);
+        }
+        placed(element, paragraph.align, linked, text)
+    }
+}
+
+/// Puts the text where the mail wants it. GPUI finds what was clicked as if every text stood
+/// at the left, so text with links is moved as a whole instead of being aligned line by line.
+fn placed(element: Div, align: Align, linked: bool, text: InteractiveText) -> AnyElement {
+    if !linked || align == Align::Left {
+        return aligned(element, align).child(text).into_any_element();
+    }
+    let element = element.flex().text_left();
+    let element = match align {
+        Align::Right => element.justify_end(),
+        _ => element.justify_center(),
+    };
+    element
+        .child(div().min_w_0().child(text))
+        .into_any_element()
+}
