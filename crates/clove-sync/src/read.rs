@@ -2,10 +2,16 @@
 //! and subjects are cleaned here, and HTML stays untrusted until it is drawn.
 
 use clove_core::{
-    mail::{Attachment, Body, Envelope, Mailbox, clean_subject, preview, safe_file_name},
+    mail::{
+        Attachment, Body, Envelope, InlinePicture, Mailbox, clean_subject, preview, safe_file_name,
+    },
     mail_html,
 };
-use mail_parser::{AddressList, MessageParser, MessagePart, PartKind};
+use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
+
+/// The largest picture inside a mail that is kept, and all of one mail together.
+const PICTURE: usize = 8 * 1024 * 1024;
+const PICTURES: usize = 20 * 1024 * 1024;
 
 /// The content of a mail as it is saved.
 #[derive(Default)]
@@ -83,6 +89,28 @@ fn attachment(part: MessagePart<'_>) -> Attachment {
     }
 }
 
+/// The pictures the HTML may name by their `Content-ID`.
+fn inline_pictures(message: &Message<'_>) -> Vec<InlinePicture> {
+    let mut room = PICTURES;
+    let parts = message.parts();
+    let pictures = parts.filter_map(|part| {
+        let id = part.content_id()?.trim_matches(['<', '>']).to_owned();
+        let image = part
+            .content_type()
+            .is_some_and(|kind| kind.ctype().eq_ignore_ascii_case("image"));
+        let data = part.decoded();
+        if !image || data.len() > PICTURE || data.len() > room {
+            return None;
+        }
+        room -= data.len();
+        Some(InlinePicture {
+            id,
+            data: data.into_owned(),
+        })
+    });
+    pictures.collect()
+}
+
 /// The content of a whole mail. One that cannot be read is empty, not missing, so that it is
 /// not asked for again and again.
 pub(crate) fn content(raw: &[u8]) -> Content {
@@ -92,6 +120,7 @@ pub(crate) fn content(raw: &[u8]) -> Content {
     let body = Body {
         text: part_text(message.text_body(), false),
         html: part_text(message.html_body(), true),
+        pictures: inline_pictures(&message),
     };
     let words = match (&body.text, &body.html) {
         (Some(text), _) => preview(text),
@@ -149,6 +178,22 @@ mod tests {
         let file = &content.attachments[0];
         assert_eq!((file.name.as_str(), file.size), ("_CON.pdf", 5));
         assert_eq!(file.media_type, "application/pdf");
+    }
+
+    #[test]
+    fn pictures_inside_a_mail_are_kept_by_their_content_id() {
+        let raw = "Content-Type: multipart/related; boundary=x\r\n\r\n\
+            --x\r\nContent-Type: text/html\r\n\r\n<img src=cid:logo@x>\r\n\
+            --x\r\nContent-Type: image/png\r\nContent-ID: <logo@x>\r\n\
+            Content-Transfer-Encoding: base64\r\n\r\niVBORw==\r\n\
+            --x\r\nContent-Type: text/plain\r\nContent-ID: <words@x>\r\n\r\nno picture\r\n\
+            --x--\r\n";
+
+        let pictures = content(raw.as_bytes()).body.pictures;
+
+        assert_eq!(pictures.len(), 1);
+        assert_eq!(pictures[0].id, "logo@x");
+        assert_eq!(pictures[0].data, [0x89, b'P', b'N', b'G']);
     }
 
     #[test]

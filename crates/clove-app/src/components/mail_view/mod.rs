@@ -1,7 +1,9 @@
-//! A read mail, drawn from its blocks on paper of its own: mails bring their colors with
-//! them and count on a light page below.
+//! A read mail, drawn from its blocks. One with HTML stands on paper of its own, as mails
+//! bring their colors with them and count on a light page below. One of plain text brings
+//! none and takes those of the app.
 
 mod picture;
+mod selectable;
 mod text;
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
@@ -24,7 +26,8 @@ use crate::{
     theme::{self, Palette},
 };
 
-/// The pictures a mail brought along, by their `Content-ID`.
+/// The pictures of a mail that can be shown: those it brought along by their `Content-ID`,
+/// those fetched from the web by their address.
 pub type Attached = HashMap<String, Arc<Image>>;
 
 /// A mail. Links open in the browser or the mail program, after showing where they lead.
@@ -32,20 +35,36 @@ pub type Attached = HashMap<String, Arc<Image>>;
 pub struct MailView {
     mail: Rc<Document>,
     attached: Rc<Attached>,
+    plain: bool,
 }
 
 impl MailView {
     /// Draws `mail`, with the pictures it brought along.
     #[must_use]
     pub fn new(mail: Rc<Document>, attached: Rc<Attached>) -> Self {
-        Self { mail, attached }
+        Self {
+            mail,
+            attached,
+            plain: false,
+        }
+    }
+
+    /// For a mail of plain text: in the colors of the app and without paper.
+    #[must_use]
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
+        self
     }
 }
 
 impl RenderOnce for MailView {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let accent = theme::current(cx).appearance.accent;
-        let paper = Palette::load(ColorScheme::Hell, accent);
+        let paper = if self.plain {
+            theme::current(cx).colors.clone()
+        } else {
+            Palette::load(ColorScheme::Hell, accent)
+        };
         let mut painter = Painter {
             ink: paper.text,
             paper,
@@ -58,11 +77,13 @@ impl RenderOnce for MailView {
                 .text_color(painter.paper.muted)
                 .child(strings::MAIL_CUT.get())
         });
+        let radius = theme::current(cx).radii.panel;
+        let ground = painter.paper.panel;
         div()
             .w_full()
-            .p(px(16.))
-            .rounded(px(theme::current(cx).radii.panel))
-            .bg(painter.paper.panel)
+            .when(!self.plain, |this| {
+                this.p(px(16.)).rounded(px(radius)).bg(ground)
+            })
             .text_color(painter.paper.text)
             .text_size(px(14.))
             .line_height(relative(1.45))

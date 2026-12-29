@@ -4,12 +4,12 @@ use std::ops::Range;
 
 use clove_core::mail_html::{Align, Marks, Paragraph};
 use gpui_kit::{
-    AnyElement, Div, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement as _,
-    ParentElement as _, SharedString, StrikethroughStyle, Styled as _, StyledText, UnderlineStyle,
-    div, px, relative,
+    AnyElement, Div, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText,
+    IntoElement as _, ParentElement as _, SharedString, StrikethroughStyle, Styled as _,
+    StyledText, UnderlineStyle, base::TextSelection, div, px, relative,
 };
 
-use super::{Painter, aligned, rgba};
+use super::{Painter, aligned, rgba, selectable::Selectable};
 use crate::components::icon::hint;
 
 /// Heights of headings 1 to 6, in pixels.
@@ -70,18 +70,8 @@ impl Painter {
             .checked_sub(1)
             .and_then(|at| HEADINGS.get(at).copied());
         let size = asked.map(f32::from).or(heading);
-        let runs = self.runs(paragraph);
-        let styled = StyledText::new(SharedString::from(runs.text)).with_highlights(runs.looks);
-        let linked = !runs.links.is_empty();
-        let (ranges, targets): (Vec<_>, Vec<_>) = runs.links.into_iter().unzip();
-        let shown = ranges.clone();
-        let hints = targets.clone();
-        let text = InteractiveText::new(("mail-text", self.id()), styled)
-            .on_click(ranges, move |at, _, cx| cx.open_url(&targets[at]))
-            .tooltip(move |index, window, cx| {
-                let at = shown.iter().position(|range| range.contains(&index))?;
-                Some(hint(hints[at].clone().into())(window, cx))
-            });
+        let linked = paragraph.spans.iter().any(|s| s.marks.link.is_some());
+        let text = self.marked(self.runs(paragraph));
         let mut element = div().w_full().min_w_0().line_height(relative(1.45));
         if let Some(size) = size {
             element = element.text_size(px(size));
@@ -91,11 +81,37 @@ impl Painter {
         }
         placed(element, paragraph.align, linked, text)
     }
+
+    /// The text with its links, to be marked and copied.
+    fn marked(&mut self, runs: Runs) -> Selectable {
+        let words = SharedString::from(runs.text);
+        let styled = StyledText::new(words.clone()).with_highlights(runs.looks);
+        let layout = styled.layout().clone();
+        let (ranges, targets): (Vec<_>, Vec<_>) = runs.links.into_iter().unzip();
+        let shown = ranges.clone();
+        let hints = targets.clone();
+        let number = self.id();
+        let id = ElementId::from(("mail-text", number));
+        let text = InteractiveText::new(id.clone(), styled)
+            .on_click(ranges, move |at, window, cx| {
+                // The end of marking words is not a click on them.
+                if !TextSelection::has_selection(window, cx) {
+                    cx.open_url(&targets[at]);
+                }
+            })
+            .tooltip(move |index, window, cx| {
+                let at = shown.iter().position(|range| range.contains(&index))?;
+                Some(hint(hints[at].clone().into())(window, cx))
+            });
+        let order = u64::try_from(number).unwrap_or(u64::MAX);
+        let color = self.paper.selection.into();
+        Selectable::new(id, (words, layout), text, order, color)
+    }
 }
 
 /// Puts the text where the mail wants it. GPUI finds what was clicked as if every text stood
 /// at the left, so text with links is moved as a whole instead of being aligned line by line.
-fn placed(element: Div, align: Align, linked: bool, text: InteractiveText) -> AnyElement {
+fn placed(element: Div, align: Align, linked: bool, text: Selectable) -> AnyElement {
     if !linked || align == Align::Left {
         return aligned(element, align).child(text).into_any_element();
     }

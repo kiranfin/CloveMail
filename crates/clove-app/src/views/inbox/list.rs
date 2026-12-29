@@ -13,8 +13,7 @@ use jiff::ZonedDateTime;
 use super::{Inbox, Load, date::date_label};
 use crate::{
     components::{
-        MailLines, MailRow, PanelHeading, Scrolled, address_color, address_mark, icon, panel, said,
-        state_screen,
+        MailLines, MailRow, PanelHeading, Scrolled, address_color, address_mark, panel, said,
     },
     strings, theme,
 };
@@ -61,6 +60,7 @@ impl Inbox {
 
     fn pick(&mut self, key: MessageKey, window: &mut Window, cx: &mut Context<Self>) {
         self.selected = Some(key);
+        self.open_picked(cx);
         self.focus.focus(window, cx);
         cx.notify();
     }
@@ -135,28 +135,6 @@ impl Inbox {
         };
         format!("{count}, {unread} {}", strings::UNREAD_COUNT)
     }
-
-    fn reader(&self, cx: &Context<Self>) -> AnyElement {
-        let theme = theme::current(cx);
-        let muted = theme.colors.muted;
-        let sign = icon("inbox", muted).size(px(40.)).into_any_element();
-        let (id, heading) = match self.selected {
-            None => ("reader-none", strings::PICK_A_MAIL),
-            Some(_) => ("reader-later", strings::NO_READER_YET),
-        };
-        let none = Vec::<SharedString>::new();
-        let message = state_screen(id, Some(sign), heading, none, Vec::new(), cx);
-        div()
-            .id("reader")
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .rounded(px(theme.radii.panel))
-            .bg(theme.colors.panel)
-            .child(message)
-            .into_any_element()
-    }
 }
 
 impl Render for Inbox {
@@ -180,6 +158,6 @@ impl Render for Inbox {
             .flex()
             .gap(px(8.))
             .child(div().w(px(LIST)).flex_shrink_0().child(list))
-            .child(self.reader(cx))
+            .child(div().flex_1().min_w_0().child(self.reader.clone()))
     }
 }

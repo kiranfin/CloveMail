@@ -2,11 +2,13 @@
 
 mod account;
 mod inbox;
+mod reader;
 mod sync;
 mod text;
 
 pub use account::*;
 pub use inbox::*;
+pub use reader::*;
 pub use sync::*;
 pub use text::*;
 

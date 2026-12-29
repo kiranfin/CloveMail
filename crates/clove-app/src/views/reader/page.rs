@@ -1,0 +1,191 @@
+//! How the reader looks: heading, sender, what is blocked, the mail and the way to its
+//! original. And what stands there while there is no mail.
+
+use std::rc::Rc;
+
+use clove_core::mail::Account;
+use gpui_kit::{
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Window, base::TestSupportExt as _, div, px,
+};
+use jiff::ZonedDateTime;
+
+use super::{Opened, Reader, State, Web};
+use crate::{
+    components::{
+        ActionButton, ButtonKind, Link, MailView, Scrolled, TextButton, address_mark, avatar,
+        banner, icon, said, state_screen,
+    },
+    strings, theme,
+    views::inbox::long_date,
+};
+
+fn or(words: &str, none: strings::Text) -> SharedString {
+    if words.is_empty() {
+        none.into()
+    } else {
+        words.to_owned().into()
+    }
+}
+
+/// Name and address of the sender, and the address the mail came to.
+fn people(opened: &Opened, account: &Account, cx: &Context<Reader>) -> AnyElement {
+    let muted = theme::current(cx).colors.muted;
+    let from = &opened.letter.from;
+    let name = or(from.shown_as(), strings::NO_SENDER);
+    // The name says what the sender likes, so the address stands beside it.
+    let address = (!from.name().is_empty()).then(|| from.address().to_owned());
+    let first = div()
+        .flex()
+        .flex_wrap()
+        .gap_x(px(8.))
+        .child(said(name).font_weight(FontWeight::SEMIBOLD))
+        .children(address.map(|address| said(address).text_color(muted)));
+    let settings = &account.settings;
+    let others = match opened.letter.others {
+        0 => None,
+        count => Some(said(format!("+{count} {}", strings::MORE_RECIPIENTS))),
+    };
+    let second = div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_color(muted)
+        .child(said(strings::MAIL_TO.get()))
+        .child(address_mark(settings.symbol, settings.color, cx).size(px(14.)))
+        .child(said(settings.address.as_str().to_owned()))
+        .children(others);
+    let both = div().flex_1().min_w_0().child(first).child(second);
+    let date = long_date(opened.letter.received, &ZonedDateTime::now());
+    div()
+        .flex()
+        .gap(px(12.))
+        .child(avatar(from.shown_as(), cx))
+        .child(both)
+        .child(said(date).flex_shrink_0().text_color(muted))
+        .into_any_element()
+}
+
+/// What is said about pictures from the web, if the mail has any.
+fn web_line(opened: &Opened, cx: &mut Context<Reader>) -> Option<AnyElement> {
+    if opened.document.remote_pictures == 0 {
+        return None;
+    }
+    let (text, action) = match opened.web {
+        Web::Blocked => {
+            let load = cx.listener(|this: &mut Reader, _, _, cx| this.load_pictures(cx));
+            let load = Link::new("load-pictures", strings::LOAD_PICTURES.get(), load);
+            (strings::PICTURES_BLOCKED, Some(load.into_any_element()))
+        }
+        Web::Fetching => (strings::PICTURES_LOADING, None),
+        Web::Fetched => {
+            let missing = opened.document.remote_sources();
+            if missing.iter().all(|a| opened.attached.contains_key(a)) {
+                return None;
+            }
+            (strings::PICTURES_MISSING, None)
+        }
+    };
+    Some(banner("pictures-line", "image", text.get(), action, cx))
+}
+
+/// The mail itself.
+fn body(opened: &Opened, cx: &Context<Reader>) -> AnyElement {
+    if opened.document.blocks.is_empty() {
+        let muted = theme::current(cx).colors.muted;
+        return said(strings::NO_TEXT.get())
+            .text_color(muted)
+            .into_any_element();
+    }
+    let view = MailView::new(Rc::clone(&opened.document), Rc::clone(&opened.attached));
+    if opened.letter.html.is_some() {
+        view.into_any_element()
+    } else {
+        view.plain().into_any_element()
+    }
+}
+
+impl Reader {
+    fn page(&self, opened: &Opened, account: &Account, cx: &mut Context<Self>) -> AnyElement {
+        let subject = or(&opened.letter.subject, strings::NO_SUBJECT);
+        let original = opened.letter.html.is_some().then(|| {
+            let open = cx.listener(|this: &mut Self, _, _, cx| this.open_original(cx));
+            let text = strings::OPEN_ORIGINAL.get();
+            let hint = strings::OPEN_ORIGINAL_HINT.get();
+            let button = TextButton::new("open-original", text, hint, open).icon("external");
+            div().flex().child(button)
+        });
+        let trouble = self
+            .trouble
+            .map(|text| banner("reader-trouble", "warn", text.get(), None, cx));
+        div()
+            .id("reader-mail")
+            .test_support()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .p(px(20.))
+            .child(
+                said(subject)
+                    .text_size(px(19.))
+                    .line_height(px(26.))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(people(opened, account, cx))
+            .children(web_line(opened, cx))
+            .children(trouble)
+            .child(body(opened, cx))
+            .children(original)
+            .into_any_element()
+    }
+
+    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+        let none = Vec::<SharedString>::new();
+        match (&self.state, &self.shown) {
+            (State::Ready(opened), Some((key, account))) => {
+                let page = self.page(opened, account, cx);
+                // A place of its own for each mail, so that every one starts at its top.
+                let number = u64::try_from(key.0).unwrap_or_default();
+                Scrolled::column(("reader-scroll", number), div().child(page))
+                    .flex_1()
+                    .min_h_0()
+                    .into_any_element()
+            }
+            (State::Loading, _) => {
+                let heading = strings::LOADING_MAIL;
+                state_screen("reader-loading", None, heading, none, Vec::new(), cx)
+            }
+            (State::Failed(reason), _) => {
+                let again = cx.listener(|this: &mut Self, _, _, cx| this.reload(cx));
+                let label = strings::TRY_AGAIN;
+                let button = ActionButton::new("reader-again", label, ButtonKind::Secondary);
+                let buttons = vec![button.on_click(again)];
+                let details = [(*reason).into()];
+                let heading = strings::MAIL_FAILED;
+                state_screen("reader-failed", None, heading, details, buttons, cx)
+            }
+            _ => {
+                let muted = theme::current(cx).colors.muted;
+                let sign = icon("inbox", muted).size(px(40.)).into_any_element();
+                let heading = strings::PICK_A_MAIL;
+                state_screen("reader-none", Some(sign), heading, none, Vec::new(), cx)
+            }
+        }
+    }
+}
+
+impl Render for Reader {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = self.content(cx);
+        let theme = theme::current(cx);
+        div()
+            .id("reader")
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded(px(theme.radii.panel))
+            .bg(theme.colors.panel)
+            .child(content)
+    }
+}

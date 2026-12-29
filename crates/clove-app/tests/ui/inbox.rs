@@ -140,7 +140,10 @@ fn a_long_list_draws_only_what_is_seen_and_keys_move_through_it(cx: &mut TestApp
     assert!(app.shows(newest) && !app.shows(oldest));
 
     app.click(newest);
-    assert!(app.shows("reader-later"));
+    assert!(
+        app.shows("reader-failed"),
+        "there is nothing to fetch it from"
+    );
     app.press("end");
     assert!(app.shows(oldest) && !app.shows(newest));
     app.press("home");

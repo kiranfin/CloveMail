@@ -8,5 +8,6 @@ mod servers;
 mod addresses;
 mod inbox;
 mod mail;
+mod reader;
 mod shell;
 mod sync;

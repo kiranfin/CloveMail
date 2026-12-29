@@ -3,9 +3,10 @@
 use std::{collections::HashMap, sync::Mutex};
 
 use clove_app::services::Servers;
-use clove_core::mail::{Account, AccountId, AccountSettings};
+use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
 use clove_sync::{
-    ConnectError, EventSender, Events, SecretString, SyncEvent, SyncState, VaultError,
+    ConnectError, EventSender, Events, Loaded, SecretString, SyncError, SyncEvent, SyncState,
+    VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -18,6 +19,8 @@ pub struct Asked {
     pub password: String,
 }
 
+type Delivery = Box<dyn Fn(MessageKey) + Send>;
+
 #[derive(Default)]
 pub struct FakeServers {
     /// Why the next logins fail, if they shall.
@@ -28,6 +31,14 @@ pub struct FakeServers {
     /// Each time an account was to be watched, with the password it got.
     pub watched: Mutex<Vec<(i64, String)>>,
     pub forgotten: Mutex<Vec<AccountId>>,
+    /// Each mail whose content was asked for, with its account.
+    pub loads: Mutex<Vec<(i64, i64)>>,
+    /// Why that fails, if it shall.
+    pub load_fails: Mutex<Option<SyncError>>,
+    /// What puts the content into the database, as the sync would.
+    pub delivers: Mutex<Option<Delivery>>,
+    /// Each time pictures were asked for, with their addresses.
+    pub pictures_asked: Mutex<Vec<Vec<String>>>,
     /// Where the window that runs listens.
     news: Mutex<Option<EventSender>>,
 }
@@ -102,5 +113,26 @@ impl Servers for FakeServers {
         let (sender, events) = clove_sync::events();
         *self.news.lock().unwrap() = Some(sender);
         Some(events)
+    }
+
+    fn load(&self, account: AccountId, key: MessageKey) -> Loaded {
+        self.loads.lock().unwrap().push((account.0, key.0));
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let outcome = *self.load_fails.lock().unwrap();
+        if outcome.is_none()
+            && let Some(deliver) = self.delivers.lock().unwrap().as_ref()
+        {
+            deliver(key);
+        }
+        done.send(outcome.map_or(Ok(()), Err)).unwrap();
+        answer
+    }
+
+    fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {
+        self.pictures_asked.lock().unwrap().push(addresses.to_vec());
+        // The smallest PNG header is enough to be taken for a picture.
+        let png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        let all = addresses.iter();
+        all.map(|address| (address.clone(), png.clone())).collect()
     }
 }

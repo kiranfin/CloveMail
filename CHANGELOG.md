@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Towards 0.2.0. Mails are fetched and listed, but what they say is not shown yet.
+Towards 0.2.0. Mails are fetched, listed and read. Nothing can be done with them yet.
 
 - HTML of mails is read into a small model on an allow list, and drawn without a web view. No
   script runs and nothing is fetched.
@@ -21,6 +21,13 @@ Towards 0.2.0. Mails are fetched and listed, but what they say is not shown yet.
 - One inbox for all addresses, with the mark and color of each, unread dots and numbers, and
   smooth with tens of thousands of mails. A click on an address narrows it to that one, the
   right button or the File menu opens the settings of an address.
+- A reader beside the list, for HTML and plain text mails, with their text to mark and copy.
+  Links show where they lead before a click, and only web and mail addresses can be opened.
+  Older mails are fetched when they are opened.
+- Pictures from the web stay blocked until a click. They are then fetched without cookies or
+  referrer, and never from addresses in the own network.
+- "Open original in browser" for a mail the reader shows badly, without scripts and without
+  anything from outside.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0

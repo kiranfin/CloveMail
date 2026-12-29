@@ -9,8 +9,8 @@ use clove_app::{
 use clove_core::mail_html::{self, Document, simplified};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Render, TestAppContext,
-    Window, base::Root, div, point, px,
+    AppContext as _, Context, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
+    TestAppContext, Window, base::Root, div, point, px,
 };
 
 struct Page(Rc<Document>);
@@ -40,6 +40,33 @@ fn every_made_up_mail_is_drawn(cx: &mut TestAppContext) {
             window.run_until_parked();
         }
     }
+}
+
+#[gpui_kit::test]
+fn words_are_marked_across_paragraphs_and_copied_without_opening_their_links(
+    cx: &mut TestAppContext,
+) {
+    let mail = mail_html::from_plain("https://a.example/x\n\nzweiter Absatz");
+    cx.update(app::init);
+    let (_, window) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|_| Page(Rc::new(mail)));
+        Root::new(page, window, cx)
+    });
+    window.run_until_parked();
+
+    // From the start of the link to the far right of the second paragraph.
+    let (from, to) = (point(px(17.), px(26.)), point(px(600.), px(54.)));
+    window.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    window.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::default());
+    window.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    window.run_until_parked();
+    window.simulate_keystrokes("ctrl-c");
+
+    let copied = window.read_from_clipboard().and_then(|item| item.text());
+    let copied = copied.unwrap_or_default();
+    assert!(copied.contains("a.example/x"), "{copied:?}");
+    assert!(copied.contains("zweiter Absatz"), "{copied:?}");
+    assert_eq!(window.opened_url(), None);
 }
 
 #[gpui_kit::test]

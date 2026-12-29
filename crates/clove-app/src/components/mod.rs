@@ -2,6 +2,8 @@
 
 mod action_button;
 mod address_mark;
+mod avatar;
+mod banner;
 mod check_row;
 mod choice;
 mod color_wheel;
@@ -43,6 +45,8 @@ mod tool_button;
 
 pub use action_button::{ActionButton, ButtonKind};
 pub use address_mark::{address_color, address_mark, symbol_glyph};
+pub use avatar::avatar;
+pub use banner::banner;
 pub use check_row::CheckRow;
 pub use choice::Choice;
 pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};

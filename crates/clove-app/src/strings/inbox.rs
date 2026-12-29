@@ -36,11 +36,6 @@ pub const YESTERDAY: Text = Text::new("Gestern", "Yesterday");
 pub const UNREAD_COUNT: Text = Text::new("ungelesen", "unread");
 /// Beside the list while no mail is picked.
 pub const PICK_A_MAIL: Text = Text::new("Keine Mail ausgewählt", "No mail selected");
-/// Beside the list once one is picked, until there is a reader.
-pub const NO_READER_YET: Text = Text::new(
-    "Diese Version zeigt den Inhalt von Mails noch nicht an.",
-    "This version does not show what mails say yet.",
-);
 /// Entry of the menu of an address.
 pub const ADDRESS_SETTINGS: Text = Text::new("Adresse bearbeiten …", "Edit address …");
 /// Submenu of all addresses.

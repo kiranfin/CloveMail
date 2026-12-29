@@ -4,23 +4,26 @@
 use std::{
     collections::HashMap,
     convert::Infallible,
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use clove_core::mail::{Account, AccountId};
+use clove_core::mail::{Account, AccountId, MessageKey};
 use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{
     runtime,
-    sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
+    sync::{
+        mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
+        oneshot,
+    },
     task::{JoinHandle, LocalSet, spawn_local},
     time,
 };
 
-use crate::{ConnectError, Connector, SyncError, pass::pass};
+use crate::{ConnectError, Connector, Session, SyncError, load::fetch_one, pass::pass};
 
 /// What the sync of an account is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,9 +86,24 @@ const PACE: Pace = Pace {
 /// How often the wait after a failure doubles.
 const DOUBLINGS: u32 = 4;
 
+/// Says once how the loading of one mail went.
+pub type Loaded = oneshot::Receiver<Result<(), SyncError>>;
+
 enum Order {
     Watch(Box<Account>, SecretString),
+    Load(
+        AccountId,
+        MessageKey,
+        oneshot::Sender<Result<(), SyncError>>,
+    ),
     Forget(AccountId),
+}
+
+/// An account that is watched.
+pub(crate) struct Watched {
+    pub(crate) account: Account,
+    pub(crate) password: SecretString,
+    pub(crate) task: JoinHandle<()>,
 }
 
 /// Sends orders to the sync thread, which ends when this is dropped.
@@ -94,7 +112,7 @@ pub struct Syncer {
 }
 
 /// What every account's task works with.
-struct Surroundings {
+pub(crate) struct Surroundings {
     database: PathBuf,
     /// `None` trusts what Windows trusts.
     connector: Option<Connector>,
@@ -131,6 +149,15 @@ impl Syncer {
         self.order(Order::Watch(Box::new(account), password));
     }
 
+    /// Fetches the content of one mail that was not loaded with the others, such as an old
+    /// one. The answer says when it is in the database.
+    #[must_use]
+    pub fn load(&self, account: AccountId, key: MessageKey) -> Loaded {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Load(account, key, done));
+        answer
+    }
+
     /// Stops watching an account.
     pub fn forget(&self, account: AccountId) {
         self.order(Order::Forget(account));
@@ -153,23 +180,55 @@ fn run(surroundings: Surroundings, orders: UnboundedReceiver<Order>) {
 }
 
 async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Order>) {
-    let mut tasks: HashMap<AccountId, JoinHandle<()>> = HashMap::new();
+    let mut watched: HashMap<AccountId, Watched> = HashMap::new();
     while let Some(order) = orders.recv().await {
-        let id = match &order {
-            Order::Watch(account, _) => account.id,
-            Order::Forget(id) => *id,
-        };
-        if let Some(task) = tasks.remove(&id) {
-            task.abort();
-        }
-        if let Order::Watch(account, password) = order {
-            let task = follow(Rc::clone(&surroundings), *account, password);
-            tasks.insert(id, spawn_local(task));
+        match order {
+            Order::Watch(account, password) => {
+                let task = follow(
+                    Rc::clone(&surroundings),
+                    (*account).clone(),
+                    password.clone(),
+                );
+                let new = Watched {
+                    task: spawn_local(task),
+                    account: *account,
+                    password,
+                };
+                if let Some(old) = watched.insert(new.account.id, new) {
+                    old.task.abort();
+                }
+            }
+            Order::Load(id, key, done) => fetch_one(&surroundings, watched.get(&id), key, done),
+            Order::Forget(id) => {
+                if let Some(old) = watched.remove(&id) {
+                    old.task.abort();
+                }
+            }
         }
     }
 }
 
 impl Surroundings {
+    /// A logged in connection to the server of an account.
+    pub(crate) async fn session(
+        &self,
+        account: &Account,
+        password: &SecretString,
+    ) -> Result<Session, ConnectError> {
+        let windows;
+        let connector = if let Some(connector) = &self.connector {
+            connector
+        } else {
+            windows = Connector::new()?;
+            &windows
+        };
+        connector.connect(&account.settings, password).await
+    }
+
+    pub(crate) fn database(&self) -> &Path {
+        &self.database
+    }
+
     fn report(&self, account: AccountId, state: SyncState) {
         // Nobody listens any more once the window is closed.
         let _ = self.events.send(SyncEvent { account, state });
@@ -209,14 +268,7 @@ async fn watch(
     let id = account.id;
     surroundings.report(id, SyncState::Connecting);
     let mut store = MailStore::open(&surroundings.database)?;
-    let windows;
-    let connector = if let Some(connector) = &surroundings.connector {
-        connector
-    } else {
-        windows = Connector::new()?;
-        &windows
-    };
-    let mut session = connector.connect(&account.settings, password).await?;
+    let mut session = surroundings.session(account, password).await?;
     let idles = session.can_idle().await?;
     loop {
         let mut progress = |done, total| {

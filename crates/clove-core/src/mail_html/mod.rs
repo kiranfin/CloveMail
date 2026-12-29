@@ -7,6 +7,9 @@ mod export;
 mod image;
 mod inline;
 mod limits;
+mod original;
+mod plain;
+mod sources;
 mod style;
 mod table;
 mod text;
@@ -17,6 +20,8 @@ mod tests;
 
 pub use export::{simplified, to_html};
 pub use image::{Picture, PictureSource};
+pub use original::original;
+pub use plain::from_plain;
 
 use crate::AccentColor;
 

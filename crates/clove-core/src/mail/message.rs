@@ -126,6 +126,23 @@ pub struct Body {
     pub text: Option<String>,
     /// The HTML part.
     pub html: Option<String>,
+    /// The pictures the HTML shows from the mail itself.
+    pub pictures: Vec<InlinePicture>,
+}
+
+/// A picture that came inside a mail.
+#[derive(Clone, PartialEq, Eq)]
+pub struct InlinePicture {
+    /// Its `Content-ID`, by which the HTML names it.
+    pub id: String,
+    /// The file as it was sent, untrusted like everything of a mail.
+    pub data: Vec<u8>,
+}
+
+impl fmt::Debug for InlinePicture {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "InlinePicture({} bytes)", self.data.len())
+    }
 }
 
 impl fmt::Debug for Body {

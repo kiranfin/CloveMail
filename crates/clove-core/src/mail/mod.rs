@@ -18,7 +18,7 @@ pub use clean::{clean_name, clean_subject, preview};
 pub use draft::{AccountDraft, DraftError};
 pub use file_name::safe_file_name;
 pub use message::{
-    Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, Message, MessageKey,
-    inbox_order,
+    Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
+    MessageKey, inbox_order,
 };
 pub use preset::{Preset, Provider, preset_for};

@@ -75,3 +75,47 @@ fn base64(encoded: &str) -> Option<Vec<u8>> {
     }
     Some(bytes)
 }
+
+const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// A picture as an address that holds the picture itself.
+pub(super) fn data_url(bytes: &[u8]) -> String {
+    let kind = match bytes {
+        [0xff, 0xd8, ..] => "jpeg",
+        [b'G', b'I', b'F', ..] => "gif",
+        [b'R', b'I', b'F', b'F', ..] => "webp",
+        _ => "png",
+    };
+    let mut url = format!("data:image/{kind};base64,");
+    for chunk in bytes.chunks(3) {
+        let byte = |at: usize| u32::from(chunk.get(at).copied().unwrap_or(0));
+        let held = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for place in 0..4 {
+            let six = held >> (18 - 6 * place) & 63;
+            let used = place <= chunk.len();
+            url.push(if used {
+                ALPHABET[six as usize].into()
+            } else {
+                '='
+            });
+        }
+    }
+    url
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_data_address_reads_back_as_the_same_bytes() {
+        for bytes in [&b""[..], b"a", b"ab", b"abc", &[0, 255, 7, 9, 1]] {
+            let url = data_url(bytes);
+            assert_eq!(
+                PictureSource::of(&url),
+                Some(PictureSource::Inline(bytes.to_vec())),
+                "{url}"
+            );
+        }
+    }
+}

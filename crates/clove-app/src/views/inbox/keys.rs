@@ -35,6 +35,7 @@ impl Inbox {
         };
         self.selected = self.listed.get(row).map(|&i| mails[i].key);
         self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        self.open_picked(cx);
         cx.stop_propagation();
         cx.notify();
     }

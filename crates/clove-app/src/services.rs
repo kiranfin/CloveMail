@@ -6,8 +6,10 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use clove_core::mail::{Account, AccountId, AccountSettings};
-use clove_sync::{ConnectError, Connector, Events, SecretString, Syncer, Vault, VaultError};
+use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
+use clove_sync::{
+    ConnectError, Connector, Events, Loaded, SecretString, Syncer, Vault, VaultError, WebPicture,
+};
 
 /// Mail servers and saved passwords.
 pub trait Servers: Send + Sync {
@@ -52,6 +54,13 @@ pub trait Servers: Send + Sync {
 
     /// The news of the sync, for the one window that asks first.
     fn events(&self) -> Option<Events>;
+
+    /// Fetches the content of a mail of a watched account into the database.
+    fn load(&self, account: AccountId, key: MessageKey) -> Loaded;
+
+    /// Fetches pictures from the web, only ever after a click. May take long, so it is not
+    /// for the window thread.
+    fn pictures(&self, addresses: &[String]) -> Vec<WebPicture>;
 }
 
 /// The real servers and the Windows Credential Manager.
@@ -110,6 +119,14 @@ impl Servers for Live {
     fn events(&self) -> Option<Events> {
         let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
         events.take()
+    }
+
+    fn load(&self, account: AccountId, key: MessageKey) -> Loaded {
+        self.syncer.load(account, key)
+    }
+
+    fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {
+        clove_sync::web_pictures(addresses)
     }
 }
 

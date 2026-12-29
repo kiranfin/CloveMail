@@ -8,7 +8,8 @@ use crate::{Result, StoreError};
 
 /// One entry per version of the database. Released entries are never changed, a new version
 /// adds one.
-pub(crate) const MIGRATIONS: &[&str] = &["
+pub(crate) const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     address TEXT NOT NULL,
@@ -77,7 +78,18 @@ CREATE VIRTUAL TABLE search USING fts5 (
 CREATE TRIGGER search_forgets AFTER DELETE ON messages BEGIN
     DELETE FROM search WHERE rowid = old.id;
 END;
-"];
+",
+    "
+CREATE TABLE pictures (
+    message INTEGER NOT NULL REFERENCES messages ON DELETE CASCADE,
+    cid TEXT NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (message, cid)
+);
+-- Contents saved before came without their pictures and are fetched again.
+DELETE FROM bodies;
+",
+];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -150,27 +162,52 @@ mod tests {
         let mut store = MailStore::open(&scratch.file()).unwrap();
         store.add_account(&crate::testing::settings()).unwrap();
         drop(store);
-        let longer = [MIGRATIONS[0], "ALTER TABLE accounts ADD extra TEXT;"];
+        let mut longer = MIGRATIONS.to_vec();
+        longer.push("ALTER TABLE accounts ADD extra TEXT;");
 
         let store = MailStore::open_as(&scratch.file(), &longer).unwrap();
 
-        assert_eq!(version(&store.db).unwrap(), 2);
+        assert_eq!(version(&store.db).unwrap(), longer.len());
         assert_eq!(store.accounts().unwrap().len(), 1);
-        let copy = Connection::open(scratch.folder.join("mail.db.v1.bak")).unwrap();
-        assert_eq!(version(&copy).unwrap(), 1);
+        let copy = format!("mail.db.v{}.bak", MIGRATIONS.len());
+        let copy = Connection::open(scratch.folder.join(copy)).unwrap();
+        assert_eq!(version(&copy).unwrap(), MIGRATIONS.len());
     }
 
     #[test]
     fn a_failed_upgrade_changes_nothing() {
         let scratch = Scratch::new();
         drop(MailStore::open(&scratch.file()).unwrap());
-        let broken = [MIGRATIONS[0], "CREATE TABLE extra (a); nonsense;"];
+        let mut broken = MIGRATIONS.to_vec();
+        broken.push("CREATE TABLE extra (a); nonsense;");
 
         assert!(MailStore::open_as(&scratch.file(), &broken).is_err());
 
         let store = MailStore::open(&scratch.file()).unwrap();
-        assert_eq!(version(&store.db).unwrap(), 1);
+        assert_eq!(version(&store.db).unwrap(), MIGRATIONS.len());
         assert!(store.db.prepare("SELECT * FROM extra").is_err());
+    }
+
+    #[test]
+    fn contents_of_the_first_version_are_fetched_again_with_their_pictures() {
+        let scratch = Scratch::new();
+        let mut store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
+        let (_, folder) = crate::testing::inbox(&mut store);
+        let mail = crate::testing::envelope(1, "x");
+        let key = crate::testing::save(&mut store, folder, &mail).unwrap();
+        store
+            .db
+            .execute(
+                "INSERT INTO bodies (message, text) VALUES (?1, 'x')",
+                [key.0],
+            )
+            .unwrap();
+        drop(store);
+
+        let store = MailStore::open(&scratch.file()).unwrap();
+
+        assert_eq!(store.body(key).unwrap(), None);
+        assert!(store.message(key).unwrap().is_some());
     }
 
     #[test]

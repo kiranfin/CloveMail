@@ -18,7 +18,7 @@ struct Running {
     syncer: Syncer,
     news: Events,
     account: Account,
-    _scratch: Scratch,
+    scratch: Scratch,
 }
 
 /// Starts the thread on an account of the fake server, which has one mail.
@@ -52,7 +52,7 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
         syncer,
         news,
         account,
-        _scratch: scratch,
+        scratch,
     }
 }
 
@@ -135,4 +135,36 @@ async fn a_forgotten_account_is_left_alone() {
     time::sleep(SOON * 10).await;
 
     assert!(running.news.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn an_old_mail_gets_its_content_when_it_is_asked_for() {
+    let mut running = running(true, None, PASSWORD).await;
+    running.until(mails(1)).await;
+    let mut old = Mail::new(2, "alt");
+    old.date = "01-Jan-2020 10:00:00 +0000".to_owned();
+    running.inbox.lock().unwrap().mails.push(old);
+    running.until(mails(2)).await;
+    let store = running.scratch.store();
+    let listed = store.inbox().unwrap();
+    let key = listed.last().unwrap().key;
+    assert_eq!(store.body(key).unwrap(), None);
+
+    let loaded = running.syncer.load(running.account.id, key).await;
+
+    assert_eq!(loaded.unwrap(), Ok(()));
+    let body = store.body(key).unwrap().unwrap();
+    assert!(body.text.unwrap().contains("Hallo alt"));
+}
+
+#[tokio::test]
+async fn nothing_is_loaded_with_a_password_that_was_rejected() {
+    let mut running = running(true, None, "wrong").await;
+    let rejected = SyncState::Failed(ConnectError::Rejected.into());
+    running.until(rejected).await;
+    time::sleep(SOON).await;
+
+    let loaded = running.syncer.load(running.account.id, MessageKey(1)).await;
+
+    assert_eq!(loaded.unwrap(), Err(ConnectError::Rejected.into()));
 }

@@ -53,6 +53,11 @@ impl World {
         MailStore::open(&self.folder.join("mail.db")).unwrap()
     }
 
+    /// The folder of the files for the browser.
+    pub fn originals(&self) -> PathBuf {
+        self.folder.join("originals")
+    }
+
     /// Writes the database file as it is.
     pub fn seed_database(&self, content: &str) {
         fs::write(self.folder.join("mail.db"), content).unwrap();

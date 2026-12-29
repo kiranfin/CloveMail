@@ -17,9 +17,17 @@ use std::{
 use clove_core::mail::{Account, AccountId, MessageKey};
 use clove_store::{ListedMail, MailStore};
 use clove_sync::SyncState;
-use gpui_kit::{AppContext as _, Context, FocusHandle, ScrollStrategy, UniformListScrollHandle};
+use gpui_kit::{
+    AppContext as _, Context, Entity, FocusHandle, ScrollStrategy, UniformListScrollHandle,
+};
 
-use crate::accounts::{AccountBook, Broken};
+pub(crate) use date::long_date;
+
+use super::reader::Reader;
+use crate::{
+    accounts::{AccountBook, Broken},
+    services::Servers,
+};
 
 /// The least time between two reads, as a first sync has news for every mail.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -66,11 +74,19 @@ pub(crate) struct Inbox {
     stale: bool,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
+    /// Where the picked mail is read.
+    reader: Entity<Reader>,
 }
 
 impl Inbox {
-    pub(crate) fn new(database: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        database: PathBuf,
+        servers: Arc<dyn Servers>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let reader = cx.new(|_| Reader::new(database.clone(), servers));
         Self {
+            reader,
             database,
             accounts: Vec::new(),
             states: HashMap::new(),
@@ -98,7 +114,7 @@ impl Inbox {
         if self.only.is_some_and(|only| !self.knows(only)) {
             self.only = None;
         }
-        self.narrow();
+        self.narrow(cx);
         self.refresh(cx);
         cx.notify();
     }
@@ -108,7 +124,7 @@ impl Inbox {
         if self.only != only {
             self.only = only;
             self.selected = None;
-            self.narrow();
+            self.narrow(cx);
             self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
         cx.notify();
@@ -128,10 +144,12 @@ impl Inbox {
     }
 
     /// Picks the mails to list. Those of an address that was just removed may still be
-    /// there until the next read.
-    fn narrow(&mut self) {
+    /// there until the next read. A picked mail that is not listed any more is let go.
+    fn narrow(&mut self, cx: &mut Context<Self>) {
         let Load::Ready(mails) = &self.load else {
             self.listed.clear();
+            self.selected = None;
+            self.open_picked(cx);
             return;
         };
         let wanted = |mail: &ListedMail| match self.only {
@@ -139,6 +157,24 @@ impl Inbox {
             None => self.knows(mail.account),
         };
         self.listed = (0..mails.len()).filter(|&i| wanted(&mails[i])).collect();
+        let mut listed = self.listed.iter().map(|&i| mails[i].key);
+        if !listed.any(|key| Some(key) == self.selected) {
+            self.selected = None;
+        }
+        self.open_picked(cx);
+    }
+
+    /// Has the reader show what is picked.
+    fn open_picked(&mut self, cx: &mut Context<Self>) {
+        let picked = self.selected.and_then(|key| {
+            let Load::Ready(mails) = &self.load else {
+                return None;
+            };
+            let mail = mails.iter().find(|mail| mail.key == key)?;
+            let account = self.accounts.iter().find(|a| a.id == mail.account)?;
+            Some((key, account.clone()))
+        });
+        self.reader.update(cx, |reader, cx| reader.show(picked, cx));
     }
 
     /// Reads the mails anew, at once or right after the read that is under way.
@@ -184,7 +220,7 @@ impl Inbox {
                 }
             }
         }
-        self.narrow();
+        self.narrow(cx);
         cx.notify();
     }
 }

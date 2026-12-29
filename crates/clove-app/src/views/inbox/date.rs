@@ -28,6 +28,21 @@ pub(super) fn date_label(received: i64, now: &ZonedDateTime) -> String {
     format!("{day:02}{sign}{month:02}{sign}{}", date.year())
 }
 
+/// Day and time as the reader shows them: "today" or the date, and the time of day.
+pub(crate) fn long_date(received: i64, now: &ZonedDateTime) -> String {
+    let Ok(at) = Timestamp::from_second(received) else {
+        return String::new();
+    };
+    let at = at.to_zoned_datetime(now.time_zone().clone());
+    let time = format!("{:02}:{:02}", at.hour(), at.minute());
+    let day = if at.date() == now.date() {
+        strings::TODAY.get().to_owned()
+    } else {
+        date_label(received, now)
+    };
+    format!("{day}, {time}")
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::{civil, tz::TimeZone};
@@ -49,6 +64,17 @@ mod tests {
         assert_eq!(label(&at(2026, 12, 29, 23)), "Gestern");
         assert_eq!(label(&at(2026, 12, 23, 8)), "23. Dez.");
         assert_eq!(label(&at(2025, 1, 5, 8)), "05.01.2025");
+    }
+
+    #[test]
+    fn the_reader_adds_the_time_of_day() {
+        let long = |received: &ZonedDateTime| {
+            long_date(received.timestamp().as_second(), &at(2026, 12, 30, 12))
+        };
+
+        assert_eq!(long(&at(2026, 12, 30, 8)), "Heute, 08:04");
+        assert_eq!(long(&at(2026, 12, 29, 23)), "Gestern, 23:04");
+        assert_eq!(long(&at(2025, 1, 5, 8)), "05.01.2025, 08:04");
     }
 
     #[test]

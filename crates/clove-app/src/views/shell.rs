@@ -4,6 +4,8 @@ mod addresses;
 mod menus;
 mod preferences;
 
+use std::sync::Arc;
+
 use clove_core::{Settings, Store, UiLanguage, mail::AccountId};
 use clove_sync::Events;
 use gpui_kit::{
@@ -11,7 +13,9 @@ use gpui_kit::{
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
 };
 
-use super::{account::AccountDialog, inbox::Inbox, side_panel, start_page};
+use super::{
+    account::AccountDialog, inbox::Inbox, reader::forget_originals, side_panel, start_page,
+};
 use crate::{
     accounts::AccountBook,
     components::{OpenMenu, SmoothScroll, title_bar, toast},
@@ -76,7 +80,9 @@ impl Shell {
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
-        let inbox = cx.new(|cx| Inbox::new(database, cx));
+        forget_originals(&database);
+        let servers = Arc::clone(&services.servers);
+        let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
         // The side panel shows the numbers of the inbox.
         cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
         let mut book = AccountBook::open(&services.database, services.servers);

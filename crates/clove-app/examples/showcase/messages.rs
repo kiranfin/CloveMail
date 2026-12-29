@@ -1,12 +1,16 @@
 //! What tells the user something: messages, empty and failed states, dialogs and menus.
 
+use std::rc::Rc;
+
 use clove_app::{
     components::{
-        ActionButton, ButtonKind, Dialog, MenuItem, MenuLine, MessageKind, OpenMenu, floating,
-        message, notice, said, state_screen, toast,
+        ActionButton, Attached, ButtonKind, Dialog, Link, MailView, MenuItem, MenuLine,
+        MessageKind, OpenMenu, avatar, banner, floating, message, notice, said, state_screen,
+        toast,
     },
     strings,
 };
+use clove_core::mail_html;
 use gpui_kit::{
     AnyElement, App, Context, FocusHandle, IntoElement as _, ParentElement as _, Styled as _, div,
     px,
@@ -40,6 +44,7 @@ pub fn page(cx: &mut Context<Showcase>) -> AnyElement {
                 cx,
             ),
             block(t("Kurze Meldung", "Short word"), vec![short_word(cx)], cx),
+            block(t("Gelesene Mail", "Read mail"), read_mail(cx), cx),
         ],
         vec![block(
             t("Laden, leer, Fehler", "Loading, empty, error"),
@@ -177,6 +182,25 @@ fn short_word(cx: &App) -> AnyElement {
         .child(floating(cx).p(px(10.)).child(t("Darunter", "Below")))
         .child(word)
         .into_any_element()
+}
+
+/// The parts of the reader: sender, a line about the mail and a mail of each kind.
+fn read_mail(cx: &App) -> Vec<AnyElement> {
+    let load = Link::new("load", strings::LOAD_PICTURES.get(), |_, _, _| {});
+    let line = strings::PICTURES_BLOCKED.get();
+    let html = "<p style=\"text-align:center\"><b>Newsletter</b></p>\
+        <img src=\"https://example.com/a.png\" alt=\"Bild\">\
+        <a href=\"https://example.com\" style=\"background:#2f6f4f\">Button</a>";
+    let view = |document| MailView::new(Rc::new(document), Rc::new(Attached::new()));
+    let plain = "Text, https://example.com\n> Zitat";
+    vec![
+        avatar("Stadtwerke Lindenau", cx),
+        banner("blocked", "image", line, Some(load.into_any_element()), cx),
+        view(mail_html::parse(html)).into_any_element(),
+        view(mail_html::from_plain(plain))
+            .plain()
+            .into_any_element(),
+    ]
 }
 
 fn states(cx: &App) -> Vec<AnyElement> {

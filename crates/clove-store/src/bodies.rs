@@ -1,6 +1,6 @@
 //! The content of mails, loaded after their headers.
 
-use clove_core::mail::{Attachment, Body, FolderId, MessageKey};
+use clove_core::mail::{Attachment, Body, FolderId, InlinePicture, MessageKey};
 use rusqlite::{OptionalExtension as _, params};
 
 use crate::{MailStore, Result, index::reindex};
@@ -31,6 +31,14 @@ impl MailStore {
             "INSERT OR REPLACE INTO bodies (message, text, html) VALUES (?1, ?2, ?3)",
             params![key.0, body.text, body.html],
         )?;
+        change.execute("DELETE FROM pictures WHERE message = ?1", [key.0])?;
+        for picture in &body.pictures {
+            // Two parts may claim one name; the first one counts.
+            change.execute(
+                "INSERT OR IGNORE INTO pictures (message, cid, data) VALUES (?1, ?2, ?3)",
+                params![key.0, picture.id, picture.data],
+            )?;
+        }
         change.execute("DELETE FROM attachments WHERE message = ?1", [key.0])?;
         for file in attachments {
             change.execute(
@@ -63,10 +71,28 @@ impl MailStore {
                 Ok(Body {
                     text: row.get(0)?,
                     html: row.get(1)?,
+                    pictures: Vec::new(),
                 })
             },
         );
-        Ok(found.optional()?)
+        let Some(mut body) = found.optional()? else {
+            return Ok(None);
+        };
+        body.pictures = self.pictures(key)?;
+        Ok(Some(body))
+    }
+
+    fn pictures(&self, key: MessageKey) -> Result<Vec<InlinePicture>> {
+        let mut query = self
+            .db
+            .prepare("SELECT cid, data FROM pictures WHERE message = ?1 ORDER BY cid")?;
+        let found = query.query_map([key.0], |row| {
+            Ok(InlinePicture {
+                id: row.get(0)?,
+                data: row.get(1)?,
+            })
+        })?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The files of a mail, in the order of its parts.
@@ -134,6 +160,10 @@ mod tests {
         let body = Body {
             text: None,
             html: Some("<p>Grüße vom <b>Nordpol</b></p><script>geheim</script>".to_owned()),
+            pictures: vec![InlinePicture {
+                id: "bild@x".to_owned(),
+                data: vec![1, 2, 3],
+            }],
         };
 
         store.save_body(key, &body, &[file()], "Grüße").unwrap();

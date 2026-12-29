@@ -19,7 +19,7 @@ pub(super) fn attribute(node: &Handle, wanted: &str) -> Option<String> {
 }
 
 /// A link that may be followed.
-fn safe_link(address: &str) -> Option<String> {
+pub(super) fn safe_link(address: &str) -> Option<String> {
     let address: String = address.trim().chars().filter(|c| !c.is_control()).collect();
     let starts = |scheme: &str| {
         let head = address.get(..scheme.len());
