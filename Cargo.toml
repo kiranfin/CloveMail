@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/clove-core", "crates/clove-app"]
+members = ["crates/clove-core", "crates/clove-store", "crates/clove-app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,9 @@ publish = false
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }
+
+# The local mail database. SQLite is built into the program, with its full text search.
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.2.0"

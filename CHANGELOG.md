@@ -8,6 +8,8 @@ Towards 0.2.0. There are still no mail features in the app.
   script runs and nothing is fetched.
 - Accounts, mails, provider settings and the cleaning of names, subjects and file names, as
   rules in `clove-core`.
+- The local mail database in `clove-store`, with upgrades that keep a copy of before and a full
+  text index.
 - A trial program to judge newsletters: `cargo run -p clove-app --example trial_html`.
 
 ## 0.1.0

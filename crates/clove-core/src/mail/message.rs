@@ -119,6 +119,21 @@ impl fmt::Debug for Attachment {
     }
 }
 
+/// The content of a mail, as it was sent. HTML is untrusted input until it is parsed.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Body {
+    /// The plain text part.
+    pub text: Option<String>,
+    /// The HTML part.
+    pub html: Option<String>,
+}
+
+impl fmt::Debug for Body {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Body(..)")
+    }
+}
+
 /// A mail of the local store.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Message {

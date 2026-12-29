@@ -1,0 +1,15 @@
+[package]
+name = "clove-store"
+description = "The local mail database of Clove Mail."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clove-core.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true

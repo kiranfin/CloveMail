@@ -1,0 +1,59 @@
+//! The local mail database: accounts, folders, mails and what still has to reach a server.
+//! Every part of the program that needs it opens its own [`MailStore`] on the same file.
+
+mod accounts;
+mod actions;
+mod bodies;
+mod error;
+mod folders;
+mod index;
+mod messages;
+mod rows;
+mod schema;
+
+#[cfg(test)]
+mod testing;
+
+use std::{path::Path, time::Duration};
+
+use rusqlite::Connection;
+
+pub use actions::PendingAction;
+pub use error::{Result, StoreError};
+pub use folders::Folder;
+pub use messages::NewMessage;
+
+/// One connection to the database.
+pub struct MailStore {
+    db: Connection,
+}
+
+impl MailStore {
+    /// Opens the database, creating or upgrading it as needed.
+    ///
+    /// # Errors
+    ///
+    /// If the file is damaged, was written by a newer Clove Mail or cannot be used. It is not
+    /// changed then.
+    pub fn open(path: &Path) -> Result<Self> {
+        Self::open_as(path, schema::MIGRATIONS)
+    }
+
+    fn open_as(path: &Path, migrations: &[&str]) -> Result<Self> {
+        let mut db = Connection::open(path)?;
+        db.busy_timeout(Duration::from_secs(10))?;
+        // First only a look, so that a file that is refused stays as it is.
+        let version = schema::version(&db)?;
+        schema::refuse_newer(version, migrations)?;
+        db.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA secure_delete = ON;
+             -- With a write ahead log a power cut can lose the last changes, but not damage
+             -- the file. Waiting for the disk after every change is far slower.
+             PRAGMA synchronous = NORMAL;",
+        )?;
+        schema::upgrade(&mut db, path, version, migrations)?;
+        Ok(Self { db })
+    }
+}
