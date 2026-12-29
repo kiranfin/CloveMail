@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-Towards 0.2.0. Mails are fetched, listed, read, marked, put away and deleted, and their files
-can be saved.
+Receive and read. Add IMAP addresses with a password or app password, read their mails in one
+inbox, mark them, put them away or delete them, and save their files. Writing and sending come
+with 0.3.0.
 
 - HTML of mails is read into a small model on an allow list, and drawn without a web view. No
   script runs and nothing is fetched.
