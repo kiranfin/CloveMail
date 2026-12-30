@@ -4,6 +4,7 @@ mod accent;
 mod appearance;
 pub mod compose;
 pub mod dates;
+pub mod glance;
 pub mod importance;
 pub mod kinds;
 pub mod mail;

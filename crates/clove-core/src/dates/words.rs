@@ -25,7 +25,7 @@ pub(crate) fn month(word: &str) -> Option<i8> {
 }
 
 /// The number of a day in its month, as `12`, `12.` or `12th`.
-pub(super) fn ordinal(word: &str) -> Option<i8> {
+pub(crate) fn ordinal(word: &str) -> Option<i8> {
     let endings = ["st", "nd", "rd", "th", "."];
     let mut endings = endings.iter();
     let number = endings
@@ -36,7 +36,7 @@ pub(super) fn ordinal(word: &str) -> Option<i8> {
     (1..=31).contains(&day).then_some(day)
 }
 
-pub(super) fn weekday(word: &str) -> Option<Weekday> {
+pub(crate) fn weekday(word: &str) -> Option<Weekday> {
     Some(match word {
         "montag" | "monday" => Weekday::Monday,
         "dienstag" | "tuesday" => Weekday::Tuesday,

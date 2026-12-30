@@ -4,9 +4,9 @@
 use crate::dates::month;
 
 /// Abbreviations that never end a sentence. Single letters and "z.B." are known by their form.
-const ABBREVIATIONS: [&str; 22] = [
+const ABBREVIATIONS: [&str; 26] = [
     "bzgl", "bzw", "ca", "dr", "evtl", "exkl", "fr", "gem", "ggf", "hr", "inkl", "mr", "mrs", "nr",
-    "prof", "sog", "st", "str", "tel", "vgl", "vs", "zzgl",
+    "prof", "sog", "st", "str", "tel", "vgl", "vs", "zzgl", "freundl", "insg", "med", "zi",
 ];
 /// Abbreviations that also end sentences: they do if a capital letter follows.
 const CLOSING_ABBREVIATIONS: [&str; 10] = [

@@ -38,7 +38,7 @@ pub(crate) fn words(line: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Where a quoted mail or the signature begins.
-fn ends_here(line: &str) -> bool {
+pub(crate) fn ends_here(line: &str) -> bool {
     // "Am 1. Mai schrieb Jo:" names the writer behind the verb, "On … Jo wrote:" before it.
     let quote_head = (line.starts_with("Am ") && line.contains(" schrieb") && line.ends_with(':'))
         || (line.starts_with("On ") && line.ends_with("wrote:"))
@@ -61,7 +61,7 @@ pub(super) fn first_lines(text: &str) -> String {
 }
 
 /// Whether a question in `text` speaks to the reader.
-pub(super) fn asks_the_reader(text: &str) -> bool {
+pub(crate) fn asks_the_reader(text: &str) -> bool {
     let speaks = |sentence: &str| {
         words(sentence)
             .any(|word| FORMAL.contains(&word) || YOU.contains(&word.to_lowercase().as_str()))

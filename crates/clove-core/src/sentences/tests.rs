@@ -45,6 +45,7 @@ fn abbreviations_end_none() {
         "Bitte fragen Sie Dr. Seidel oder Prof. J. Berg.",
         "Bringen Sie z. B. den Ausweis mit, d.h. das Original, Nr. 4 bzw. ggf. beide.",
         "Please bring a photo, e.g. your passport, to Mr. Hill.",
+        "Hr. Dr. med. Brandt wartet in Zi. 214 insg. zwei Stunden.",
         "Äpfel, Birnen usw. und max. 5 Stück von No. 7.",
     ] {
         splits(text, &[text]);

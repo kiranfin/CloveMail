@@ -9,7 +9,7 @@ mod text;
 pub use assess::{Choice, Facts, Verdict, assess, named_day};
 pub use code::LoginCode;
 pub use reason::{IMPORTANT, Reason};
-pub(crate) use text::{is_no_reply, words};
+pub(crate) use text::{asks_the_reader, ends_here, is_no_reply, words};
 
 /// The version of these rules. A verdict stored with another one is calculated again.
 pub const VERSION: u32 = 2;
