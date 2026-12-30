@@ -3,6 +3,7 @@
 
 mod files;
 mod find;
+mod glance;
 mod original;
 mod page;
 mod read;
@@ -102,6 +103,10 @@ pub(crate) struct Reader {
     searched: (Finding, Finding),
     /// The field that looks through the mail, while it is open.
     find: Option<find::Find>,
+    /// The sentence of the card that is marked in the mail.
+    jump: Option<glance::Jump>,
+    /// Counts the clicks on sentences.
+    jumps: u64,
     /// Moves the mail, so that a match can be brought into view.
     scroll: ScrollHandle,
 }
@@ -174,6 +179,8 @@ impl Reader {
             saving: None,
             searched: Default::default(),
             find: None,
+            jump: None,
+            jumps: 0,
             scroll: ScrollHandle::new(),
         }
     }
@@ -203,6 +210,7 @@ impl Reader {
         self.trouble = None;
         self.saving = None;
         self.find = None;
+        self.jump = None;
         // A handle of its own for each mail, so that every one starts at its top.
         self.scroll = ScrollHandle::new();
         let Some((key, _)) = self.shown else {

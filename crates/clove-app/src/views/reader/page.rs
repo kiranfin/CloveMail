@@ -174,6 +174,7 @@ impl Reader {
             .children(self.spam_line(cx))
             .children((!inert).then(|| web_line(opened, cx)).flatten())
             .children(trouble)
+            .children(self.glance_card(opened, cx))
             .child(body(opened, inert, self.text_marks(opened, cx), cx))
             .children(self.saving_line(cx))
             .child(

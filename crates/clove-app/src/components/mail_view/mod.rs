@@ -19,7 +19,7 @@ use gpui_kit::{
 };
 
 pub use picture::picture_of;
-pub use text::{InMail, Reveal};
+pub use text::{InMail, Reveal, Spot};
 
 use super::icon::hint;
 use crate::{
@@ -91,6 +91,7 @@ impl RenderOnce for MailView {
             radius: theme::current(cx).radii.control,
             inert: self.inert,
             next: 0,
+            paragraph: 0,
             met: self.found.before,
             found: self.found,
         };
@@ -124,6 +125,8 @@ struct Painter {
     inert: bool,
     radius: f32,
     next: usize,
+    /// The number of the paragraph that comes next.
+    paragraph: usize,
     found: InMail,
     /// How many matches stand before the one that comes next.
     met: usize,

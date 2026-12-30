@@ -118,6 +118,8 @@ impl Reader {
         let Some(find) = &mut self.find else {
             return;
         };
+        // What is stepped to now takes over from a sentence of the card.
+        self.jump = None;
         find.current = to;
         find.pending.set(true);
         // The subject stands at the top and needs no look at where its words are.
@@ -145,11 +147,10 @@ impl Reader {
         self.step_to(next, cx);
     }
 
-    /// Scrolls to where the match is, once after each step.
-    fn reveal(&self) -> Option<Reveal> {
-        let pending = Rc::clone(&self.find.as_ref()?.pending);
+    /// Scrolls to a place in the mail, once each time `pending` is set.
+    fn reveal(&self, pending: Rc<Cell<bool>>) -> Reveal {
         let scroll = self.scroll.clone();
-        Some(Rc::new(move |height, window, _| {
+        Rc::new(move |height, window, _| {
             if !pending.replace(false) {
                 return;
             }
@@ -160,7 +161,7 @@ impl Reader {
                 scroll.set_offset(offset);
                 window.request_animation_frame();
             }
-        }))
+        })
     }
 
     /// What is marked in the subject, and which match of it is stepped to.
@@ -172,11 +173,15 @@ impl Reader {
     /// What is marked in the text of the mail, below a subject with `before` matches.
     pub(super) fn text_marks(&self, opened: &Opened, cx: &gpui_kit::App) -> InMail {
         let marked = self.marked(cx);
+        let jumped = self.jumped();
+        let pending = jumped.as_ref().map(|(_, pending)| Rc::clone(pending));
+        let pending = pending.or_else(|| Some(Rc::clone(&self.find.as_ref()?.pending)));
         InMail {
             before: marked.subject.in_text(&opened.letter.subject).len(),
             finding: marked.text,
             current: self.find.as_ref().map(|find| find.current),
-            reveal: self.reveal(),
+            spot: jumped.map(|(spot, _)| spot),
+            reveal: pending.map(|pending| self.reveal(pending)),
         }
     }
 

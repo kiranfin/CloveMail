@@ -4,6 +4,9 @@
 
 Not released yet.
 
+- "Auf einen Blick": above a longer mail stand up to three of its sentences that matter, word for
+  word and chosen by fixed rules. A click on one scrolls to it and marks it for a moment. None are
+  shown for spam, forged senders, mails with a code to sign in and own mails.
 - Sentences are told apart better: "Dr. Seidel" or "z. B." no longer cut one in two, and a new one
   can start behind a date such as "31.01.". This also changes which questions count for
   importance, so stored mails are judged again once.

@@ -60,3 +60,14 @@ pub const ORIGINAL_FAILED: Text = Text::new(
     "Das Original konnte nicht geöffnet werden.",
     "The original could not be opened.",
 );
+/// Heading of the sentences above a mail.
+pub const GLANCE: Text = Text::new("Auf einen Blick", "At a glance");
+/// What those sentences are, said when the pointer is on the heading.
+pub const GLANCE_HINT: Text = Text::new(
+    "Sätze aus dieser Mail, nach festen Regeln ausgewählt. Es kann etwas fehlen.",
+    "Sentences from this mail, chosen by fixed rules. Something may be missing.",
+);
+/// Before such a sentence.
+pub const QUOTE_OPEN: Text = Text::new("„", "“");
+/// Behind it.
+pub const QUOTE_CLOSE: Text = Text::new("“", "”");

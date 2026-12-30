@@ -13,6 +13,7 @@ mod compose;
 mod design;
 mod expired;
 mod folders;
+mod glance;
 mod inbox;
 mod later;
 mod mail;

@@ -24,8 +24,19 @@ pub struct InMail {
     pub before: usize,
     /// The match that is stepped to, counted from the first above the text.
     pub current: Option<usize>,
-    /// Called with the place of that match while it has to be brought into view.
+    /// A sentence to mark, which is brought into view instead of the match.
+    pub spot: Option<Spot>,
+    /// Called with the place to show while it has to be brought into view.
     pub reveal: Option<Reveal>,
+}
+
+/// A piece of one paragraph of a mail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Spot {
+    /// Which of the paragraphs, in the order they are drawn.
+    pub paragraph: usize,
+    /// Its bytes in the text of that paragraph.
+    pub range: Range<usize>,
 }
 
 /// Heights of headings 1 to 6, in pixels.
@@ -118,9 +129,29 @@ impl Painter {
         stepped
     }
 
+    /// Marks the sentence if this paragraph holds it, and says where it begins.
+    fn with_spot(&mut self, runs: &mut Runs) -> Option<usize> {
+        let at = self.paragraph;
+        self.paragraph += 1;
+        let spot = self.found.spot.as_ref()?;
+        if spot.paragraph != at || runs.text.get(spot.range.clone()).is_none() {
+            return None;
+        }
+        let looks = std::mem::take(&mut runs.looks);
+        let marked = [(spot.range.clone(), mark(self.paper.found(false)))];
+        runs.looks = combine_highlights(looks, marked).collect();
+        Some(spot.range.start)
+    }
+
     /// The text with its links, to be marked and copied.
     fn marked(&mut self, mut runs: Runs) -> Selectable {
-        let stepped = self.with_found(&mut runs);
+        let found = self.with_found(&mut runs);
+        let spot = self.with_spot(&mut runs);
+        // While a sentence is marked, only it is brought into view.
+        let stepped = match self.found.spot {
+            Some(_) => spot,
+            None => found,
+        };
         let words = SharedString::from(runs.text);
         let styled = StyledText::new(words.clone()).with_highlights(runs.looks);
         let layout = styled.layout().clone();

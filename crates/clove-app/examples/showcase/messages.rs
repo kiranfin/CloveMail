@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use clove_app::{
     components::{
-        ActionButton, Attached, ButtonKind, Dialog, Link, MailView, MenuItem, MenuLine,
+        ActionButton, Attached, ButtonKind, Dialog, GlanceCard, Link, MailView, MenuItem, MenuLine,
         MessageKind, OpenMenu, TOASTS_LOW, avatar, banner, floating, message, notice, said,
         state_screen, toast, toasts,
     },
@@ -196,6 +196,15 @@ fn read_mail(cx: &App) -> Vec<AnyElement> {
     vec![
         avatar("Stadtwerke Lindenau", cx),
         banner("blocked", "image", line, Some(load.into_any_element()), cx),
+        GlanceCard::new(
+            [t(
+                "Bitte überweisen Sie den Betrag von 184,90 EUR bis zum 6. März.",
+                "Please pay the amount of 184.90 EUR by 6 March.",
+            )
+            .into()],
+            |_, _, _| {},
+        )
+        .into_any_element(),
         view(mail_html::parse(html)).into_any_element(),
         view(mail_html::from_plain(plain))
             .plain()
