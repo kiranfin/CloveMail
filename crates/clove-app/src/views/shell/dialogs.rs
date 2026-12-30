@@ -24,7 +24,11 @@ impl Shell {
             .folder_dialog
             .as_ref()
             .map(|(view, _)| view.clone().into());
-        [account, picker, editor, copy, folder]
+        let spam = self
+            .spam_dialog
+            .as_ref()
+            .map(|(view, _)| view.clone().into());
+        [account, picker, editor, copy, folder, spam]
             .into_iter()
             .flatten()
             .map(element)

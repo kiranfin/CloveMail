@@ -49,6 +49,8 @@ pub struct MailRow {
     files: Option<SharedString>,
     /// Said for the sign of a mail with a star.
     star: Option<SharedString>,
+    /// Said for the sign of a mail that looks like spam.
+    spam: Option<SharedString>,
     /// Whether the keys of the list are on it.
     cursor: bool,
     on_click: ClickHandler,
@@ -74,6 +76,7 @@ impl MailRow {
             marks: (Finding::default(), Finding::default()),
             files: None,
             star: None,
+            spam: None,
             on_click: Box::new(on_click),
             on_menu: None,
             carry: None,
@@ -115,6 +118,13 @@ impl MailRow {
     #[must_use]
     pub fn starred(mut self, star: bool, word: impl Into<SharedString>) -> Self {
         self.star = star.then(|| word.into());
+        self
+    }
+
+    /// Shows the sign of a mail that looks like spam; `word` is what a screen reader says.
+    #[must_use]
+    pub fn spam(mut self, spam: bool, word: impl Into<SharedString>) -> Self {
+        self.spam = spam.then(|| word.into());
         self
     }
 
@@ -162,6 +172,7 @@ struct Extras {
     marks: (Finding, Finding),
     files: Option<SharedString>,
     star: Option<SharedString>,
+    spam: Option<SharedString>,
 }
 
 /// The two lines of a row, and the sentence a screen reader says for them.
@@ -177,6 +188,7 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
         &address,
         extras.files.as_deref().unwrap_or_default(),
         extras.star.as_deref().unwrap_or_default(),
+        extras.spam.as_deref().unwrap_or_default(),
     ]);
     let mark = c.found(false);
     let (name, date) = line(sender, &extras.marks.0, mark, lines.date);
@@ -193,7 +205,11 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
         .star
         .is_some()
         .then(|| icon("star", c.important).size(px(13.)));
-    let first = first.children(star).children(clip);
+    let spam = extras
+        .spam
+        .is_some()
+        .then(|| icon("spam", c.important).size(px(13.)));
+    let first = first.children(spam).children(star).children(clip);
     let second = div()
         .flex()
         .gap(px(8.))
@@ -241,6 +257,7 @@ impl RenderOnce for MailRow {
             marks: self.marks,
             files: self.files,
             star: self.star,
+            spam: self.spam,
         };
         let (text, said) = text(self.lines, &extras, &c);
         let ring = if self.cursor {

@@ -220,7 +220,7 @@ fn a_mail_is_forwarded_as_a_file(cx: &mut TestAppContext) {
     *world.servers.mail.lock().unwrap() = b"Subject: Plan\r\n\r\nHallo".to_vec();
 
     app.click("menu-file");
-    for _ in 0..4 {
+    for _ in 0..5 {
         app.press("down");
     }
     app.press("enter");

@@ -176,7 +176,10 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
         "Lea Brandt",
         t("Angebot ist freigegeben", "Offer approved"),
     );
+    let spam = row(4, "Gewinnzentrale", t("Du hast gewonnen", "You have won"));
     vec![
+        spam.spam(true, t("Sieht nach Spam aus", "Looks like spam"))
+            .into_any_element(),
         new.unread(true, t("Ungelesen", "Unread"))
             .into_any_element(),
         read.into_any_element(),

@@ -67,12 +67,30 @@ pub(crate) struct RuleAsked(pub(crate) MessageKey);
 
 impl EventEmitter<RuleAsked> for Reader {}
 
+/// What the spam filter has to say about the shown mail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum SpamState {
+    /// Nothing.
+    #[default]
+    Clean,
+    /// It looks like spam.
+    Marked,
+    /// It lies in a spam folder, where nothing in it can be followed.
+    Folder,
+}
+
+/// The user says the shown mail is no spam.
+pub(crate) struct SpamAsked(pub(crate) MessageKey);
+
+impl EventEmitter<SpamAsked> for Reader {}
+
 /// The place where the picked mail is read.
 pub(crate) struct Reader {
     database: PathBuf,
     servers: Arc<dyn Servers>,
     /// The picked mail and the address it came to.
     shown: Option<(MessageKey, Account)>,
+    spam: SpamState,
     state: State,
     /// Counts what was asked for, so that a late answer cannot replace a newer mail.
     asked: u64,
@@ -149,6 +167,7 @@ impl Reader {
             database,
             servers,
             shown: None,
+            spam: SpamState::Clean,
             state: State::Nothing,
             asked: 0,
             trouble: None,
@@ -160,7 +179,15 @@ impl Reader {
     }
 
     /// Shows the picked mail, or nothing.
-    pub(crate) fn show(&mut self, picked: Option<(MessageKey, Account)>, cx: &mut Context<Self>) {
+    pub(crate) fn show(
+        &mut self,
+        picked: Option<(MessageKey, Account, SpamState)>,
+        cx: &mut Context<Self>,
+    ) {
+        self.spam = picked
+            .as_ref()
+            .map_or(SpamState::Clean, |(_, _, spam)| *spam);
+        let picked = picked.map(|(key, account, _)| (key, account));
         let before = self.shown.as_ref().map(|(key, _)| *key);
         let same = before == picked.as_ref().map(|(key, _)| *key);
         self.shown = picked;
@@ -204,6 +231,12 @@ impl Reader {
     fn ask_rule(&mut self, cx: &mut Context<Self>) {
         if let Some((key, _)) = self.shown {
             cx.emit(RuleAsked(key));
+        }
+    }
+
+    fn say_no_spam(&mut self, cx: &mut Context<Self>) {
+        if let Some((key, _)) = self.shown {
+            cx.emit(SpamAsked(key));
         }
     }
 

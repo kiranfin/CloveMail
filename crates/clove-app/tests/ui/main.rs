@@ -23,4 +23,5 @@ mod search;
 mod send;
 mod sender;
 mod shell;
+mod spam;
 mod sync;

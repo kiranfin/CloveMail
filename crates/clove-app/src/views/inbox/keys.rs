@@ -52,6 +52,7 @@ impl Inbox {
             "e" => self.act(Action::Archive, cx),
             "delete" => self.act(Action::Trash, cx),
             "u" => self.toggle_seen(cx),
+            "j" => self.toggle_spam(cx),
             _ => return false,
         }
         true

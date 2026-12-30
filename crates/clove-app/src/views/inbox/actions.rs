@@ -7,7 +7,7 @@ use clove_core::mail::{AccountId, Action, FolderId, MessageKey};
 use clove_store::{Applied, ListedMail, MailStore};
 use gpui_kit::{Context, ScrollStrategy, Window};
 
-use super::{Inbox, Load};
+use super::{Inbox, Load, undo::Said};
 
 /// What a round of actions changed.
 #[derive(Default)]
@@ -58,18 +58,23 @@ impl Inbox {
         self.act(Action::SetSeen(!self.picked_seen()), cx);
     }
 
-    /// Writes `action` for each of the mails. `false` in the second place if it failed.
-    fn write(&self, keys: &[MessageKey], action: Action) -> (Outcome, bool) {
+    /// Writes something for each of the mails: `change` says what became of one, `None` if it
+    /// was left out. `false` in the second place if it failed.
+    fn write(
+        &self,
+        keys: &[MessageKey],
+        change: impl Fn(&mut MailStore, &ListedMail) -> clove_store::Result<Option<Applied>>,
+    ) -> (Outcome, bool) {
         let mut outcome = Outcome::default();
         let store = MailStore::open(&self.database);
         let written = store.and_then(|mut store| {
             for &key in keys {
                 let Some(mail) = self.mail(key) else { continue };
-                if action == Action::SetSeen(mail.seen) || self.place.forbids(action).is_some() {
+                let Some(applied) = change(&mut store, mail)? else {
                     continue;
-                }
-                match store.apply(key, action)? {
-                    Applied::Unchanged => continue,
+                };
+                match applied {
+                    Applied::Unchanged => {}
                     Applied::Marked => outcome.marked.push((key, !mail.seen)),
                     Applied::Gone => outcome.left.push(key),
                     Applied::Moved { from } => {
@@ -88,7 +93,31 @@ impl Inbox {
     }
 
     pub(crate) fn act_on(&mut self, keys: &[MessageKey], action: Action, cx: &mut Context<Self>) {
-        let (outcome, saved) = self.write(keys, action);
+        let written = self.write(keys, |store, mail| {
+            if action == Action::SetSeen(mail.seen) || self.place.forbids(action).is_some() {
+                return Ok(None);
+            }
+            let applied = store.apply(mail.key, action)?;
+            Ok(Some(applied).filter(|&applied| applied != Applied::Unchanged))
+        });
+        self.follow_written(keys, written, Said::Action(action), cx);
+    }
+
+    /// Takes the user's word on whether the mails are spam.
+    pub(crate) fn say_spam(&mut self, keys: &[MessageKey], spam: bool, cx: &mut Context<Self>) {
+        // The mark changes even where nothing moves, so every one counts as changed.
+        let written = self.write(keys, |store, mail| store.say_spam(mail.key, spam).map(Some));
+        self.follow_written(keys, written, Said::Spam(spam), cx);
+    }
+
+    /// Has the list and the server follow what was written.
+    fn follow_written(
+        &mut self,
+        keys: &[MessageKey],
+        (outcome, saved): (Outcome, bool),
+        said: Said,
+        cx: &mut Context<Self>,
+    ) {
         self.not_saved = !saved;
         if outcome.accounts.is_empty() {
             cx.notify();
@@ -104,7 +133,7 @@ impl Inbox {
             self.mark(key, seen);
         }
         self.take_away(&outcome.left);
-        self.offer_undo(action, outcome.left.len(), outcome.back, cx);
+        self.offer_undo(said, outcome.left.len(), outcome.back, cx);
         self.narrow(cx);
         self.refresh(cx);
         cx.notify();

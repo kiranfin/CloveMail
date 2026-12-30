@@ -134,6 +134,11 @@ impl Shell {
         if !self.book.accounts().is_empty() {
             lines.push(self.edit_lines(shell));
             lines.push(self.rule_menu(shell));
+            let spam = on_shell(shell, Shell::open_spam_filter);
+            lines.push(MenuLine::Item(MenuItem::new(
+                strings::SPAM_FILTER_MENU,
+                spam,
+            )));
         }
         if self.can_forward(cx) {
             let forward = on_shell(shell, Shell::forward_as_file);

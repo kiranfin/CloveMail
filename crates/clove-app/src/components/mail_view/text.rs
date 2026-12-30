@@ -40,7 +40,7 @@ struct Runs {
 
 impl Painter {
     fn look(&self, marks: &Marks) -> HighlightStyle {
-        let linked = marks.link.is_some();
+        let linked = marks.link.is_some() && !self.inert;
         let link_color = (linked && self.ink == self.paper.text).then_some(self.paper.accent);
         HighlightStyle {
             color: marks.color.map(rgba).or(link_color).map(Into::into),
@@ -72,7 +72,7 @@ impl Painter {
             if look != HighlightStyle::default() {
                 runs.looks.push((range.clone(), look));
             }
-            if let Some(link) = &span.marks.link {
+            if let Some(link) = span.marks.link.as_ref().filter(|_| !self.inert) {
                 runs.links.push((range, link.clone()));
             }
         }

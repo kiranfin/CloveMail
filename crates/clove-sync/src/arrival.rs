@@ -119,6 +119,11 @@ pub(crate) async fn arrive(
         }
         if judging {
             store.judge(one.key)?;
+            // Spam that was moved is none of the rules' business.
+            if store.file_spam(one.key)? {
+                arrived.moved += 1;
+                continue;
+            }
         }
         // One that went meanwhile has nothing left to do.
         if let Some(mail) = store.message(one.key)? {

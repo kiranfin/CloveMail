@@ -254,21 +254,29 @@ impl AccountBook {
     }
 
     /// Removes an account, its password and its local mails. Nothing on the server changes.
+    /// What the spam filter learned from it stays, unless `forget` says not.
     ///
     /// # Errors
     ///
     /// If it could not be removed.
-    pub fn remove(&mut self, id: AccountId) -> Result<(), BookError> {
+    pub fn remove(&mut self, id: AccountId, forget: bool) -> Result<(), BookError> {
         let Some(account) = self.accounts.iter().find(|a| a.id == id) else {
             return Ok(());
         };
         let deleted = self.servers.delete_secrets(&account.settings);
         deleted.map_err(|_| BookError::Password)?;
         let store = self.store.as_mut().ok_or(BookError::Database)?;
-        store.remove_account(id).map_err(|error| {
-            tracing::warn!(%error, "the account cannot be removed");
-            BookError::Database
-        })?;
+        let forgotten = if forget {
+            store.forget_learned(Some(id))
+        } else {
+            Ok(())
+        };
+        forgotten
+            .and_then(|()| store.remove_account(id))
+            .map_err(|error| {
+                tracing::warn!(%error, "the account cannot be removed");
+                BookError::Database
+            })?;
         self.servers.forget(id);
         self.states.remove(&id);
         self.reload()

@@ -37,6 +37,7 @@ pub struct MailView {
     mail: Rc<Document>,
     attached: Rc<Attached>,
     plain: bool,
+    inert: bool,
     found: InMail,
 }
 
@@ -48,6 +49,7 @@ impl MailView {
             mail,
             attached,
             plain: false,
+            inert: false,
             found: InMail::default(),
         }
     }
@@ -56,6 +58,13 @@ impl MailView {
     #[must_use]
     pub fn found(mut self, found: InMail) -> Self {
         self.found = found;
+        self
+    }
+
+    /// Draws the links as plain text, for a mail that must not be followed.
+    #[must_use]
+    pub fn inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
         self
     }
 
@@ -80,6 +89,7 @@ impl RenderOnce for MailView {
             paper,
             attached: self.attached,
             radius: theme::current(cx).radii.control,
+            inert: self.inert,
             next: 0,
             met: self.found.before,
             found: self.found,
@@ -110,6 +120,8 @@ struct Painter {
     /// Color of text that brings none, which depends on what is behind it.
     ink: Rgba,
     attached: Rc<Attached>,
+    /// Nothing can be followed.
+    inert: bool,
     radius: f32,
     next: usize,
     found: InMail,
@@ -272,6 +284,9 @@ impl Painter {
         let words = button.ink.unwrap_or_else(|| button.fill.ink());
         let link = button.link.clone();
         let label: SharedString = button.label.clone().into();
+        if self.inert {
+            return aligned(div(), button.align).child(label).into_any_element();
+        }
         let accent = self.paper.accent;
         let pressable = BaseButton::new(("mail-button", self.id()))
             .accessibility_label(label.clone())

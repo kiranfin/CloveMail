@@ -9,8 +9,9 @@ use gpui_kit::{
 use super::{AccountDialog, AccountEvent, Field};
 use crate::{
     components::{
-        ActionButton, ButtonKind, Dialog, GroupHeading, MessageKind, Segmented, TextField, Tile,
-        Tiles, address_color, address_mark, form_block, form_row, message, said, swatch,
+        ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, MessageKind, Segmented,
+        TextField, Tile, Tiles, address_color, address_mark, form_block, form_row, message, said,
+        swatch,
     },
     strings,
 };
@@ -44,7 +45,7 @@ fn button(
 fn remove_link(cx: &mut Context<AccountDialog>) -> AnyElement {
     let this = cx.entity().downgrade();
     let ask = on_dialog(&this, |this, _, cx| {
-        this.removing = true;
+        this.removing = Some(false);
         this.running = None;
         cx.notify();
     });
@@ -59,10 +60,9 @@ fn remove_link(cx: &mut Context<AccountDialog>) -> AnyElement {
 
 impl Render for AccountDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.removing {
-            self.removal(cx)
-        } else {
-            self.form(cx)
+        match self.removing {
+            Some(forget) => self.removal(forget, cx),
+            None => self.form(cx),
         }
     }
 }
@@ -272,16 +272,24 @@ impl AccountDialog {
     }
 
     /// The question before an address and its mails go.
-    fn removal(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn removal(&self, forget: bool, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
         let back = || {
             on_dialog(&this, |this, window, cx| {
-                this.removing = false;
+                this.removing = None;
                 this.focus.focus(window, cx);
                 cx.notify();
             })
         };
-        let remove = on_dialog(&this, |_, _, cx| cx.emit(AccountEvent::Remove));
+        let remove = on_dialog(&this, move |_, _, cx| {
+            cx.emit(AccountEvent::Remove { forget });
+        });
+        let toggle = cx.listener(move |this: &mut Self, _, _, cx| {
+            this.removing = Some(!forget);
+            cx.notify();
+        });
+        let label = strings::FORGET_ADDRESS.get();
+        let forget = CheckRow::new("remove-learned", label, forget, toggle);
         let remove = button(
             "remove-confirm",
             strings::REMOVE,
@@ -298,6 +306,7 @@ impl AccountDialog {
         Dialog::new(strings::REMOVE_TITLE, &self.focus, back())
             .child(said(name.unwrap_or_default()))
             .child(said(strings::REMOVE_DETAIL))
+            .child(forget)
             .buttons([remove, keep])
             .into_any_element()
     }

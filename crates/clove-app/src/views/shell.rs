@@ -18,6 +18,7 @@ mod rules;
 mod searching;
 mod send;
 mod server_draft;
+mod spam;
 mod tabs;
 mod toolbar;
 
@@ -41,6 +42,7 @@ use super::{
     move_picker::MovePicker,
     outbox::outbox_page,
     reader::forget_opened,
+    spam_dialog::SpamDialog,
     start_page,
 };
 use crate::{
@@ -113,6 +115,8 @@ pub struct Shell {
     /// The dialog of a folder, while it is open.
     folder_dialog: Option<(Entity<FolderDialog>, Subscription)>,
     rules: rules::Rules,
+    /// The dialog of the spam filter, while it is open.
+    spam_dialog: Option<(Entity<SpamDialog>, Subscription)>,
     /// The search for a folder, while it is open.
     picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
@@ -166,14 +170,7 @@ impl Shell {
         });
         // The side panel shows the numbers of the inbox.
         cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
-        cx.subscribe_in(&inbox, window, |this, _, asked: &RuleWanted, window, cx| {
-            this.rule_from_mail(asked.0, window, cx);
-        })
-        .detach();
-        cx.subscribe_in(&inbox, window, |this, _, asked: &MoveAsked, window, cx| {
-            this.ask_folder(asked.0.clone(), window, cx);
-        })
-        .detach();
+        Self::hear_inbox(&inbox, window, cx);
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
@@ -188,6 +185,7 @@ impl Shell {
             folder_dialog: None,
             picker: None,
             rules: rules::Rules::default(),
+            spam_dialog: None,
             settings,
             system,
             focus,
@@ -207,6 +205,18 @@ impl Shell {
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this
+    }
+
+    /// Opens what the list asks the window for.
+    fn hear_inbox(inbox: &Entity<Inbox>, window: &mut Window, cx: &mut Context<Self>) {
+        cx.subscribe_in(inbox, window, |this, _, asked: &RuleWanted, window, cx| {
+            this.rule_from_mail(asked.0, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(inbox, window, |this, _, asked: &MoveAsked, window, cx| {
+            this.ask_folder(asked.0.clone(), window, cx);
+        })
+        .detach();
     }
 
     /// Takes in the news of the sync as long as the window lives.

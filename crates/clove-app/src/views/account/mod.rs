@@ -34,8 +34,9 @@ pub(super) enum AccountEvent {
         send: Box<SendSettings>,
         secret: Option<NewSecret>,
     },
-    /// Remove the address it was opened for.
-    Remove,
+    /// Remove the address it was opened for. `forget` also takes back what the spam filter
+    /// learned from it.
+    Remove { forget: bool },
 }
 
 /// The fields that are typed into.
@@ -96,8 +97,9 @@ pub(super) struct AccountDialog {
     /// The server fields are folded in or out as the user last chose.
     server_open: Option<bool>,
     microsoft: microsoft::Microsoft,
-    /// The question before removing is on screen.
-    removing: bool,
+    /// The question before removing, while it is on screen: whether what the spam filter
+    /// learned from the address goes with it.
+    removing: Option<bool>,
     /// What went wrong, and at which field.
     trouble: Option<(Option<Field>, Text)>,
     /// Said before what went wrong, to tell which server it was.
@@ -141,7 +143,7 @@ impl AccountDialog {
             own_user: false,
             server_open: None,
             microsoft: microsoft::Microsoft::default(),
-            removing: false,
+            removing: None,
             trouble: None,
             trouble_place: None,
             running: None,
@@ -172,7 +174,7 @@ impl AccountDialog {
             BookError::Password => strings::VAULT_FAILED,
             BookError::Database => strings::DATABASE_FAILED,
         };
-        self.removing = false;
+        self.removing = None;
         self.trouble = Some((None, text));
         cx.notify();
     }

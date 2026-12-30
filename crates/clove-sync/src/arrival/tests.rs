@@ -160,9 +160,9 @@ async fn a_rule_whose_folder_is_gone_leaves_new_mails_where_they_are() {
     assert!(inbox(&served).iter().all(|mail| !mail.flags.seen));
 }
 
-#[tokio::test]
-async fn a_new_mail_is_judged_once_the_filter_has_learned_enough() {
-    let mut served = Served::new(&[], |_| {}).await;
+/// A server whose filter has learned thirty mails of each kind.
+async fn taught(folders: &[&str]) -> Served {
+    let mut served = Served::new(folders, |_| {}).await;
     served.list().await;
     look(&mut served).await;
     for uid in 1..=60 {
@@ -175,6 +175,25 @@ async fn a_new_mail_is_judged_once_the_filter_has_learned_enough() {
         let spam = mail.envelope.subject == "Lotto";
         served.store.learn(mail.key, spam).unwrap();
     }
+    served
+}
+
+#[tokio::test]
+async fn sure_spam_is_moved_here_and_on_the_server_where_wanted() {
+    let mut served = taught(&["Junk"]).await;
+    let account = served.account.id;
+    served.store.set_moves_spam(account, true).unwrap();
+    arrives(&served, Mail::new(61, "Lotto"));
+
+    look(&mut served).await;
+
+    assert_eq!(served.inbox.lock().unwrap().in_folder("Junk").len(), 1);
+    assert_eq!(inbox(&served).len(), 60);
+}
+
+#[tokio::test]
+async fn a_new_mail_is_judged_once_the_filter_has_learned_enough() {
+    let mut served = taught(&[]).await;
     let mut forged = Mail::new(61, "Lotto");
     let checked = "Authentication-Results: mx; dmarc=fail\r\n\
         Authentication-Results: forged; dmarc=pass\r\n";

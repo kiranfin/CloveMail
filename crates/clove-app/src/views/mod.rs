@@ -13,6 +13,7 @@ mod rules;
 mod search;
 mod shell;
 mod side_panel;
+mod spam_dialog;
 mod start_page;
 mod sync_status;
 

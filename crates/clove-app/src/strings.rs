@@ -12,6 +12,7 @@ mod rule_editor;
 mod rules;
 mod search;
 mod send;
+mod spam;
 mod sync;
 mod text;
 
@@ -27,6 +28,7 @@ pub use rule_editor::*;
 pub use rules::*;
 pub use search::*;
 pub use send::*;
+pub use spam::*;
 pub use sync::*;
 pub use text::*;
 

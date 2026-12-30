@@ -3,7 +3,10 @@
 
 use std::fmt;
 
-use clove_core::mail::{AccountId, FolderId, FolderRole, Mailbox, MessageKey};
+use clove_core::{
+    mail::{AccountId, FolderId, FolderRole, Mailbox, MessageKey},
+    spam::Verdict,
+};
 use rusqlite::Row;
 
 use crate::{
@@ -28,6 +31,8 @@ pub struct ListedMail {
     pub seen: bool,
     /// It has a star.
     pub flagged: bool,
+    /// The spam filter or the user thinks it is spam.
+    pub spam: bool,
     /// Who it went to, only for the sent folder, whose sender is always the user.
     pub to: Vec<Mailbox>,
 }
@@ -52,6 +57,9 @@ pub(crate) fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
         received: row.get(5)?,
         seen: row.get(6)?,
         flagged: row.get("flagged")?,
+        spam: row
+            .get::<_, Option<f64>>("spam_score")?
+            .is_some_and(|score| Verdict::of(score) != Verdict::Good),
         to: Vec::new(),
     })
 }
@@ -65,7 +73,7 @@ impl MailStore {
     pub fn inbox(&self) -> Result<Vec<ListedMail>> {
         let mut query = self.db.prepare(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
-                    received, seen, flagged
+                    received, seen, flagged, spam_score
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE folders.role = ?1
              ORDER BY received DESC, messages.id DESC",
@@ -82,7 +90,8 @@ impl MailStore {
     pub fn folder_mails(&self, folder: FolderId) -> Result<Vec<ListedMail>> {
         let mut query = self.db.prepare(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
-                    received, seen, iif(folders.role = ?2, recipients, ''), flagged
+                    received, seen, iif(folders.role = ?2, recipients, ''), flagged,
+                    spam_score
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE folders.id = ?1
              ORDER BY received DESC, messages.id DESC",

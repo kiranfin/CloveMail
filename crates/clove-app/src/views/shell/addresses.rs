@@ -91,8 +91,8 @@ impl Shell {
                 send,
                 secret,
             } => self.book.save(id, settings, send, secret.clone()),
-            AccountEvent::Remove => match id {
-                Some(id) => self.book.remove(id),
+            &AccountEvent::Remove { forget } => match id {
+                Some(id) => self.book.remove(id, forget),
                 None => Ok(()),
             },
         };

@@ -75,6 +75,7 @@ impl Inbox {
             })
             .unread(!mail.seen, strings::UNREAD)
             .starred(mail.flagged, strings::STARRED)
+            .spam(mail.spam, strings::MARKED_SPAM)
             .selected(
                 self.selection.contains(key),
                 cursor && self.selection.cursor == Some(key),

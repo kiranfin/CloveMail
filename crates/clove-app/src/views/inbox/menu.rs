@@ -59,6 +59,7 @@ impl Inbox {
             let choose = choose.shortcut(Some(strings::MOVE_KEYS.into()));
             lines.push(MenuLine::Item(choose));
         }
+        lines.push(self.spam_line(keys, cx));
         if let &[key] = keys {
             let inbox = inbox.clone();
             let rule = MenuItem::new(strings::FROM_MAIL, move |_, cx| {
@@ -68,6 +69,21 @@ impl Inbox {
             lines.push(MenuLine::Item(rule));
         }
         lines
+    }
+
+    fn spam_line(&self, keys: &[MessageKey], cx: &Context<Self>) -> MenuLine {
+        let spam = !self.counts_as_spam(keys);
+        let label = if spam {
+            strings::SPAM
+        } else {
+            strings::NOT_SPAM
+        };
+        let (inbox, keys) = (cx.entity().downgrade(), keys.to_vec());
+        let item = MenuItem::new(label, move |_, cx| {
+            // The window is closing if the inbox is gone.
+            let _ = inbox.update(cx, |this, cx| this.say_spam(&keys, spam, cx));
+        });
+        MenuLine::Item(item.shortcut(Some(strings::SPAM_KEY.into())))
     }
 
     pub(super) fn open_menu(

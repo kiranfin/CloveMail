@@ -75,6 +75,7 @@ impl Shell {
             archive.into_any_element(),
             delete.into_any_element(),
             mark.into_any_element(),
+            self.spam_tool(&keys, cx).into_any_element(),
         ]);
         tools
     }
@@ -101,6 +102,27 @@ impl Shell {
         })
         .enabled(!none && barred.is_none())
         .why(why)
+    }
+
+    /// "Spam", or "not spam" while what is picked counts as spam already.
+    fn spam_tool(&self, keys: &[MessageKey], cx: &Context<Self>) -> ToolButton {
+        let none = keys.is_empty();
+        let label = if self.inbox.read(cx).counts_as_spam(keys) {
+            strings::NOT_SPAM
+        } else {
+            strings::SPAM
+        };
+        let inbox = self.inbox.clone();
+        ToolButton::new("tool-spam", "spam", label, move |_, window, cx| {
+            inbox.update(cx, |inbox, cx| {
+                inbox.toggle_spam(cx);
+                inbox.take_keys(window, cx);
+            });
+        })
+        .keys(Some(strings::SPAM_KEY.into()))
+        .icon_only(true)
+        .enabled(!none)
+        .why(none.then(|| strings::PICK_FIRST.into()))
     }
 
     /// Mails move within one address only.

@@ -3,7 +3,7 @@
 ## Unreleased
 
 Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
-a copy of before kept beside it (database version 12).
+a copy of before kept beside it (database version 13).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other
@@ -53,8 +53,16 @@ a copy of before kept beside it (database version 12).
 - "Regel aus dieser Mail" below a mail, or in the menu of its row, starts a rule with its mailing
   list or sender.
 - Starred mails show a star in the list.
-- Groundwork for the spam filter, which learns only on this PC: it scores new mails once it knows
-  30 spam and 30 good ones. There is nothing to see or to press yet.
+- A spam filter that learns only on this PC, from "Spam" and "Kein Spam" (toolbar, the menu of a
+  row, or `J`). Both move the mail to the spam folder or back, and can be undone.
+- Once it knows 30 spam and 30 good mails, it marks new mails that look like spam and says why.
+  People you have written to are not marked, unless the provider reports a forged sender.
+- In the spam folder, links and pictures are off.
+- "Spamfilter" in "Datei" shows what was learned, learns once from the spam folders and answered
+  mails, and deletes it all. For each address, sure spam can be moved as it arrives; this is off
+  until you switch it on. Removing an address asks whether what was learned from it goes too.
+- `cargo run --release -p clove-store --example spam_trial` checks the filter against your own
+  mails and prints numbers only.
 - Fixed: a mail longer than the window could not be scrolled.
 
 ## 0.4.0

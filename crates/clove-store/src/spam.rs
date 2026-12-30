@@ -130,10 +130,22 @@ impl MailStore {
             let sql = "SELECT id, spam, words FROM spam_learned WHERE account = ?1";
             take_back(&change, &learned(&change, sql, Some(account.0))?)?;
         } else {
-            change.execute_batch("DELETE FROM spam_learned; DELETE FROM spam_words;")?;
+            change.execute_batch(
+                "DELETE FROM spam_learned; DELETE FROM spam_words;
+                 UPDATE messages SET spam_score = NULL;",
+            )?;
         }
         change.commit()?;
         Ok(())
+    }
+
+    /// How many mails of each kind were learned.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn learned(&self) -> Result<Tally> {
+        learned_totals(&self.db)
     }
 
     /// Whether enough mails of both kinds were learned for the filter to say anything.
@@ -158,7 +170,11 @@ impl MailStore {
         };
         let totals = learned_totals(&self.db)?;
         let known = self.written_to(mail.envelope.from.address())?;
-        let found = if never_spam(known, mail.envelope.checks) {
+        let said = learned(&self.db, LEARNED_FROM, Some(key.0))?;
+        let found = if let Some(said) = said.first() {
+            // The user's own word on this mail is not guessed at again.
+            Some(f64::from(u8::from(said.spam)))
+        } else if never_spam(known, mail.envelope.checks) {
             score(totals, []).map(|_| 0.0)
         } else {
             let clues = Clues::of(&mail.envelope, self.body(key)?.as_ref());

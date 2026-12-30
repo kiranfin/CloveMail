@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use jiff::ZonedDateTime;
 
-use super::{Opened, Reader, State, Web};
+use super::{Opened, Reader, SpamState, State, Web};
 use crate::{
     components::{
         ActionButton, ButtonKind, InMail, Link, MailView, Scrolled, TextButton, address_mark,
@@ -90,15 +90,21 @@ fn web_line(opened: &Opened, cx: &mut Context<Reader>) -> Option<AnyElement> {
 }
 
 /// The mail itself.
-fn body(opened: &Opened, found: InMail, cx: &Context<Reader>) -> AnyElement {
+fn body(opened: &Opened, inert: bool, found: InMail, cx: &Context<Reader>) -> AnyElement {
     if opened.document.blocks.is_empty() {
         let muted = theme::current(cx).colors.muted;
         return said(strings::NO_TEXT.get())
             .text_color(muted)
             .into_any_element();
     }
-    let view = MailView::new(Rc::clone(&opened.document), Rc::clone(&opened.attached));
-    let view = view.found(found);
+    // In the spam folder no picture is shown, not even one the mail brought along.
+    let attached = if inert {
+        Rc::default()
+    } else {
+        Rc::clone(&opened.attached)
+    };
+    let view = MailView::new(Rc::clone(&opened.document), attached);
+    let view = view.found(found).inert(inert);
     if opened.letter.html.is_some() {
         view.into_any_element()
     } else {
@@ -129,8 +135,21 @@ impl Reader {
             .into_any_element()
     }
 
+    /// What the spam filter says above the mail, with the way to contradict it.
+    fn spam_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = match self.spam {
+            SpamState::Clean => return None,
+            SpamState::Marked => strings::SPAM_REASON,
+            SpamState::Folder => strings::SPAM_INERT,
+        };
+        let no = cx.listener(|this: &mut Self, _, _, cx| this.say_no_spam(cx));
+        let no = Link::new("not-spam", strings::NOT_SPAM.get(), no).into_any_element();
+        Some(banner("spam-line", "spam", text.get(), Some(no), cx))
+    }
+
     fn page(&self, opened: &Opened, account: &Account, cx: &mut Context<Self>) -> AnyElement {
-        let original = opened.letter.html.is_some().then(|| {
+        let inert = self.spam == SpamState::Folder;
+        let original = (opened.letter.html.is_some() && !inert).then(|| {
             let open = cx.listener(|this: &mut Self, _, _, cx| this.open_original(cx));
             let text = strings::OPEN_ORIGINAL.get();
             let hint = strings::OPEN_ORIGINAL_HINT.get();
@@ -152,9 +171,10 @@ impl Reader {
             .p(px(20.))
             .child(self.subject(opened, cx))
             .child(people(opened, account, cx))
-            .children(web_line(opened, cx))
+            .children(self.spam_line(cx))
+            .children((!inert).then(|| web_line(opened, cx)).flatten())
             .children(trouble)
-            .child(body(opened, self.text_marks(opened, cx), cx))
+            .child(body(opened, inert, self.text_marks(opened, cx), cx))
             .children(self.saving_line(cx))
             .child(
                 div()

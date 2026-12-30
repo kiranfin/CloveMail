@@ -29,6 +29,7 @@ mod search;
 mod send_settings;
 mod server_drafts;
 mod spam;
+mod spam_use;
 
 #[cfg(test)]
 mod testing;

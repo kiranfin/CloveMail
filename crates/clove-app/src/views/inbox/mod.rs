@@ -14,6 +14,7 @@ mod reading;
 mod results;
 mod search;
 mod selection;
+mod spam;
 mod states;
 mod undo;
 
@@ -31,7 +32,7 @@ pub(crate) use drag::DraggedMails;
 pub(crate) use menu::{MoveAsked, RuleWanted};
 pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_title};
 
-use super::reader::{Reader, RuleAsked, Shown};
+use super::reader::{Reader, RuleAsked, Shown, SpamAsked, SpamState};
 use crate::{
     accounts::{AccountBook, Broken},
     components::OpenMenu,
@@ -108,6 +109,10 @@ impl Inbox {
         // Opening a mail reads it, once its content is on screen.
         cx.subscribe(&reader, |this, _, &Shown(key), cx| {
             this.act_on(&[key], Action::SetSeen(true), cx);
+        })
+        .detach();
+        cx.subscribe(&reader, |this, _, &SpamAsked(key), cx| {
+            this.say_spam(&[key], false, cx);
         })
         .detach();
         cx.subscribe(&reader, |_, _, &RuleAsked(key), cx| {
@@ -267,7 +272,14 @@ impl Inbox {
         let picked = self.picked().and_then(|(key, _)| {
             let mail = self.mail(key)?;
             let account = self.accounts.iter().find(|a| a.id == mail.account)?;
-            Some((key, account.clone()))
+            let spam = if self.in_spam_folder(key) {
+                SpamState::Folder
+            } else if mail.spam {
+                SpamState::Marked
+            } else {
+                SpamState::Clean
+            };
+            Some((key, account.clone(), spam))
         });
         self.reader.update(cx, |reader, cx| reader.show(picked, cx));
     }
