@@ -5,8 +5,8 @@ use std::rc::Rc;
 use clove_app::{
     components::{
         ActionButton, Attached, ButtonKind, Dialog, Link, MailView, MenuItem, MenuLine,
-        MessageKind, OpenMenu, avatar, banner, floating, message, notice, said, state_screen,
-        toast, toasts,
+        MessageKind, OpenMenu, TOASTS_LOW, avatar, banner, floating, message, notice, said,
+        state_screen, toast, toasts,
     },
     strings,
 };
@@ -180,7 +180,7 @@ fn short_word(cx: &App) -> AnyElement {
         .relative()
         .h(px(90.))
         .child(floating(cx).p(px(10.)).child(t("Darunter", "Below")))
-        .child(toasts([word]))
+        .child(toasts([word], TOASTS_LOW))
         .into_any_element()
 }
 

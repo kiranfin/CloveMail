@@ -210,6 +210,12 @@ impl App<'_> {
             .update(|window, _| window.find(id).bounds().size.width.into())
     }
 
+    /// How high the element is drawn.
+    pub fn height(&mut self, id: impl Into<ElementId>) -> f32 {
+        self.cx
+            .update(|window, _| window.find(id).bounds().size.height.into())
+    }
+
     /// Where the upper edge of the element is.
     pub fn top(&mut self, id: impl Into<ElementId>) -> f32 {
         self.cx

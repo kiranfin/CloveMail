@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-Write and send. In progress.
+Write and send. A database of 0.2.0 is upgraded, with a copy of before kept beside it.
 
 - "New mail" in the toolbar and `Ctrl+N` open a composer in a tab of its own, several at a
   time: sender address, recipients with Cc and Bcc, subject and text in Markdown, with buttons
@@ -37,13 +37,8 @@ Write and send. In progress.
 - The copy on the server is renewed when a draft is closed and at most once a minute while it
   is written. A draft that is thrown away or moved to another sender address is removed from
   the server, and one that was changed elsewhere is kept beside it.
-- The rules for writing mails in `clove-core`: sender and recipients of replies, subjects,
-  quoting, conversation headers, what is asked before sending, Markdown to HTML and the states
-  of a mail on its way out.
-- The database gets tables for drafts, the outbox and recipient suggestions. A database of
-  0.2.0 is upgraded with a copy of before kept beside it.
-- Written mails are turned into the bytes that are sent: text and HTML, attached files and the
-  headers of answers, without the name of the PC and without blind copies.
+- Mails go out as text, and as HTML too if they are formatted, without the name of the PC or of
+  the program and without blind copies in their headers.
 - Mails in the outbox are sent over SMTP, encrypted only. A mail that did not reach the server
   is tried again after 1, 5 and 15 minutes, one that may have arrived is never sent a second
   time by itself, and after a restart nothing goes out by surprise. Tested against a fake server

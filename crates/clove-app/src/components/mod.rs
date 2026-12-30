@@ -95,5 +95,5 @@ pub use text_field::{FieldEvent, FieldState, Hint, TextField, field_state, form_
 pub use tick_box::{Tick, tick_box};
 pub use tiles::{Tile, Tiles, swatch};
 pub use title_bar::title_bar;
-pub use toast::{toast, toasts};
+pub use toast::{TOASTS_LOW, TOASTS_OVER_COMPOSER, toast, toasts};
 pub use tool_button::{ToolButton, tool_separator};

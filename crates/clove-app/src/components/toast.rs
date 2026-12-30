@@ -50,14 +50,19 @@ pub fn toast(
         .into_any_element()
 }
 
-/// The toasts above the lower edge of the parent, the last one lowest, so that none hides
+/// How far above the lower edge toasts stand.
+pub const TOASTS_LOW: f32 = 36.;
+/// The same over a composer, clear of its format bar and one row of attached files.
+pub const TOASTS_OVER_COMPOSER: f32 = 96.;
+
+/// The toasts `above` the lower edge of the parent, the last one lowest, so that none hides
 /// another.
-pub fn toasts(cards: impl IntoIterator<Item = AnyElement>) -> AnyElement {
+pub fn toasts(cards: impl IntoIterator<Item = AnyElement>, above: f32) -> AnyElement {
     div()
         .absolute()
         .left_0()
         .right_0()
-        .bottom(px(36.))
+        .bottom(px(above))
         .flex()
         .flex_col()
         .items_center()

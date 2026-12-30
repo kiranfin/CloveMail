@@ -31,7 +31,9 @@ use super::{
 };
 use crate::{
     accounts::AccountBook,
-    components::{OpenMenu, SmoothScroll, title_bar, toast, toasts},
+    components::{
+        OpenMenu, SmoothScroll, TOASTS_LOW, TOASTS_OVER_COMPOSER, title_bar, toast, toasts,
+    },
     services::Services,
     strings, theme,
 };
@@ -320,6 +322,11 @@ impl Render for Shell {
             .writing
             .note
             .map(|text| toast("draft-note", text, None, cx));
+        // The persistent ones would otherwise cover the buttons below the text of a mail.
+        let above = match self.writing.composer() {
+            Some(_) => TOASTS_OVER_COMPOSER,
+            None => TOASTS_LOW,
+        };
         let content = root
             .id("shell")
             .track_focus(&self.focus)
@@ -335,7 +342,7 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .child(toasts([notice, note, leaving].into_iter().flatten()))
+            .child(toasts([notice, note, leaving].into_iter().flatten(), above))
             .children(question)
             .children(as_text)
             .children(send_anyway)

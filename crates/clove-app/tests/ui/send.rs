@@ -226,6 +226,19 @@ fn a_refused_mail_stays_in_the_outbox_until_the_user_decides(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_toast_that_stays_does_not_cover_the_buttons_of_a_composer(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = waiting(&world, cx);
+    let refused = [Event::Start, Event::Refused(Failure::Login)];
+    sync(&world, &mut app, &refused);
+
+    app.click("new-mail");
+
+    let toast_ends = app.top("not-sent") + app.height("not-sent");
+    assert!(toast_ends <= app.top("format-preview"));
+}
+
+#[gpui_kit::test]
 fn a_mail_that_may_have_arrived_is_asked_about_and_never_sent_by_itself(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = waiting(&world, cx);
