@@ -59,31 +59,31 @@ impl From<Event> for Delivery {
 }
 
 /// Tries once to send `parcel` through `server`.
+///
+/// # Errors
+///
+/// Why there was no login, in which case nothing of the mail went out.
 pub(super) async fn deliver(
     connector: &Connector,
     account: &AccountSettings,
     server: &Server,
     proof: &Proof,
     parcel: &Parcel<'_>,
-) -> Delivery {
-    let mut line = match connect(connector, account, server, proof).await {
-        Ok(line) => line,
-        Err(error) => {
-            tracing::info!(%error, "no connection for sending");
-            return not_connected(error).into();
-        }
-    };
+) -> Result<Delivery, ConnectError> {
+    let mut line = connect(connector, account, server, proof)
+        .await
+        .inspect_err(|error| tracing::info!(%error, "no connection for sending"))?;
     let patience = connector.patience();
     let delivery = hand_over(&mut line, patience, parcel).await;
     // What the server says to the goodbye changes nothing any more.
     if time::timeout(patience, line.quit()).await.is_err() {
         tracing::info!("no goodbye from the server");
     }
-    delivery
+    Ok(delivery)
 }
 
 /// What to make of a try that never got to the mail.
-fn not_connected(error: ConnectError) -> Event {
+pub(super) fn not_connected(error: ConnectError) -> Event {
     let why = match error {
         ConnectError::Unreachable(_)
         | ConnectError::Timeout

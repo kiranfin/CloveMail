@@ -8,7 +8,11 @@ Microsoft login, in work.
   those of universities, "Sign in with Microsoft" stands next to the password. A build without
   `CLOVE_MS_CLIENT_ID` has no such login.
 - Problems are explained in the dialog: not allowed (with a text for the administrator), not
-  finished, no connection, IMAP switched off, sending refused, another account picked.
+  finished, no connection, IMAP switched off, another account picked.
+- A Microsoft address whose server for sending refuses the login sends through Microsoft Graph
+  instead (database version 8). It switches with its first mail, never after any text went out.
+  "Allow sending" in the settings of the address asks for the permission in the browser. Such a
+  mail can be 3 MB at most.
 - The database remembers how an account signs in (version 7).
 - Login through the browser with PKCE and a port on this PC that is open only while it runs.
 - The refresh token lives in the Credential Manager, in pieces where it is too long for one

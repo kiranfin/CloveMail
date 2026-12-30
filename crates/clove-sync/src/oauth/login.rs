@@ -7,7 +7,7 @@ use secrecy::SecretString;
 use tokio::{task, time};
 
 use super::{
-    LoginError, Provider,
+    GRAPH_SEND, LoginError, Provider,
     exchange::{self, Failure},
     listener::Door,
 };
@@ -92,7 +92,9 @@ impl Login {
             .add_extra_param("login_hint", address)
             // Or the browser takes whoever is signed in there.
             .add_extra_param("prompt", "select_account");
-        let (url, state) = asked.url();
+        let graph = provider.with_graph.then_some(GRAPH_SEND);
+        let graph = graph.map(|scope| Scope::new(scope.to_owned()));
+        let (url, state) = asked.add_scopes(graph).url();
         Ok(Self {
             url: url.into(),
             state: state.into_secret(),

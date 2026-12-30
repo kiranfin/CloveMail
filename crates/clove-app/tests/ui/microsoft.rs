@@ -2,7 +2,7 @@
 
 use clove_core::{
     UiLanguage,
-    mail::{AccountSettings, SignIn},
+    mail::{AccountSettings, SendWay, SignIn},
 };
 use clove_sync::{ConnectError, LoginError, Tokens};
 use gpui_kit::TestAppContext;
@@ -213,4 +213,51 @@ fn the_login_speaks_english_too(cx: &mut TestAppContext) {
     assert!(app.shows("account-browser-again"));
     browser(&mut app, &world, Err(LoginError::TimedOut));
     assert!(app.shows("message-heading"));
+}
+
+#[gpui_kit::test]
+fn an_address_whose_sending_server_says_no_is_added_all_the_same(cx: &mut TestAppContext) {
+    let world = World::new();
+    *world.servers.refuses_sending.lock().unwrap() = Some(ConnectError::Rejected);
+    let mut app = world.start(cx);
+
+    start(&mut app, "jo@outlook.de");
+    browser(&mut app, &world, Ok(()));
+
+    assert_eq!(saved(&mut app).len(), 1);
+}
+
+#[gpui_kit::test]
+fn an_address_that_sends_through_graph_can_be_allowed_to(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    start(&mut app, "jo@outlook.de");
+    browser(&mut app, &world, Ok(()));
+    let id = app.accounts()[0].id;
+    world.mail_store().set_send_way(id, SendWay::Graph).unwrap();
+
+    app.edit(1);
+    app.click("account-sign-in-again");
+    browser(&mut app, &world, Ok(()));
+
+    assert_eq!(*world.servers.asked_graph.lock().unwrap(), [false, true]);
+    assert_eq!(world.mail_store().send_way(id).unwrap(), SendWay::Graph);
+}
+
+#[gpui_kit::test]
+fn another_mailbox_tries_its_sending_server_again(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    start(&mut app, "jo@outlook.de");
+    browser(&mut app, &world, Ok(()));
+    let id = app.accounts()[0].id;
+    world.mail_store().set_send_way(id, SendWay::Graph).unwrap();
+
+    app.edit(1);
+    app.replace("account-address", "kim@outlook.de");
+    app.replace("account-name", "Kim");
+    app.click("account-save");
+    browser(&mut app, &world, Ok(()));
+
+    assert_eq!(world.mail_store().send_way(id).unwrap(), SendWay::Smtp);
 }

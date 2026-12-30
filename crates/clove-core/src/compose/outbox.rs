@@ -23,6 +23,8 @@ pub enum Failure {
     Settings,
     /// The server could not be reached, also not on the later tries.
     Unreachable,
+    /// Sending through Microsoft Graph was not allowed yet.
+    Permission,
 }
 
 /// Where a mail of the outbox stands. Times are seconds since 1970.

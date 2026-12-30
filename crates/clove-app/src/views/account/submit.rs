@@ -207,7 +207,14 @@ impl AccountDialog {
                 .background_spawn(async move {
                     servers.check(&asked, &proof).map_err(|e| (e, false))?;
                     if let Some(server) = sending {
-                        let answer = servers.check_sending(&asked, &server, &proof);
+                        let answer = match servers.check_sending(&asked, &server, &proof) {
+                            // Such a Microsoft address sends through Graph instead, which
+                            // the outbox switches to with its first mail.
+                            Err(ConnectError::Rejected) if asked.sign_in == SignIn::Microsoft => {
+                                Ok(())
+                            }
+                            other => other,
+                        };
                         answer.map_err(|e| (e, true))?;
                     }
                     Ok(())
@@ -254,9 +261,6 @@ impl AccountDialog {
             Err((error, sending)) => {
                 tracing::info!(%error, sending, "no login");
                 let (field, said) = match (settings.sign_in, error) {
-                    (SignIn::Microsoft, ConnectError::Rejected) if sending => {
-                        (None, strings::MICROSOFT_SEND_REJECTED)
-                    }
                     (SignIn::Microsoft, ConnectError::Rejected) => {
                         (None, strings::MICROSOFT_REJECTED)
                     }

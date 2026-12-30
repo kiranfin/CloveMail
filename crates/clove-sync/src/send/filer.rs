@@ -7,7 +7,7 @@ use std::{collections::HashSet, rc::Rc, time::Duration};
 
 use clove_core::{
     compose::{DraftId, Event, State},
-    mail::{Account, AccountId, FolderRole},
+    mail::{Account, AccountId, FolderRole, SendWay},
 };
 use clove_store::{MailStore, OutboxMail, Unsettled};
 use tokio::time::{self, Instant};
@@ -131,7 +131,13 @@ async fn settle(
     let Some(out) = store.outbox_mail(id)? else {
         return Ok(());
     };
+    // Graph files what it sends itself, so no copy is waited for or uploaded.
+    let by_graph = store.send_way(account.id)? == SendWay::Graph;
     let mut session = around.session(account, proof).await?;
+    if by_graph && mail.state == State::Sent {
+        remove_draft(&mut session, &mut store, account.id, id).await?;
+        return finish(session, &mut store, id).await;
+    }
     let sent = Targets::default()
         .name(&mut session, FolderRole::Sent)
         .await?;
@@ -154,6 +160,11 @@ async fn settle(
         }
         remove_draft(&mut session, &mut store, account.id, id).await?;
     }
+    finish(session, &mut store, id).await
+}
+
+/// Nothing is left to do about this mail.
+async fn finish(session: Session, store: &mut MailStore, id: DraftId) -> Result<(), SyncError> {
     store.settle(id)?;
     if let Err(error) = session.logout().await {
         tracing::info!(%error, "no goodbye from the server");

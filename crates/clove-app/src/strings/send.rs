@@ -171,5 +171,11 @@ pub const fn failure(why: Failure) -> Text {
             "Der Server war auch nach mehreren Versuchen nicht erreichbar.",
             "The server could not be reached, not even after several tries.",
         ),
+        Failure::Permission => Text::new(
+            "Microsoft braucht deine Erlaubnis zum Senden. Wähle in den Einstellungen der Adresse \
+             „Senden erlauben“ und versuche es noch einmal.",
+            "Microsoft needs your permission to send. Choose \"Allow sending\" in the settings of \
+             the address, then try again.",
+        ),
     }
 }

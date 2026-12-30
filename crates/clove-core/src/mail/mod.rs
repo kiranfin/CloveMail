@@ -30,4 +30,4 @@ pub use message::{
     MessageKey, ReplyHeaders, inbox_order,
 };
 pub use preset::{Preset, Provider, microsoft_servers, preset_for, sending_server};
-pub use send_settings::{SendSettings, parse_aliases};
+pub use send_settings::{SendSettings, SendWay, parse_aliases};

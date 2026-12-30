@@ -13,6 +13,8 @@ use clove_core::{
 
 use tokio::time;
 
+mod graph;
+
 use super::*;
 use crate::{
     Connector, Syncer,

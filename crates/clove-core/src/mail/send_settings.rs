@@ -45,6 +45,16 @@ pub fn parse_aliases(typed: &str, own: &EmailAddress) -> Result<Vec<EmailAddress
     Ok(aliases)
 }
 
+/// By which way an account hands its mails over.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SendWay {
+    /// Its server for sending.
+    #[default]
+    Smtp,
+    /// Microsoft Graph, for a Microsoft account whose server for sending refuses the login.
+    Graph,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

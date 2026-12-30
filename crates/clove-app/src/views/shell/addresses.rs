@@ -59,7 +59,11 @@ impl Shell {
         let others = accounts.iter().filter(|a| Some(a.id) != id);
         let others = others.map(|a| a.settings.clone()).collect();
         let servers = self.book.servers();
-        let dialog = cx.new(|cx| AccountDialog::new(editing, others, servers, window, cx));
+        let by_graph = id.is_some_and(|id| self.book.sends_by_graph(id));
+        let dialog = cx.new(|cx| {
+            let dialog = AccountDialog::new(editing, others, servers, window, cx);
+            dialog.sending_by_graph(by_graph)
+        });
         let listening = cx.subscribe_in(&dialog, window, move |this, dialog, event, window, cx| {
             this.on_account(id, &dialog.clone(), event, window, cx);
         });

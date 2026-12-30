@@ -217,3 +217,13 @@ async fn without_a_network_the_login_stays() {
     assert_eq!(answer.err(), Some(TokenError::Offline));
     assert_eq!(test.saved(), "refresh-1");
 }
+
+#[tokio::test]
+async fn graph_that_was_never_agreed_to_is_not_an_expired_login() {
+    let test = Saved::new("graph", INVALID).await;
+
+    let answer = test.keeper.graph_access().await;
+
+    assert_eq!(answer.err(), Some(TokenError::NotAllowed));
+    assert!(test.asked.lock().unwrap()[0].contains("Mail.Send"));
+}

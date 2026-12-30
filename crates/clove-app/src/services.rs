@@ -76,11 +76,12 @@ pub trait Servers: Send + Sync {
     fn offers_microsoft(&self) -> bool;
 
     /// Starts the Microsoft login for `address`; `page` is what the browser says at the end.
+    /// With `graph` it also asks to be allowed to send through Microsoft Graph.
     ///
     /// # Errors
     ///
     /// If it cannot be started.
-    fn sign_in(&self, address: &str, page: &str) -> Result<PendingLogin, LoginError>;
+    fn sign_in(&self, address: &str, page: &str, graph: bool) -> Result<PendingLogin, LoginError>;
 
     /// Saves a finished Microsoft login.
     ///
@@ -220,9 +221,13 @@ impl Servers for Live {
         microsoft_client().is_some()
     }
 
-    fn sign_in(&self, address: &str, page: &str) -> Result<PendingLogin, LoginError> {
+    fn sign_in(&self, address: &str, page: &str, graph: bool) -> Result<PendingLogin, LoginError> {
         let client = microsoft_client().ok_or(LoginError::Refused)?;
-        clove_sync::sign_in(Provider::microsoft(client), address, page)
+        let mut provider = Provider::microsoft(client);
+        if graph {
+            provider = provider.allowing_graph();
+        }
+        clove_sync::sign_in(provider, address, page)
     }
 
     fn save_login(&self, account: &AccountSettings, tokens: Tokens) -> Result<(), VaultError> {

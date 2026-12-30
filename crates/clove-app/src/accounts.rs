@@ -5,7 +5,7 @@ use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
 use clove_core::{
     compose::{Identity, identities},
-    mail::{Account, AccountId, AccountSettings, SendSettings},
+    mail::{Account, AccountId, AccountSettings, SendSettings, SendWay},
 };
 use clove_store::{MailStore, StoreError};
 use clove_sync::{SecretString, SyncError, SyncEvent, SyncState, Tokens};
@@ -112,6 +112,14 @@ impl AccountBook {
         self.sending.get(&id).cloned().unwrap_or_default()
     }
 
+    /// Whether an account sends through Microsoft Graph. Asked anew each time, since the
+    /// outbox switches it on its own thread.
+    #[must_use]
+    pub fn sends_by_graph(&self, id: AccountId) -> bool {
+        let way = self.store.as_ref().map(|store| store.send_way(id));
+        matches!(way, Some(Ok(SendWay::Graph)))
+    }
+
     /// Every account with how it writes mails, in the order they were added.
     #[must_use]
     pub fn senders(&self) -> Vec<(Account, SendSettings)> {
@@ -209,6 +217,12 @@ impl AccountBook {
                 return Err(BookError::Database);
             }
         };
+        // Another mailbox or login tries its server for sending first again.
+        let other =
+            |b: &AccountSettings| !b.shares_login(settings) || b.sign_in != settings.sign_in;
+        if before.as_ref().is_some_and(other) {
+            self.send_by_server(saved)?;
+        }
         if let Some(before) = before.filter(|before| !before.shares_login(settings)) {
             self.forget_secrets(&before);
             self.forget_mails(saved)?;
@@ -250,6 +264,14 @@ impl AccountBook {
         let store = self.store.as_mut().ok_or(BookError::Database)?;
         store.forget_mails(id).map_err(|error| {
             tracing::warn!(%error, "the old mails stay");
+            BookError::Database
+        })
+    }
+
+    fn send_by_server(&mut self, id: AccountId) -> Result<(), BookError> {
+        let store = self.store.as_mut().ok_or(BookError::Database)?;
+        store.set_send_way(id, SendWay::Smtp).map_err(|error| {
+            tracing::warn!(%error, "the way of sending stays");
             BookError::Database
         })
     }

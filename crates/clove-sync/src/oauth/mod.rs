@@ -21,6 +21,10 @@ pub struct Provider {
     token: String,
     client_id: String,
     scopes: &'static [&'static str],
+    /// Where Microsoft Graph is.
+    pub(crate) graph: String,
+    /// The login also asks to be allowed to send through Graph.
+    with_graph: bool,
 }
 
 impl Provider {
@@ -37,9 +41,22 @@ impl Provider {
                 "https://outlook.office.com/SMTP.Send",
                 "offline_access",
             ],
+            graph: "https://graph.microsoft.com/v1.0".to_owned(),
+            with_graph: false,
         }
     }
+
+    /// The same, with a login that also asks to send through Graph. Only an account that
+    /// needs it is asked for that.
+    #[must_use]
+    pub fn allowing_graph(mut self) -> Self {
+        self.with_graph = true;
+        self
+    }
 }
+
+/// The right to send through Graph.
+const GRAPH_SEND: &str = "https://graph.microsoft.com/Mail.Send";
 
 /// Why a login through the browser did not end with one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -73,6 +90,9 @@ pub enum TokenError {
     /// The provider answered with something else than a token.
     #[error("the provider refused to renew the login")]
     Refused,
+    /// The user has not allowed what was asked for.
+    #[error("this was not allowed yet")]
+    NotAllowed,
     /// Windows could not read or save the login.
     #[error("the Credential Manager failed")]
     Vault,

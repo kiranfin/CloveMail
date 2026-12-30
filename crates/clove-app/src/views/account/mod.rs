@@ -160,6 +160,12 @@ impl AccountDialog {
         this
     }
 
+    /// Says that the saved address sends through Microsoft Graph.
+    pub(super) fn sending_by_graph(mut self, by_graph: bool) -> Self {
+        self.microsoft.by_graph = by_graph;
+        self
+    }
+
     /// Shows why the window could not save or remove.
     pub(super) fn fail(&mut self, error: BookError, cx: &mut Context<Self>) {
         let text = match error {
@@ -205,7 +211,10 @@ impl AccountDialog {
             Some(Field::SmtpHost | Field::SmtpPort) => self.own_sending_server(),
             Some(Field::Address) => {
                 // Another address needs another login.
-                self.microsoft = microsoft::Microsoft::default();
+                self.microsoft = microsoft::Microsoft {
+                    by_graph: self.microsoft.by_graph,
+                    ..Default::default()
+                };
                 self.follow_preset(window, cx);
             }
             Some(Field::Host | Field::Port) => self.own_server = true,

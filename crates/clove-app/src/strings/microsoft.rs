@@ -90,8 +90,15 @@ pub const ADMIN_REQUEST: Text = Text::new(
     "Hallo, ich möchte mein Postfach mit dem Mailprogramm Clove Mail nutzen. Dafür braucht die App eine Freigabe für IMAP und SMTP mit Anmeldung bei Microsoft. Könnt ihr sie freigeben? Danke!",
     "Hello, I would like to use my mailbox with the mail program Clove Mail. The app needs an approval for IMAP and SMTP with Microsoft sign in. Could you approve it? Thank you!",
 );
-/// The server for sending does not take it.
-pub const MICROSOFT_SEND_REJECTED: Text = Text::new(
-    "Microsoft lehnt das Senden über SMTP für diese Adresse ab. Clove Mail kann sie noch nicht einrichten.",
-    "Microsoft rejects sending over SMTP for this address. Clove Mail cannot set it up yet.",
+/// Heading for a saved address that sends through Graph.
+pub const GRAPH_HELP: Text = Text::new(
+    "Senden über Microsoft Graph",
+    "Sending through Microsoft Graph",
 );
+/// Why, and what to do if it fails.
+pub const GRAPH_DETAIL: Text = Text::new(
+    "Der Server von Microsoft zum Senden nimmt diese Adresse nicht an, deshalb sendet Clove Mail über Microsoft Graph. Dafür braucht es deine Erlaubnis im Browser.",
+    "Microsoft's server for sending does not take this address, so Clove Mail sends through Microsoft Graph. That needs your permission in the browser.",
+);
+/// Link that asks for it.
+pub const ALLOW_SENDING: Text = Text::new("Senden erlauben", "Allow sending");

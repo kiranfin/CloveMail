@@ -5,16 +5,18 @@ use std::{rc::Rc, time::Duration};
 
 use clove_core::{
     compose::{DraftId, Event, Failure},
-    mail::{Account, sending_server},
+    mail::{Account, SendWay, SignIn, sending_server},
 };
 use clove_store::{MailStore, StoreError, WaitingMail};
+use secrecy::SecretString;
 
 use super::{
-    deliver::{Delivery, Parcel, deliver},
-    message::envelope,
+    deliver::{Delivery, Parcel, deliver, not_connected},
+    graph,
+    message::{envelope, with_blind_copies},
     senders::Senders,
 };
-use crate::{Proof, Surroundings, SyncError};
+use crate::{ConnectError, Connector, Proof, Surroundings, SyncError, TokenError, TokenKeeper};
 
 /// The longest to sleep, so that a clock that jumps does not hold a mail back.
 const NAP: Duration = Duration::from_mins(1);
@@ -69,7 +71,7 @@ async fn send(
     if store.move_mail(id, Event::Start, now())?.is_none() {
         return Ok(());
     }
-    let delivery = attempt(around, &store, id, account, proof).await?;
+    let delivery = attempt(around, &mut store, id, account, proof).await?;
     store.note_refused(id, &delivery.refused)?;
     if let Some(limit) = delivery.limit {
         store.set_size_limit(account.id, (limit > 0).then_some(limit))?;
@@ -80,7 +82,7 @@ async fn send(
 
 async fn attempt(
     around: &Surroundings,
-    store: &MailStore,
+    store: &mut MailStore,
     id: DraftId,
     account: &Account,
     proof: &Proof,
@@ -88,6 +90,22 @@ async fn attempt(
     let (Some(draft), Some(mail)) = (store.draft(id)?, store.outbox_mail(id)?) else {
         return Ok(Event::NotTaken.into());
     };
+    let Ok(connector) = around.connector() else {
+        return Ok(Event::Refused(Failure::Insecure).into());
+    };
+    let keeper = match proof {
+        Proof::Login(keeper) if account.settings.sign_in == SignIn::Microsoft => Some(keeper),
+        _ => None,
+    };
+    // Graph reads the recipients from the mail, so the blind ones have to stand in it.
+    let Ok(whole) = with_blind_copies(&draft, &mail.bytes) else {
+        return Ok(Event::Refused(Failure::Address).into());
+    };
+    if let Some(keeper) = keeper
+        && store.send_way(account.id)? == SendWay::Graph
+    {
+        return Ok(through_graph(&connector, keeper, whole).await);
+    }
     let saved = store.sending_server(account.id)?;
     let Some(server) = saved.or_else(|| sending_server(&account.settings.address)) else {
         return Ok(Event::Refused(Failure::Settings).into());
@@ -100,10 +118,34 @@ async fn attempt(
         recipients,
         bytes: &mail.bytes,
     };
-    let Ok(connector) = around.connector() else {
-        return Ok(Event::Refused(Failure::Insecure).into());
+    // Asked first, so that a no below is one of the server and not of the renewal.
+    if let Err(error) = proof.secret().await {
+        return Ok(not_connected(error).into());
+    }
+    match deliver(&connector, &account.settings, &server, proof, &parcel).await {
+        Err(ConnectError::Rejected) if keeper.is_some() => {}
+        Err(error) => return Ok(not_connected(error).into()),
+        Ok(delivery) => return Ok(delivery),
+    }
+    let Some(keeper) = keeper else {
+        return Ok(Event::Refused(Failure::Login).into());
     };
-    Ok(deliver(&connector, &account.settings, &server, proof, &parcel).await)
+    // The server refused the login, so nothing went out and nothing can go out twice.
+    store.set_send_way(account.id, SendWay::Graph)?;
+    Ok(through_graph(&connector, keeper, whole).await)
+}
+
+async fn through_graph(connector: &Connector, keeper: &TokenKeeper, mail: Vec<u8>) -> Delivery {
+    let token: SecretString = match keeper.graph_access().await {
+        Ok(token) => token,
+        Err(TokenError::Offline) => return Event::NotTaken.into(),
+        Err(TokenError::NotAllowed) => return Event::Refused(Failure::Permission).into(),
+        Err(TokenError::Expired | TokenError::Refused | TokenError::Vault) => {
+            return Event::Refused(Failure::Login).into();
+        }
+    };
+    let patience = connector.patience();
+    graph::deliver(keeper.graph_api(), token, mail, patience).await
 }
 
 #[cfg(test)]

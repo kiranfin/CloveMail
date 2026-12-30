@@ -1,6 +1,6 @@
 //! The sender side of the accounts: name, signature, aliases and the server for sending.
 
-use clove_core::mail::{AccountId, EmailAddress, SendSettings, Server};
+use clove_core::mail::{AccountId, EmailAddress, SendSettings, SendWay, Server};
 use rusqlite::{Row, params};
 
 use crate::{
@@ -70,6 +70,33 @@ impl MailStore {
         )?;
         Ok(())
     }
+
+    /// By which way an account sends.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails or there is no such account.
+    pub fn send_way(&self, account: AccountId) -> Result<SendWay> {
+        let sql = "SELECT send_way FROM accounts WHERE id = ?1";
+        let number: u8 = self.db.query_row(sql, [account.0], |row| row.get(0))?;
+        Ok(if number == 1 {
+            SendWay::Graph
+        } else {
+            SendWay::Smtp
+        })
+    }
+
+    /// Saves by which way an account sends.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn set_send_way(&mut self, account: AccountId, way: SendWay) -> Result<()> {
+        let sql = "UPDATE accounts SET send_way = ?2 WHERE id = ?1";
+        let number = u8::from(way == SendWay::Graph);
+        self.db.execute(sql, params![account.0, number])?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -100,5 +127,20 @@ mod tests {
 
         assert_eq!(store.send_settings(id).unwrap(), send);
         assert_eq!(store.sending_server(id).unwrap(), send.server);
+    }
+
+    #[test]
+    fn the_way_of_sending_stays_until_it_is_changed() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let id = store.add_account(&settings()).unwrap();
+        assert_eq!(store.send_way(id).unwrap(), SendWay::Smtp);
+
+        store.set_send_way(id, SendWay::Graph).unwrap();
+        store
+            .set_send_settings(id, &SendSettings::default())
+            .unwrap();
+
+        assert_eq!(store.send_way(id).unwrap(), SendWay::Graph);
     }
 }

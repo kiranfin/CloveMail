@@ -19,6 +19,8 @@ use crate::{
 pub(super) struct Microsoft {
     /// The user picked it for an address that does not say by itself.
     pub(super) chosen: bool,
+    /// The saved address sends through Microsoft Graph, which needs a permission of its own.
+    pub(super) by_graph: bool,
     pub(super) step: LoginStep,
 }
 
@@ -99,11 +101,19 @@ impl AccountDialog {
         other && !self.microsoft.chosen && self.servers.offers_microsoft()
     }
 
+    /// The address stays the Graph one as long as it keeps its login.
+    fn sends_by_graph(&self, cx: &Context<Self>) -> bool {
+        self.microsoft.by_graph && self.keeps_login(cx)
+    }
+
     /// Opens the browser and waits for it.
     pub(super) fn start_login(&mut self, cx: &mut Context<Self>) {
         let address = super::text(&self.fields.address, cx);
         let page = gpui_kit::SharedString::from(strings::LOGIN_PAGE);
-        let pending = match self.servers.sign_in(address.trim(), &page) {
+        let pending = match self
+            .servers
+            .sign_in(address.trim(), &page, self.microsoft.by_graph)
+        {
             Ok(pending) => pending,
             Err(error) => return self.complain(None, login_text(error), cx),
         };
@@ -140,6 +150,8 @@ impl AccountDialog {
         let switch = self.offers_switch(cx);
         let (id, label) = if switch {
             ("account-microsoft", strings::USE_MICROSOFT)
+        } else if self.can_sign_in_again(cx) && self.sends_by_graph(cx) {
+            ("account-sign-in-again", strings::ALLOW_SENDING)
         } else if self.can_sign_in_again(cx) {
             ("account-sign-in-again", strings::SIGN_IN_AGAIN)
         } else {
@@ -190,11 +202,7 @@ impl AccountDialog {
             });
             return vec![div().flex().child(copy).into_any_element()];
         }
-        let mailbox = [
-            strings::MICROSOFT_REJECTED,
-            strings::MICROSOFT_SEND_REJECTED,
-        ];
-        if !mailbox.contains(&trouble) {
+        if trouble != strings::MICROSOFT_REJECTED {
             return Vec::new();
         }
         let guide = ActionButton::new(
@@ -246,7 +254,12 @@ impl AccountDialog {
             return message(MessageKind::Question, strings::WAITING_HELP, detail, cx)
                 .into_any_element();
         }
-        let detail = vec![said(strings::LOGIN_DETAIL).into_any_element()];
-        message(MessageKind::Question, strings::LOGIN_HELP, detail, cx).into_any_element()
+        let (heading, detail) = if self.sends_by_graph(cx) {
+            (strings::GRAPH_HELP, strings::GRAPH_DETAIL)
+        } else {
+            (strings::LOGIN_HELP, strings::LOGIN_DETAIL)
+        };
+        let detail = vec![said(detail).into_any_element()];
+        message(MessageKind::Question, heading, detail, cx).into_any_element()
     }
 }

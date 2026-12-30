@@ -1,6 +1,7 @@
 //! A small IMAP server inside the test program, on a port of this PC that Windows picks. It
 //! writes down what it was told and whether that came encrypted.
 
+pub(crate) mod graph;
 mod mailbox;
 pub(crate) mod smtp;
 

@@ -110,11 +110,15 @@ pub(super) fn code(
 }
 
 /// Trades a refresh token for a new access token. Blocks.
-pub(super) fn renew(provider: &Provider, refresh: &SecretString) -> Result<Given, Failure> {
+pub(super) fn renew(
+    provider: &Provider,
+    refresh: &SecretString,
+    scopes: &[&str],
+) -> Result<Given, Failure> {
     let client = client(provider).ok_or(Failure::Refused)?;
     let refresh = RefreshToken::new(refresh.expose_secret().to_owned());
     let request = client.exchange_refresh_token(&refresh);
-    let scopes = provider.scopes.iter().map(|s| Scope::new((*s).to_owned()));
+    let scopes = scopes.iter().map(|s| Scope::new((*s).to_owned()));
     given(request.add_scopes(scopes).request(&send))
 }
 

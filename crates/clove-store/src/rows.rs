@@ -79,7 +79,7 @@ pub(crate) fn action_of(number: u8) -> Option<Action> {
     all.get(usize::from(number)).copied()
 }
 
-const FAILURES: [Failure; 8] = [
+const FAILURES: [Failure; 9] = [
     Failure::Refused,
     Failure::Recipients,
     Failure::Login,
@@ -88,6 +88,7 @@ const FAILURES: [Failure; 8] = [
     Failure::Insecure,
     Failure::Settings,
     Failure::Unreachable,
+    Failure::Permission,
 ];
 
 pub(crate) fn failure_number(failure: Failure) -> u8 {

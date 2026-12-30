@@ -80,6 +80,8 @@ pub struct FakeServers {
     pub no_microsoft: Mutex<bool>,
     /// Each address a login was started for.
     pub sign_ins: Mutex<Vec<String>>,
+    /// Whether each of them asked to send through Graph.
+    pub asked_graph: Mutex<Vec<bool>>,
     /// The end of the last login that was started, for the test to send.
     pub browser: Mutex<Option<LoginAnswer>>,
     /// Saved logins by user and host: the refresh token of each.
@@ -164,8 +166,9 @@ impl Servers for FakeServers {
         !*self.no_microsoft.lock().unwrap()
     }
 
-    fn sign_in(&self, address: &str, _: &str) -> Result<PendingLogin, LoginError> {
+    fn sign_in(&self, address: &str, _: &str, graph: bool) -> Result<PendingLogin, LoginError> {
         self.sign_ins.lock().unwrap().push(address.to_owned());
+        self.asked_graph.lock().unwrap().push(graph);
         let (pending, answer) = PendingLogin::new("https://login.example/".to_owned());
         *self.browser.lock().unwrap() = Some(answer);
         Ok(pending)
