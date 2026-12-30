@@ -1,6 +1,6 @@
 //! What is said about fetching the mail of an address.
 
-use clove_sync::{ConnectError, SyncError, SyncState};
+use clove_sync::{SyncError, SyncState};
 
 use super::account::connect_text;
 use crate::strings;
@@ -8,7 +8,7 @@ use crate::strings;
 fn failed(error: SyncError) -> String {
     match error {
         // Nothing tries again until the address is saved anew.
-        SyncError::Connect(error @ ConnectError::Rejected) => connect_text(error).into(),
+        SyncError::Connect(error) if error.needs_user() => connect_text(error).into(),
         SyncError::Connect(error) => {
             format!("{} {}", connect_text(error), strings::TRYING_AGAIN)
         }
@@ -36,6 +36,8 @@ pub(super) fn sync_status(state: Option<SyncState>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use clove_sync::ConnectError;
+
     use super::*;
 
     #[test]

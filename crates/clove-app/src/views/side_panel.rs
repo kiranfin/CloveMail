@@ -30,6 +30,8 @@ pub(super) struct Shown<'a> {
     pub(super) only: Option<AccountId>,
     /// How many mails of each address are unread, in the order of the accounts.
     pub(super) unread: Vec<usize>,
+    /// The addresses whose login expired.
+    pub(super) expired: Vec<AccountId>,
     /// How many drafts there are.
     pub(super) drafts: usize,
     /// How many mails have not gone out.
@@ -44,7 +46,10 @@ pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyEleme
     let entries = shown.accounts.iter().zip(&shown.unread);
     let entries = entries.map(|(account, &unread)| {
         let current = shows(shown, Page::Inbox) && shown.only == Some(account.id);
-        entry(account, narrow, cx).count(unread).current(current)
+        let expired = shown.expired.contains(&account.id);
+        let mark = expired.then_some(strings::EXPIRED_MARK);
+        let entry = entry(account, narrow, cx).count(unread).mark(mark);
+        entry.current(current)
     });
     let entries: Vec<_> = entries.collect();
     let none = (!narrow && known && shown.accounts.is_empty()).then(|| {

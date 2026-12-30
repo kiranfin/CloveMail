@@ -107,6 +107,20 @@ impl TokenKeeper {
         keeper
     }
 
+    /// Holds a token that is due for renewal after `good`. The test has no saved login, so
+    /// the renewal finds that the login expired.
+    #[cfg(test)]
+    pub(crate) fn expiring(token: &str, good: Duration, account: AccountSettings) -> Self {
+        let held = Held::new(token.into(), AHEAD + good, Instant::now());
+        let vault = Vault::named("CloveMail-test-unused");
+        let mut keeper = Self::new(Provider::microsoft("unused"), vault, account);
+        keeper.held = Mutex::new(Both {
+            mail: Some(held),
+            graph: None,
+        });
+        keeper
+    }
+
     /// Where Graph is for this account.
     pub(crate) fn graph_api(&self) -> &str {
         &self.provider.graph

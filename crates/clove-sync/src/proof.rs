@@ -48,12 +48,10 @@ impl Proof {
                 Err(TokenError::Offline) => {
                     Err(ConnectError::Unreachable(io::ErrorKind::NetworkUnreachable))
                 }
-                Err(
-                    TokenError::Expired
-                    | TokenError::NotAllowed
-                    | TokenError::Refused
-                    | TokenError::Vault,
-                ) => Err(ConnectError::Rejected),
+                Err(TokenError::Expired) => Err(ConnectError::Expired),
+                Err(TokenError::NotAllowed | TokenError::Refused | TokenError::Vault) => {
+                    Err(ConnectError::Rejected)
+                }
             },
         }
     }

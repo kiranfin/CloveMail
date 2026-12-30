@@ -1,6 +1,7 @@
 //! The watching of one account: connect, look, wait, and start over after a failure.
 
 use std::{
+    cell::Cell,
     convert::Infallible,
     rc::Rc,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -19,12 +20,14 @@ use crate::{
 /// How often the wait after a failure doubles.
 const DOUBLINGS: u32 = 4;
 
-/// Watches one account for good, starting over after failures.
+/// Watches one account for good, starting over after failures. Where only the user can help,
+/// it ends and leaves the reason in `stopped`.
 pub(crate) async fn follow(
     surroundings: Rc<Surroundings>,
     account: Account,
     proof: Proof,
     wake: Rc<Notify>,
+    stopped: Rc<Cell<Option<ConnectError>>>,
 ) {
     let id = account.id;
     let mut failures = 0;
@@ -33,8 +36,10 @@ pub(crate) async fn follow(
         let Err(error) = looking.await;
         tracing::warn!(account = id.0, %error, "the sync stopped");
         surroundings.report(id, SyncState::Failed(error));
-        // Trying a wrong proof again and again can lock the account.
-        if error == SyncError::Connect(ConnectError::Rejected) {
+        if let SyncError::Connect(error) = error
+            && error.needs_user()
+        {
+            stopped.set(Some(error));
             return;
         }
         let wait = surroundings.pace.retry * 2_u32.pow(failures.min(DOUBLINGS));
@@ -90,6 +95,9 @@ async fn watch(
     // The inbox first, so that it does not wait for the other folders.
     look(surroundings, &mut session, &mut store, id, 0).await?;
     loop {
+        // A connection outlives its login. Asked here, so that a login that ran out shows
+        // without waiting for the line to break. A good token is only handed out again.
+        proof.secret().await?;
         let refused = others(&mut session, &mut store, id, now()).await?;
         // The inbox last: it stays open for the waiting, and nothing arrives unseen.
         look(surroundings, &mut session, &mut store, id, refused).await?;

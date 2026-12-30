@@ -8,7 +8,7 @@ use clove_store::MailStore;
 use tokio::{sync::oneshot, task::spawn_local};
 
 use crate::{
-    ConnectError, Proof, SyncError, read,
+    Proof, SyncError, read,
     worker::{Surroundings, Watched},
 };
 
@@ -91,11 +91,11 @@ pub(crate) fn beside<T, F>(
     T: 'static,
     F: Future<Output = Result<T, SyncError>> + 'static,
 {
-    let refused = match watched {
+    let refused = match watched.map(|watched| (watched, watched.stopped.get())) {
         None => SyncError::NoPassword,
-        // Only a rejected login ends the watching, and it must not be tried again.
-        Some(watched) if watched.task.is_finished() => ConnectError::Rejected.into(),
-        Some(watched) => {
+        // A login that ended the watching must not be tried again.
+        Some((_, Some(error))) => error.into(),
+        Some((watched, None)) => {
             let id = watched.account.id;
             let job = job(watched.account.clone(), watched.proof.clone());
             spawn_local(async move {

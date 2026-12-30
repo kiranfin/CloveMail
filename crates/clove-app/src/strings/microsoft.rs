@@ -63,6 +63,23 @@ pub const LOGIN_FAILED: Text = Text::new(
     "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
     "The sign in did not work. Try again.",
 );
+/// The saved login of an address is not valid any more.
+pub const LOGIN_EXPIRED: Text = Text::new(
+    "Die Anmeldung bei Microsoft ist abgelaufen. Melde dich neu an.",
+    "The Microsoft sign in has expired. Sign in again.",
+);
+/// Beside it in the notice.
+pub const MAILS_STAY: Text = Text::new(
+    "Geladene Mails bleiben lesbar.",
+    "Loaded mails stay readable.",
+);
+/// The mark of such an address in the side panel.
+pub const EXPIRED_MARK: Text = Text::new("Anmeldung abgelaufen", "Sign in expired");
+/// A mail of the outbox whose Microsoft login was not taken.
+pub const SEND_AFTER_SIGN_IN: Text = Text::new(
+    "Die Anmeldung bei Microsoft hat nicht geklappt. Melde dich neu an und versuche es noch einmal.",
+    "The Microsoft sign in did not work. Sign in again, then try again.",
+);
 /// The saved login of an address is not there.
 pub const LOGIN_GONE: Text = Text::new(
     "Die gespeicherte Anmeldung fehlt. Melde dich neu an.",

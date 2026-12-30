@@ -8,7 +8,7 @@ use tokio::time;
 
 use super::*;
 use crate::{
-    ConnectError, SyncError,
+    ConnectError, SyncError, TokenKeeper,
     fake_server::{self, Inbox, Mail, Mood, PASSWORD},
     testing::{Scratch, account, connector},
 };
@@ -25,7 +25,11 @@ struct Running {
 }
 
 /// Starts the thread on an account of the fake server, which has one mail.
-async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) -> Running {
+async fn running(
+    idles: bool,
+    hang_up_on: Option<&'static str>,
+    proof: impl Into<Proof>,
+) -> Running {
     let inbox = Inbox::shared();
     {
         let mut server = inbox.lock().unwrap();
@@ -50,7 +54,7 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
         },
         events,
     });
-    syncer.watch(account.clone(), password);
+    syncer.watch(account.clone(), proof);
     Running {
         inbox,
         syncer,
@@ -126,6 +130,23 @@ async fn a_rejected_password_is_not_tried_again() {
     time::sleep(SOON * 10).await;
 
     assert!(running.news.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn a_login_that_runs_out_shows_although_the_connection_stands() {
+    let good = Duration::from_millis(500);
+    let settings = account(993, Tls::Direct);
+    let keeper = TokenKeeper::expiring(fake_server::TOKEN, good, settings);
+    let mut running = running(false, None, Proof::Login(Arc::new(keeper))).await;
+    running.until(mails(1)).await;
+
+    let expired = SyncState::Failed(ConnectError::Expired.into());
+    running.until(expired).await;
+    time::sleep(SOON * 10).await;
+    assert!(running.news.try_recv().is_err(), "it is not tried again");
+    let loaded = running.syncer.load(running.account.id, MessageKey(1)).await;
+
+    assert_eq!(loaded.unwrap(), Err(ConnectError::Expired.into()));
 }
 
 #[tokio::test]

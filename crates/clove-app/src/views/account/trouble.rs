@@ -52,6 +52,7 @@ pub(in crate::views) fn connect_text(error: ConnectError) -> Text {
         ConnectError::Tls | ConnectError::NoStartTls => strings::NO_ENCRYPTION,
         ConnectError::Refused => strings::REFUSED,
         ConnectError::Rejected => strings::REJECTED,
+        ConnectError::Expired => strings::LOGIN_EXPIRED,
         ConnectError::Lost => strings::LOST,
     }
 }

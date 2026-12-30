@@ -107,7 +107,7 @@ impl AccountDialog {
     }
 
     /// Opens the browser and waits for it.
-    pub(super) fn start_login(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::views) fn start_login(&mut self, cx: &mut Context<Self>) {
         let address = super::text(&self.fields.address, cx);
         let page = gpui_kit::SharedString::from(strings::LOGIN_PAGE);
         let pending = match self

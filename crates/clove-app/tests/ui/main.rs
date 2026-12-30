@@ -10,6 +10,7 @@ mod addresses;
 mod answer;
 mod attachments;
 mod compose;
+mod expired;
 mod inbox;
 mod mail;
 mod microsoft;

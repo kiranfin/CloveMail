@@ -1,8 +1,8 @@
 //! The page of the mails that have not gone out.
 
 use clove_core::{
-    compose::State,
-    mail::{Account, Mailbox},
+    compose::{Failure, State},
+    mail::{Account, Mailbox, SignIn},
 };
 use clove_store::LeavingMail;
 use gpui_kit::{
@@ -26,8 +26,17 @@ fn clock_time(seconds: i64) -> String {
     format!("{:02}:{:02}", at.hour(), at.minute())
 }
 
+/// Why a mail did not go out. An address that signs in through the browser has no password
+/// to check.
+fn failed_words(why: Failure, sign_in: SignIn) -> strings::Text {
+    match (why, sign_in) {
+        (Failure::Login, SignIn::Microsoft) => strings::SEND_AFTER_SIGN_IN,
+        _ => strings::failure(why),
+    }
+}
+
 /// Where the mail stands, in words.
-fn state_words(mail: &LeavingMail, now: i64) -> SharedString {
+fn state_words(mail: &LeavingMail, sign_in: SignIn, now: i64) -> SharedString {
     match mail.state {
         State::Waiting { due, attempts: 0 } if due > now => {
             format!("{} {} s", strings::SENDS_IN, due - now).into()
@@ -36,7 +45,7 @@ fn state_words(mail: &LeavingMail, now: i64) -> SharedString {
         State::Waiting { due, .. } => {
             format!("{} {}", strings::TRIES_AGAIN, clock_time(due)).into()
         }
-        State::Failed(why) => strings::failure(why).into(),
+        State::Failed(why) => failed_words(why, sign_in).into(),
         State::Unknown if mail.settled => strings::UNKNOWN_ASK.into(),
         State::Unknown => strings::UNKNOWN_LOOKING.into(),
         State::Sent => strings::SENT.into(),
@@ -60,7 +69,7 @@ fn row(mail: &LeavingMail, account: &Account, now: i64, cx: &mut Context<Shell>)
         address_mark(settings.symbol, settings.color, cx),
         names.join(", "),
         subject,
-        state_words(mail, now),
+        state_words(mail, settings.sign_in, now),
     )
     .bad(matches!(mail.state, State::Failed(_) | State::Unknown));
     // While it is being handed over there is nothing to take back.
@@ -136,4 +145,18 @@ pub(super) fn outbox_page(
         )
         .child(content)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_microsoft_login_asks_for_a_new_one_and_no_password() {
+        let microsoft = failed_words(Failure::Login, SignIn::Microsoft);
+        let password = failed_words(Failure::Login, SignIn::Password);
+
+        assert_eq!(microsoft, strings::SEND_AFTER_SIGN_IN);
+        assert_eq!(password, strings::failure(Failure::Login));
+    }
 }

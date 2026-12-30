@@ -3,7 +3,7 @@
 
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, VecDeque},
     time::Duration,
 };
 
@@ -17,7 +17,7 @@ use tokio::{
 };
 
 use super::DraftUpload;
-use crate::{Proof, SyncError};
+use crate::{ConnectError, Proof, SyncError};
 
 /// Where the answer about an upload goes.
 pub(super) type Answer = oneshot::Sender<Result<DraftUpload, SyncError>>;
@@ -26,8 +26,9 @@ pub(super) type Answer = oneshot::Sender<Result<DraftUpload, SyncError>>;
 #[derive(Default)]
 pub(crate) struct Senders {
     accounts: RefCell<HashMap<AccountId, (Account, Proof)>>,
-    /// Accounts whose login for the folders was rejected. Trying again could lock them.
-    locked: RefCell<HashSet<AccountId>>,
+    /// Accounts whose login for the folders failed for good, with why. Trying again could
+    /// lock them.
+    locked: RefCell<HashMap<AccountId, ConnectError>>,
     uploads: RefCell<VecDeque<(DraftId, Answer)>>,
     outbox: Notify,
     folders: Notify,
@@ -70,12 +71,15 @@ impl Senders {
         self.accounts.borrow().get(&account).cloned()
     }
 
-    pub(super) fn lock(&self, account: AccountId) {
-        self.locked.borrow_mut().insert(account);
+    /// Leaves the folders of an account alone from now on, if `error` needs the user.
+    pub(super) fn lock_after(&self, account: AccountId, error: ConnectError) {
+        if error.needs_user() {
+            self.locked.borrow_mut().insert(account, error);
+        }
     }
 
-    pub(super) fn is_locked(&self, account: AccountId) -> bool {
-        self.locked.borrow().contains(&account)
+    pub(super) fn locked(&self, account: AccountId) -> Option<ConnectError> {
+        self.locked.borrow().get(&account).copied()
     }
 
     /// Sleeps until the outbox is worth another look, at most this long.

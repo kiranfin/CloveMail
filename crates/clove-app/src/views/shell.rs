@@ -4,6 +4,7 @@ mod addresses;
 mod answer;
 mod compose;
 mod discard;
+mod expired;
 mod forward;
 mod menus;
 mod outgoing;
@@ -226,11 +227,25 @@ impl Shell {
             page: self.page,
             only,
             unread,
+            expired: self.book.expired().map(|a| a.id).collect(),
             drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
             outgoing: self.outbox.pending().count(),
             composing: self.writing.composer().is_some(),
         };
         side_panel::side_panel(&shown, cx)
+    }
+
+    /// The page, below what has to be said on every page.
+    fn beside_panel(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .children(self.expired_notices(cx))
+            .child(self.page(cx))
     }
 
     fn page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -313,7 +328,7 @@ impl Render for Shell {
             .px(px(8.))
             .pb(px(8.))
             .child(self.side_panel(cx))
-            .child(self.page(cx));
+            .child(self.beside_panel(cx));
         let root = Self::actions(cx);
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;

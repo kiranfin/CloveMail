@@ -7,7 +7,10 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::{icon::hint, shown::shown};
+use super::{
+    icon::{hint, icon},
+    shown::shown,
+};
 use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -32,6 +35,8 @@ pub struct NavEntry {
     icon: Svg,
     label: SharedString,
     count: Option<usize>,
+    /// Something about it needs a look, in words.
+    mark: Option<SharedString>,
     current: bool,
     shape: Shape,
     /// One entry of a list that is one stop of the keyboard, and whether the keys are on
@@ -54,6 +59,7 @@ impl NavEntry {
             icon,
             label: shown(label.into()),
             count: None,
+            mark: None,
             current: false,
             shape: Shape::Named,
             listed: None,
@@ -66,6 +72,13 @@ impl NavEntry {
     #[must_use]
     pub fn count(mut self, count: usize) -> Self {
         self.count = (count > 0).then_some(count);
+        self
+    }
+
+    /// A quiet sign that something needs a look. `hint` says what.
+    #[must_use]
+    pub fn mark(mut self, hint: Option<impl Into<SharedString>>) -> Self {
+        self.mark = hint.map(Into::into);
         self
     }
 
@@ -131,9 +144,18 @@ impl RenderOnce for NavEntry {
         let narrow = self.shape == Shape::Icon;
         let indented = self.shape == Shape::Indented;
         let count = self.count.map(|count| count.to_string());
-        let named: SharedString = match &count {
-            Some(count) => format!("{}, {count}", self.label).into(),
-            None => self.label.clone(),
+        let said = [Some(&self.label), self.mark.as_ref()];
+        let mut said: Vec<&str> = said.into_iter().flatten().map(AsRef::as_ref).collect();
+        said.extend(count.as_deref());
+        let named = SharedString::from(said.join(", "));
+        let mark = self
+            .mark
+            .is_some()
+            .then(|| icon("warn", c.important).size(px(13.)));
+        // A folded panel has no room beside the icon, so the sign takes its place.
+        let sign = match &mark {
+            Some(_) if narrow => icon("warn", c.important),
+            _ => self.icon,
         };
         let tip = narrow.then(|| named.clone());
         let ring = match self.listed {
@@ -164,9 +186,10 @@ impl RenderOnce for NavEntry {
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
-            .child(self.icon)
+            .child(sign)
             .when(!narrow, |this| {
                 this.child(div().flex_1().min_w_0().truncate().child(self.label))
+                    .children(mark)
                     .children(count.map(|count| div().text_color(c.muted).child(count)))
             })
     }

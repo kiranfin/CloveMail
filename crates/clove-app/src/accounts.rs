@@ -5,10 +5,10 @@ use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
 use clove_core::{
     compose::{Identity, identities},
-    mail::{Account, AccountId, AccountSettings, SendSettings, SendWay},
+    mail::{Account, AccountId, AccountSettings, SendSettings, SendWay, SignIn},
 };
 use clove_store::{MailStore, StoreError};
-use clove_sync::{SecretString, SyncError, SyncEvent, SyncState, Tokens};
+use clove_sync::{ConnectError, SecretString, SyncError, SyncEvent, SyncState, Tokens};
 
 use crate::services::Servers;
 
@@ -38,6 +38,9 @@ pub enum Broken {
     /// It cannot be read.
     Unreadable,
 }
+
+/// The state of an address whose login through the browser is not valid any more.
+pub(crate) const EXPIRED: SyncState = SyncState::Failed(SyncError::Connect(ConnectError::Expired));
 
 /// The addresses and what keeps them.
 pub struct AccountBook {
@@ -154,6 +157,12 @@ impl AccountBook {
         self.states.get(&id).copied()
     }
 
+    /// The addresses that only a new login in the browser brings back.
+    pub fn expired(&self) -> impl Iterator<Item = &Account> {
+        let all = self.accounts.iter();
+        all.filter(|account| self.state(account.id) == Some(EXPIRED))
+    }
+
     /// Takes in news of the sync.
     pub fn note(&mut self, event: SyncEvent) {
         // News about an account that was just removed may still be on their way.
@@ -170,13 +179,20 @@ impl AccountBook {
     }
 
     fn watch(&mut self, account: Account) {
-        if let Ok(Some(proof)) = self.servers.proof(&account.settings) {
+        let proof = self.servers.proof(&account.settings);
+        if let Ok(Some(proof)) = proof {
             self.states.remove(&account.id);
             self.servers.watch(account, proof);
         } else {
             // Without something to log in with nothing is tried, and what ran before must stop.
             self.servers.forget(account.id);
-            let none = SyncState::Failed(SyncError::NoPassword);
+            // A login that is gone is as good as an expired one.
+            let gone = matches!(proof, Ok(None)) && account.settings.sign_in == SignIn::Microsoft;
+            let none = if gone {
+                EXPIRED
+            } else {
+                SyncState::Failed(SyncError::NoPassword)
+            };
             self.states.insert(account.id, none);
         }
     }

@@ -91,14 +91,14 @@ pub(super) async fn upload_draft(
     let leaving = leaving.is_some_and(|mail| mail.state != State::Draft);
     let draft = store.draft(id)?.filter(|_| !leaving);
     let draft = draft.ok_or(SyncError::Gone)?;
-    if senders.is_locked(draft.account) {
-        return Err(ConnectError::Rejected.into());
+    if let Some(error) = senders.locked(draft.account) {
+        return Err(error.into());
     }
     let (account, proof) = senders.of(draft.account).ok_or(SyncError::NoPassword)?;
     let (message_id, bytes) = written(&store, &draft)?;
     let session = around.session(&account, &proof).await;
-    if session.as_ref().err() == Some(&ConnectError::Rejected) {
-        senders.lock(draft.account);
+    if let Err(error) = &session {
+        senders.lock_after(draft.account, *error);
     }
     let mut session = session?;
     let new = put(&mut session, &message_id, &bytes).await?;

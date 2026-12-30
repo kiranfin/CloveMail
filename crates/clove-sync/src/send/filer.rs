@@ -54,7 +54,7 @@ pub(super) async fn remove_discarded(
     senders: &Senders,
 ) -> Result<(), SyncError> {
     for discarded in MailStore::open(around.database())?.discarded_drafts()? {
-        if senders.is_locked(discarded.account) {
+        if senders.locked(discarded.account).is_some() {
             continue;
         }
         let Some((account, proof)) = senders.of(discarded.account) else {
@@ -79,9 +79,7 @@ pub(super) async fn remove_discarded(
             }
             Err(error) => {
                 tracing::warn!(account = account.id.0, %error, "a draft was not removed");
-                if error == ConnectError::Rejected {
-                    senders.lock(account.id);
-                }
+                senders.lock_after(account.id, error);
                 continue;
             }
         }
@@ -99,7 +97,7 @@ pub(super) async fn file_due(
     given_up: &mut HashSet<DraftId>,
 ) -> Result<(), SyncError> {
     for mail in MailStore::open(around.database())?.unsettled_mails()? {
-        if given_up.contains(&mail.draft) || senders.is_locked(mail.account) {
+        if given_up.contains(&mail.draft) || senders.locked(mail.account).is_some() {
             continue;
         }
         let Some((account, proof)) = senders.of(mail.account) else {
@@ -110,8 +108,8 @@ pub(super) async fn file_due(
         };
         tracing::warn!(account = mail.account.0, %error, "the sent folder was not looked at");
         match error {
-            SyncError::Connect(ConnectError::Rejected) => senders.lock(mail.account),
             SyncError::Connect(ConnectError::Refused) => drop(given_up.insert(mail.draft)),
+            SyncError::Connect(error) => senders.lock_after(mail.account, error),
             _ => {}
         }
     }

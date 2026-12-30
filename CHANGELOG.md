@@ -13,6 +13,10 @@ Microsoft login, in work.
   instead (database version 8). It switches with its first mail, never after any text went out.
   "Allow sending" in the settings of the address asks for the permission in the browser. Such a
   mail can be 3 MB at most.
+- A Microsoft login that expired or was withdrawn is shown as such: a mark at the address, a
+  notice on every page with "Sign in again", which opens the browser at once. Loaded mails stay
+  readable, changes to them wait for the server, and a mail that could not go out stays in the
+  outbox.
 - The database remembers how an account signs in (version 7).
 - Login through the browser with PKCE and a port on this PC that is open only while it runs.
 - The refresh token lives in the Credential Manager, in pieces where it is too long for one

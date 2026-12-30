@@ -9,6 +9,7 @@ use gpui_kit::{
 
 use super::{Inbox, Load};
 use crate::{
+    accounts::EXPIRED,
     components::{ActionButton, ButtonKind, said, state_screen},
     strings, theme,
     views::{AddAddress, start_page::broken_screen, sync_status::sync_status},
@@ -27,10 +28,13 @@ impl Inbox {
         wanted.map(|account| (account, self.states.get(&account.id).copied()))
     }
 
-    /// What went wrong with the listed addresses, a line for each.
-    fn failures(&self) -> Vec<SharedString> {
+    /// What went wrong with the listed addresses, a line for each. `besides` is a state that
+    /// is said elsewhere.
+    fn failures(&self, besides: Option<SyncState>) -> Vec<SharedString> {
         let failed = self.shown().filter_map(|(account, state)| {
-            let wrong = |s: &SyncState| matches!(s, SyncState::Failed(_) | SyncState::Refused(_));
+            let wrong = |s: &SyncState| {
+                matches!(s, SyncState::Failed(_) | SyncState::Refused(_)) && Some(*s) != besides
+            };
             let state = state.filter(wrong)?;
             let status = sync_status(Some(state));
             Some(format!("{}: {status}", account.settings.name).into())
@@ -65,7 +69,7 @@ impl Inbox {
     }
 
     fn no_mails(&self, cx: &App) -> AnyElement {
-        let failures = self.failures();
+        let failures = self.failures(None);
         if !failures.is_empty() {
             let id = "inbox-unfetched";
             let none = Vec::new();
@@ -80,7 +84,8 @@ impl Inbox {
 
     /// A line above the mails while an address among them cannot be fetched.
     pub(super) fn trouble(&self, cx: &App) -> Option<AnyElement> {
-        let mut failures = self.failures();
+        // The notice above the page says that a login expired.
+        let mut failures = self.failures(Some(EXPIRED));
         if self.not_saved {
             failures.push(strings::ACTION_FAILED.into());
         }

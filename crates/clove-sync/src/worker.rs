@@ -2,6 +2,7 @@
 //! channel and reports through another, so that the window never waits for a server.
 
 use std::{
+    cell::Cell,
     collections::HashMap,
     path::{Path, PathBuf},
     rc::Rc,
@@ -136,6 +137,8 @@ pub(crate) struct Watched {
     pub(crate) task: JoinHandle<()>,
     /// Ends its waiting, so that what the user did is sent at once.
     wake: Rc<Notify>,
+    /// Why the watching ended for good, once it did.
+    pub(crate) stopped: Rc<Cell<Option<ConnectError>>>,
 }
 
 /// Sends orders to the sync thread, which ends when this is dropped.
@@ -329,17 +332,20 @@ fn watch(
 ) {
     senders.know(account.clone(), proof.clone());
     let wake = Rc::default();
+    let stopped = Rc::default();
     let task = follow(
         Rc::clone(surroundings),
         account.clone(),
         proof.clone(),
         Rc::clone(&wake),
+        Rc::clone(&stopped),
     );
     let new = Watched {
         task: spawn_local(task),
         account,
         proof,
         wake,
+        stopped,
     };
     if let Some(old) = watched.insert(new.account.id, new) {
         old.task.abort();
