@@ -7,6 +7,8 @@ Write and send. In progress.
 - The rules for writing mails in `clove-core`: sender and recipients of replies, subjects,
   quoting, conversation headers, what is asked before sending, Markdown to HTML and the states
   of a mail on its way out. Nothing of it is visible in the app yet.
+- The database gets tables for drafts, the outbox and recipient suggestions. A database of
+  0.2.0 is upgraded with a copy of before kept beside it.
 
 ## 0.2.0
 

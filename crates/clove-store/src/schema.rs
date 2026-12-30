@@ -89,6 +89,7 @@ CREATE TABLE pictures (
 -- Contents saved before came without their pictures and are fetched again.
 DELETE FROM bodies;
 ",
+    include_str!("migrations/v3.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {

@@ -11,6 +11,8 @@ mod list;
 mod messages;
 mod rows;
 mod schema;
+#[cfg(test)]
+mod schema_upgrade_tests;
 
 #[cfg(test)]
 mod testing;
