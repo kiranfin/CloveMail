@@ -53,7 +53,9 @@ impl Inbox {
             sender,
             subject: or(&mail.subject, strings::NO_SUBJECT),
             date: date_label(mail.received, now).into(),
-            address: settings.name.clone().into(),
+            address: self
+                .found_in(key)
+                .unwrap_or_else(|| settings.name.clone().into()),
             color: address_color(settings.color, cx),
         };
         let mark = address_mark(settings.symbol, settings.color, cx);
@@ -66,7 +68,7 @@ impl Inbox {
         let (dragged, words) = self.dragged(key);
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
-        MailRow::new(("mail", number), mark, lines, pick)
+        let row = MailRow::new(("mail", number), mark, lines, pick)
             .on_menu(move |position, window, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
@@ -76,7 +78,8 @@ impl Inbox {
                 self.selection.contains(key),
                 cursor && self.selection.cursor == Some(key),
             )
-            .carried(dragged, words)
+            .carried(dragged, words);
+        self.found_row(row, key)
     }
 
     /// The rows that are on screen.
@@ -104,7 +107,7 @@ impl Inbox {
         rows
     }
 
-    fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self.listed.len();
         let list = uniform_list("mail-rows", count, cx.processor(Self::rows));
         let list = Scrolled::rows("mail-scroll", list, &self.scroll).size_full();
@@ -130,6 +133,21 @@ impl Inbox {
             |account| SharedString::from(account.settings.name.clone()),
         );
         let place = said(place).min_w_0().truncate().text_color(muted);
+        if let Some(search) = &self.search {
+            let place = said(strings::IN_ALL_ADDRESSES.get());
+            return PanelHeading {
+                icon: "search",
+                title: Self::result_texts(search).0,
+                active: true,
+                tools: vec![
+                    place
+                        .min_w_0()
+                        .truncate()
+                        .text_color(muted)
+                        .into_any_element(),
+                ],
+            };
+        }
         let (icon, title) = match self.place.folder() {
             Some(folder) => (
                 folder_glyph(folder.role),
@@ -186,22 +204,29 @@ impl Inbox {
 
 impl Render for Inbox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = match self.instead(cx) {
-            Some(state) => div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .child(state)
-                .into_any_element(),
-            None => self.mails(cx),
+        let (body, foot) = if let Some(search) = &self.search {
+            (self.results(search, cx), Self::result_texts(search).1)
+        } else {
+            let body = match self.instead(cx) {
+                Some(state) => div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(state)
+                    .into_any_element(),
+                None => self.mails(cx),
+            };
+            (body, self.foot())
         };
         let heading = self.heading(cx);
-        let list = panel("inbox-panel", heading, body, self.foot(), cx);
+        let list = panel("inbox-panel", heading, body, foot, cx);
         div()
             .id("inbox-page")
             .test_support()
             .flex_1()
             .min_w_0()
+            // Without this a long mail makes the page taller than the window, and nothing scrolls.
+            .min_h_0()
             .flex()
             .gap(px(8.))
             .child(div().w(px(LIST)).flex_shrink_0().child(list))

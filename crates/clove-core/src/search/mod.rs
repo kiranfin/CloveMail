@@ -3,12 +3,14 @@
 //! saved nor logged, so nothing here writes it out when it is debug printed.
 
 mod day;
+mod fold;
 mod folder;
 mod parse;
 
 use std::fmt;
 
 pub use day::Day;
+pub use fold::{At, occurrences};
 pub use folder::folder_matches;
 
 /// Where in a mail a word has to stand.
@@ -32,6 +34,33 @@ pub struct Term {
     pub field: Field,
     /// What was typed, without the quotes.
     pub text: String,
+}
+
+/// One filter that stands beside the typed words.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Chip {
+    /// A word of the sender.
+    Sender(String),
+    /// A word of the recipients.
+    Recipients(String),
+    /// A word of the subject.
+    Subject(String),
+    /// With files.
+    Attachment,
+    /// Not read yet.
+    Unread,
+    /// Folders whose name begins like this.
+    Folder(String),
+    /// Received on this day or later.
+    After(Day),
+    /// Received before this day.
+    Before(Day),
+}
+
+impl fmt::Debug for Chip {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Chip")
+    }
 }
 
 /// A search: every part of it has to fit.
@@ -58,6 +87,23 @@ impl SearchQuery {
     #[must_use]
     pub fn parse(typed: &str) -> Self {
         parse::query(typed)
+    }
+
+    /// Reads what was typed beside these filters.
+    #[must_use]
+    pub fn with_chips(typed: &str, chips: &[Chip]) -> Self {
+        let mut query = Self::parse(typed);
+        for chip in chips {
+            parse::add(&mut query, chip);
+        }
+        query
+    }
+
+    /// Takes the filters that are typed to the end out of `typed`, so that they can be
+    /// shown as chips. Returns them and what is left.
+    #[must_use]
+    pub fn take_chips(typed: &str) -> (Vec<Chip>, String) {
+        parse::take_chips(typed)
     }
 
     /// Whether it asks for nothing, so that there is nothing to show.

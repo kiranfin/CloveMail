@@ -42,7 +42,7 @@ impl Shell {
         };
         let address = address.settings.name.clone();
         let folders = inbox.folders(account).to_vec();
-        let from = inbox.place().folder().map(|folder| folder.id);
+        let from = keys.first().and_then(|&key| inbox.folder_of(key));
         // Without a folder on screen they are in the inbox.
         let from = from.or_else(|| {
             let inbox = folders.iter().find(|f| f.name == "INBOX");

@@ -19,6 +19,7 @@ use gpui_kit::{
 };
 
 pub use picture::picture_of;
+pub use text::{InMail, Reveal};
 
 use super::icon::hint;
 use crate::{
@@ -36,6 +37,7 @@ pub struct MailView {
     mail: Rc<Document>,
     attached: Rc<Attached>,
     plain: bool,
+    found: InMail,
 }
 
 impl MailView {
@@ -46,7 +48,15 @@ impl MailView {
             mail,
             attached,
             plain: false,
+            found: InMail::default(),
         }
+    }
+
+    /// Marks the words that were looked for.
+    #[must_use]
+    pub fn found(mut self, found: InMail) -> Self {
+        self.found = found;
+        self
     }
 
     /// For a mail of plain text: in the colors of the app and without paper.
@@ -71,6 +81,8 @@ impl RenderOnce for MailView {
             attached: self.attached,
             radius: theme::current(cx).radii.control,
             next: 0,
+            met: self.found.before,
+            found: self.found,
         };
         let cut = (!self.mail.complete).then(|| {
             div()
@@ -100,6 +112,9 @@ struct Painter {
     attached: Rc<Attached>,
     radius: f32,
     next: usize,
+    found: InMail,
+    /// How many matches stand before the one that comes next.
+    met: usize,
 }
 
 fn rgba(color: AccentColor) -> Rgba {

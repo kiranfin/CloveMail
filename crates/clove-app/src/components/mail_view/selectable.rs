@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use super::Reveal;
 use gpui_kit::{
     App, Bounds, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior, Hsla,
     InspectorElementId, InteractiveText, LayoutId, Pixels, Point, SharedString, Subscription,
@@ -28,6 +29,8 @@ pub(super) struct Selectable {
     order: u64,
     color: Hsla,
     inner: InteractiveText,
+    /// A place in the text to bring into view.
+    reveal: Option<(usize, Reveal)>,
 }
 
 impl Selectable {
@@ -45,7 +48,14 @@ impl Selectable {
             order,
             color,
             inner,
+            reveal: None,
         }
+    }
+
+    /// Has `reveal` told where the byte `at` of the text stands.
+    pub(super) fn revealing(mut self, at: usize, reveal: Reveal) -> Self {
+        self.reveal = Some((at, reveal));
+        self
     }
 
     fn handle(&self, global: &GlobalElementId, window: &mut Window, cx: &mut App) -> Retained {
@@ -122,6 +132,11 @@ impl Element for Selectable {
         let inner = self
             .inner
             .prepaint(global, inspector, bounds, state, window, cx);
+        if let Some((at, reveal)) = &self.reveal
+            && let Some(place) = self.layout.position_for_index(*at)
+        {
+            reveal(place.y, window, cx);
+        }
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         if let Some(global) = global {
             let handle = self.handle(global, window, cx).handle;

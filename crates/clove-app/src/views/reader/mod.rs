@@ -2,6 +2,7 @@
 //! Pictures from the web stay blocked until the click that asks for them.
 
 mod files;
+mod find;
 mod original;
 mod page;
 mod read;
@@ -11,13 +12,13 @@ use std::{path::PathBuf, rc::Rc, sync::Arc};
 use clove_core::mail::{Account, MessageKey};
 use clove_sync::{ConnectError, SyncError};
 use files::Saving;
-use gpui_kit::{AppContext as _, AsyncApp, Context, EventEmitter, WeakEntity};
+use gpui_kit::{AppContext as _, AsyncApp, Context, EventEmitter, ScrollHandle, WeakEntity};
 
 pub(crate) use original::forget_opened;
 use read::{Found, Letter, read};
 
 use crate::{
-    components::{Attached, picture_of},
+    components::{Attached, Finding, picture_of},
     services::Servers,
     strings,
 };
@@ -74,6 +75,12 @@ pub(crate) struct Reader {
     trouble: Option<strings::Text>,
     /// The file the user saves or saved.
     saving: Option<Saving>,
+    /// What a search looks for, in the subject and in the text.
+    searched: (Finding, Finding),
+    /// The field that looks through the mail, while it is open.
+    find: Option<find::Find>,
+    /// Moves the mail, so that a match can be brought into view.
+    scroll: ScrollHandle,
 }
 
 /// Why a mail could not be fetched, in words the user can act on.
@@ -141,6 +148,9 @@ impl Reader {
             asked: 0,
             trouble: None,
             saving: None,
+            searched: Default::default(),
+            find: None,
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -160,6 +170,9 @@ impl Reader {
         self.asked += 1;
         self.trouble = None;
         self.saving = None;
+        self.find = None;
+        // A handle of its own for each mail, so that every one starts at its top.
+        self.scroll = ScrollHandle::new();
         let Some((key, _)) = self.shown else {
             self.state = State::Nothing;
             return;

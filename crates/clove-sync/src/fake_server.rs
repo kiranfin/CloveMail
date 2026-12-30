@@ -155,6 +155,14 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
             if mailbox::idle(&mut stream, &tag, inbox).await.is_none() {
                 return;
             }
+        } else if command.starts_with("UID SEARCH ") && command.ends_with('}') {
+            let Some(command) = literals(&mut stream, command, heard).await else {
+                return;
+            };
+            let answer = inbox.lock().unwrap().answer(&tag, &command, &mut open);
+            if stream.write_all(&answer).await.is_err() || stream.flush().await.is_err() {
+                return;
+            }
         } else if let Some(asked) = command.strip_prefix("APPEND ") {
             if take(&mut stream, &tag, asked, inbox).await.is_none() {
                 return;
@@ -166,6 +174,23 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
             }
         }
     }
+}
+
+/// Asks for each word that is announced by its length, and puts it in its place in quotes.
+async fn literals<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    mut command: String,
+    heard: &Heard,
+) -> Option<String> {
+    while command.ends_with('}') {
+        let at = command.rfind('{')?;
+        say(stream, "+ go ahead").await;
+        let line = raw(stream, heard).await?;
+        let length: usize = command[at + 1..command.len() - 1].parse().ok()?;
+        let (word, rest) = line.split_at_checked(length)?;
+        command = format!("{}\"{word}\"{rest}", &command[..at]);
+    }
+    Some(command)
 }
 
 /// Takes the token, or says why not and waits for the empty line before the no.

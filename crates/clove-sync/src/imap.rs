@@ -5,7 +5,7 @@
 use std::{future::poll_fn, pin::pin, task::Poll, time::Duration};
 
 use async_imap::imap_proto::{
-    AttributeValue, Capability, MailboxDatum, Response, ResponseCode, Status,
+    AttributeValue, Capability, MailboxDatum, RequestId, Response, ResponseCode, Status,
 };
 use clove_core::mail::Flags;
 use tokio::time::{self, Instant};
@@ -100,17 +100,31 @@ impl Session {
         &mut self,
         command: &str,
         patience: Duration,
+        heard: impl FnMut(&Response<'_>),
+    ) -> Result<(), ConnectError> {
+        let tag = self.sent(command, patience).await?;
+        self.answer(&tag, patience, heard).await
+    }
+
+    /// Sends a command and returns the mark its answer will end with.
+    async fn sent(&mut self, command: &str, patience: Duration) -> Result<RequestId, ConnectError> {
+        let sent = time::timeout(patience, self.imap.run_command(command)).await;
+        sent.map_err(|_| ConnectError::Timeout)?
+            .map_err(|error| failure(&error))
+    }
+
+    /// Hands every line of an answer to `heard`, up to the one that says how it went.
+    async fn answer(
+        &mut self,
+        tag: &RequestId,
+        patience: Duration,
         mut heard: impl FnMut(&Response<'_>),
     ) -> Result<(), ConnectError> {
-        let sent = time::timeout(patience, self.imap.run_command(command)).await;
-        let tag = sent
-            .map_err(|_| ConnectError::Timeout)?
-            .map_err(|error| failure(&error))?;
         loop {
             let end = self.line(patience, |line| match line {
                 Response::Done {
                     tag: done, status, ..
-                } if *done == tag => {
+                } if done == tag => {
                     // The last line may name numbers too.
                     heard(line);
                     Some(*status == Status::Ok)
@@ -253,6 +267,28 @@ impl Session {
             .await?;
         let found = mails.into_iter().find(|mail| mail.uid == uid);
         Ok(found.map(|mail| mail.data))
+    }
+
+    /// The numbers of the mails of the open folder that a search finds. `parts` is the
+    /// command, cut where the server has to be asked before the next word is sent.
+    pub(crate) async fn found(&mut self, parts: &[String]) -> Result<Vec<u32>, ConnectError> {
+        let Some((first, more)) = parts.split_first() else {
+            return Ok(Vec::new());
+        };
+        let tag = self.sent(first, self.patience).await?;
+        for part in more {
+            self.go_ahead().await?;
+            let sent = self.imap.run_command_untagged(part).await;
+            sent.map_err(|error| failure(&error))?;
+        }
+        let mut uids = Vec::new();
+        self.answer(&tag, self.patience, |line| {
+            if let Response::MailboxData(MailboxDatum::Search(found)) = line {
+                uids.extend_from_slice(found);
+            }
+        })
+        .await?;
+        Ok(uids)
     }
 
     /// Waits until the server tells of a change, until `woken` is done or for `at_most`.

@@ -13,6 +13,7 @@ mod outgoing;
 mod panel;
 mod preferences;
 mod quit;
+mod searching;
 mod send;
 mod server_draft;
 mod tabs;
@@ -71,7 +72,11 @@ actions!(
         /// Sends the mail on screen.
         SendMail,
         /// Searches a folder for the picked mails.
-        MoveMails
+        MoveMails,
+        /// Searches every address and folder.
+        SearchMails,
+        /// Looks through the open mail.
+        FindInMail
     ]
 );
 
@@ -309,6 +314,12 @@ impl Shell {
         div()
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::move_picked))
+            .on_action(cx.listener(|this, _: &SearchMails, window, cx| {
+                this.open_search(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FindInMail, window, cx| {
+                this.find_in_mail(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
                 this.open_address(None, window, cx);
             }))

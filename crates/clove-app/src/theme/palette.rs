@@ -145,6 +145,16 @@ impl Palette {
         }
     }
 
+    /// Behind a found word: the color of what stands out, thin enough to read through. The
+    /// one that is stepped to is stronger.
+    #[must_use]
+    pub fn found(&self, stepped_to: bool) -> Rgba {
+        Rgba {
+            a: if stepped_to { 0.6 } else { 0.28 },
+            ..self.important
+        }
+    }
+
     /// The colors an address can have.
     #[must_use]
     pub fn addresses(&self) -> [Rgba; 7] {

@@ -90,3 +90,39 @@ fn debug_output_says_nothing_of_what_was_searched() {
 
     assert!(!written.contains("geheim"), "{written}");
 }
+
+#[test]
+fn a_filter_typed_to_the_end_becomes_a_chip_and_leaves_the_text() {
+    let (chips, rest) = SearchQuery::take_chips("verona hat:anhang von:\"anna keller\" nach:2026");
+
+    assert_eq!(
+        chips,
+        [Chip::Attachment, Chip::Sender("anna keller".to_owned())]
+    );
+    assert_eq!(rest, "verona nach:2026");
+}
+
+#[test]
+fn what_is_still_typed_or_is_no_filter_stays_in_the_text() {
+    for typed in [
+        "von:anna",
+        "von: ",
+        "nach:gestern ",
+        "betreff:\"neue rechnung",
+        "a b ",
+    ] {
+        let (chips, rest) = SearchQuery::take_chips(typed);
+
+        assert!(chips.is_empty(), "{typed}");
+        assert_eq!(rest, typed);
+    }
+}
+
+#[test]
+fn chips_and_typed_words_make_one_query() {
+    let chips = [Chip::Unread, Chip::Recipients("jo".to_owned())];
+
+    let query = SearchQuery::with_chips("verona", &chips);
+
+    assert_eq!(query, SearchQuery::parse("verona ist:ungelesen an:jo"));
+}

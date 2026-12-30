@@ -6,7 +6,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::Arc,
+    sync::{Arc, atomic::AtomicBool},
     thread,
     time::Duration,
 };
@@ -14,6 +14,7 @@ use std::{
 use clove_core::{
     compose::DraftId,
     mail::{Account, AccountId, FolderId, MessageKey},
+    search::SearchQuery,
 };
 use clove_store::MailStore;
 use tokio::{
@@ -29,7 +30,7 @@ use tokio::{
 use crate::{
     ConnectError, Connector, FolderEdit, Proof, Session, SyncError, folder_edit,
     follow::follow,
-    load,
+    load, search,
     send::{DraftUpload, Senders, file, post},
     slots::Slots,
     sweep,
@@ -111,6 +112,8 @@ pub type Loaded = oneshot::Receiver<Result<(), SyncError>>;
 pub type Fetched = oneshot::Receiver<Result<Vec<u8>, SyncError>>;
 /// Brings some files of a mail, or why there are none.
 pub type FetchedFiles = oneshot::Receiver<Result<Vec<Vec<u8>>, SyncError>>;
+/// Brings the mails a server found, or why it was not asked.
+pub type Searched = oneshot::Receiver<Result<Vec<MessageKey>, SyncError>>;
 /// Says once how the upload of a draft went.
 pub type Uploading = oneshot::Receiver<Result<DraftUpload, SyncError>>;
 
@@ -132,6 +135,11 @@ enum Order {
         oneshot::Sender<Result<Vec<u8>, SyncError>>,
     ),
     Folder(AccountId, FolderId, oneshot::Sender<Result<(), SyncError>>),
+    Search(
+        AccountId,
+        (SearchQuery, Arc<AtomicBool>),
+        oneshot::Sender<Result<Vec<MessageKey>, SyncError>>,
+    ),
     Push(AccountId),
     Edit(
         AccountId,
@@ -252,6 +260,20 @@ impl Syncer {
         answer
     }
 
+    /// Has the server of an account look for the words of `query`, also in the mails whose
+    /// content is not on this PC. Setting `stop` says that the answer is not wanted any more.
+    #[must_use]
+    pub fn search(
+        &self,
+        account: AccountId,
+        query: SearchQuery,
+        stop: Arc<AtomicBool>,
+    ) -> Searched {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Search(account, (query, stop), done));
+        answer
+    }
+
     /// Makes, renames or removes a folder. The answer says how it went.
     #[must_use]
     pub fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded {
@@ -318,41 +340,11 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
             Order::Watch(account, proof) => {
                 watch(&surroundings, &senders, &mut watched, *account, proof);
             }
-            Order::Load(id, key, done) => {
-                let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, proof| {
-                    load::content(around, account, proof, key)
-                });
-            }
-            Order::Files(id, which, done) => {
-                let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, proof| {
-                    load::files(around, account, proof, which)
-                });
-            }
-            Order::Whole(id, key, done) => {
-                let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, proof| {
-                    load::whole(around, account, proof, key)
-                });
-            }
-            Order::Folder(id, folder, done) => {
-                let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, proof| {
-                    sweep::check(around, account, proof, folder)
-                });
-            }
             // A change made before the watching started is sent by its first look.
             Order::Push(id) => {
                 if let Some(one) = watched.get(&id) {
                     one.wake.notify_one();
                 }
-            }
-            Order::Edit(id, edit, done) => {
-                let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, proof| {
-                    folder_edit::run(around, account, proof, edit)
-                });
             }
             Order::Send => senders.wake(),
             Order::Upload(draft, done) => senders.upload(draft, done),
@@ -363,7 +355,51 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                     old.task.abort();
                 }
             }
+            asked => beside_watching(&surroundings, &watched, asked),
         }
+    }
+}
+
+/// Does what was asked of one account on a connection beside the one that watches it.
+fn beside_watching(
+    surroundings: &Rc<Surroundings>,
+    watched: &HashMap<AccountId, Watched>,
+    order: Order,
+) {
+    let around = Rc::clone(surroundings);
+    match order {
+        Order::Load(id, key, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                load::content(around, account, proof, key)
+            });
+        }
+        Order::Files(id, which, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                load::files(around, account, proof, which)
+            });
+        }
+        Order::Whole(id, key, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                load::whole(around, account, proof, key)
+            });
+        }
+        Order::Folder(id, folder, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                sweep::check(around, account, proof, folder)
+            });
+        }
+        Order::Search(id, wanted, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                search::run(around, account, proof, wanted)
+            });
+        }
+        Order::Edit(id, edit, done) => {
+            load::beside(watched.get(&id), done, |account, proof| {
+                folder_edit::run(around, account, proof, edit)
+            });
+        }
+        // The others are done where they arrive.
+        _ => {}
     }
 }
 

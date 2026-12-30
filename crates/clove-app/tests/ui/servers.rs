@@ -1,16 +1,20 @@
 //! Mail servers and a password store that exist only inside the test.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, atomic::AtomicBool},
+};
 
 use clove_app::services::Servers;
 use clove_core::{
     compose::DraftId,
     mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
+    search::SearchQuery,
 };
 use clove_sync::{
     ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, FolderEdit, Loaded,
-    LoginError, PendingLogin, Proof, SecretString, SyncError, SyncEvent, SyncState, Tokens,
-    Uploading, VaultError, WebPicture,
+    LoginError, PendingLogin, Proof, Searched, SecretString, SyncError, SyncEvent, SyncState,
+    Tokens, Uploading, VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -98,6 +102,11 @@ pub struct FakeServers {
     pub browser: Mutex<Option<LoginAnswer>>,
     /// Saved logins by user and host: the refresh token of each.
     pub logins: Mutex<HashMap<String, String>>,
+    /// Each account whose server was asked to search.
+    pub searched: Mutex<Vec<i64>>,
+    /// What it finds, or why it fails.
+    pub server_finds: Mutex<Vec<MessageKey>>,
+    pub search_fails: Mutex<Option<SyncError>>,
     /// Where the window that runs listens.
     news: Mutex<Option<EventSender>>,
 }
@@ -242,6 +251,17 @@ impl Servers for FakeServers {
             // Nobody waits after a change.
             let _ = done.send(outcome.map_or(Ok(()), Err));
         }
+        answer
+    }
+
+    fn search(&self, account: AccountId, _: SearchQuery, _: Arc<AtomicBool>) -> Searched {
+        self.searched.lock().unwrap().push(account.0);
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let found = match *self.search_fails.lock().unwrap() {
+            Some(error) => Err(error),
+            None => Ok(self.server_finds.lock().unwrap().clone()),
+        };
+        done.send(found).unwrap();
         answer
     }
 

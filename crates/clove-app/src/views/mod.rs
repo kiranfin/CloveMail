@@ -9,12 +9,13 @@ mod inbox;
 mod move_picker;
 mod outbox;
 mod reader;
+mod search;
 mod shell;
 mod side_panel;
 mod start_page;
 mod sync_status;
 
 pub use shell::{
-    AddAddress, CloseTab, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll, SendMail,
-    Shell, ToggleSidebar,
+    AddAddress, CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply,
+    ReplyAll, SearchMails, SendMail, Shell, ToggleSidebar,
 };

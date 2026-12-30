@@ -15,7 +15,7 @@ use super::{
     menus::{Which, on_shell},
 };
 use crate::{
-    components::{ToolButton, tool_separator},
+    components::{ToolButton, search_button, tool_separator},
     strings,
     views::composer::Composer,
 };
@@ -180,6 +180,26 @@ impl Shell {
         .into_any_element()
     }
 
+    /// The field of an open search, else the button that opens it.
+    fn search_tool(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on_list = self.page == Page::Inbox && !self.composing();
+        let bar = self.inbox.read(cx).search_bar().filter(|_| on_list);
+        if let Some(bar) = bar {
+            return div()
+                .w(px(360.))
+                .min_w(px(180.))
+                .flex_shrink(1.)
+                .child(bar)
+                .into_any_element();
+        }
+        let shell = cx.entity().downgrade();
+        let open = on_shell(&shell, Shell::open_search);
+        let keys = Some(strings::SEARCH_KEYS.into());
+        search_button("search", strings::SEARCH, keys, move |_, window, cx| {
+            open(window, cx);
+        })
+    }
+
     pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity().downgrade();
         let press = on_shell(&shell, |this, _, _| {
@@ -216,10 +236,21 @@ impl Shell {
             )
             .child(
                 div()
-                    .relative()
-                    .capture_any_mouse_down(move |_, window, cx| press(window, cx))
-                    .child(button)
-                    .children(menu),
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(8.))
+                    .flex_1()
+                    .min_w_0()
+                    .child(self.search_tool(cx))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_shrink_0()
+                            .capture_any_mouse_down(move |_, window, cx| press(window, cx))
+                            .child(button)
+                            .children(menu),
+                    ),
             )
             .into_any_element()
     }

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
-use super::{Shell, ToggleSidebar};
+use super::{FindInMail, SearchMails, Shell, ToggleSidebar};
 use crate::{
     components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
     strings,
@@ -192,7 +192,18 @@ impl Shell {
             let item = MenuItem::new(label.get(), pick).checked(self.settings.undo == undo);
             MenuLine::Item(item)
         });
+        let search = MenuItem::new(strings::SEARCH, |window, cx| {
+            window.dispatch_action(Box::new(SearchMails), cx);
+        })
+        .shortcut(Some(strings::SEARCH_KEYS.into()));
+        let find = MenuItem::new(strings::FIND_IN_MAIL, |window, cx| {
+            window.dispatch_action(Box::new(FindInMail), cx);
+        })
+        .shortcut(Some(strings::FIND_KEYS.into()));
         vec![
+            MenuLine::Item(search),
+            MenuLine::Item(find),
+            MenuLine::Separator,
             MenuLine::Item(sidebar),
             MenuLine::Item(motion),
             MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),

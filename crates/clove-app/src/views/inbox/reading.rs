@@ -2,12 +2,19 @@
 
 use std::{collections::HashMap, path::Path, time::Duration};
 
-use clove_core::mail::{AccountId, FolderId};
+use clove_core::{
+    mail::{AccountId, FolderId, MessageKey},
+    search::SearchQuery,
+};
 use clove_store::{Folder, ListedMail, MailStore};
 use clove_sync::{ConnectError, SyncError};
 use gpui_kit::{AppContext as _, Context};
+use std::sync::{Arc, atomic::AtomicBool};
 
-use super::{Check, FolderPlace, Inbox, Load};
+use super::{Check, FolderPlace, Inbox, Load, search::Hit};
+
+/// How many results of a search are listed.
+pub(super) const FOUND_SHOWN: usize = 200;
 
 /// The least time between two reads, as a first sync has news for every mail.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -18,15 +25,44 @@ pub(super) struct Read {
     unread: HashMap<AccountId, usize>,
     folders: HashMap<AccountId, Vec<Folder>>,
     folder_unread: HashMap<FolderId, usize>,
+    /// What a search knows of its mails, and how many fit.
+    found: Option<(HashMap<MessageKey, Hit>, usize)>,
 }
 
-/// The mails of `folder`, or of the inboxes without one, and what the side panel shows.
-fn read(database: &Path, folder: Option<FolderId>) -> clove_store::Result<Read> {
+/// Which mails are listed.
+enum Wanted {
+    Inboxes,
+    Folder(FolderId),
+    Search(SearchQuery, Vec<MessageKey>, Arc<AtomicBool>),
+}
+
+/// The mails that are wanted, and for a search what else is known of them.
+type Mails = (Vec<ListedMail>, Option<(HashMap<MessageKey, Hit>, usize)>);
+
+fn mails(store: &MailStore, wanted: &Wanted) -> clove_store::Result<Mails> {
+    Ok(match wanted {
+        Wanted::Inboxes => (store.inbox()?, None),
+        Wanted::Folder(folder) => (store.folder_mails(*folder)?, None),
+        Wanted::Search(query, also, stop) => {
+            let found = store.search_with(query, also, FOUND_SHOWN, stop)?;
+            let hits = found.mails.iter().map(|one| {
+                let hit = Hit {
+                    folder: one.folder,
+                    has_attachments: one.has_attachments,
+                };
+                (one.mail.key, hit)
+            });
+            let hits = hits.collect();
+            let mails = found.mails.into_iter().map(|one| one.mail).collect();
+            (mails, Some((hits, found.total)))
+        }
+    })
+}
+
+/// The mails that are wanted, and what the side panel shows.
+fn read(database: &Path, wanted: &Wanted) -> clove_store::Result<Read> {
     let store = MailStore::open(database)?;
-    let mails = match folder {
-        Some(folder) => store.folder_mails(folder)?,
-        None => store.inbox()?,
-    };
+    let (mails, found) = mails(&store, wanted)?;
     let mut folders = HashMap::new();
     for account in store.accounts()? {
         folders.insert(account.id, store.folders(account.id)?);
@@ -36,6 +72,7 @@ fn read(database: &Path, folder: Option<FolderId>) -> clove_store::Result<Read> 
         unread: store.unread()?.into_iter().collect(),
         folders,
         folder_unread: store.folder_unread()?.into_iter().collect(),
+        found,
     })
 }
 
@@ -59,10 +96,10 @@ impl Inbox {
         self.reading = true;
         self.stale = false;
         let (database, changes, turn) = (self.database.clone(), self.changes, self.turn);
-        let folder = self.place.folder().map(|folder| folder.id);
+        let wanted = self.wanted();
         cx.spawn(async move |inbox, cx| {
             let found = cx
-                .background_spawn(async move { read(&database, folder) })
+                .background_spawn(async move { read(&database, &wanted) })
                 .await;
             // The window is closing if the inbox is gone; then there is nothing to do.
             let taken = inbox.update(cx, |this, cx| {
@@ -93,6 +130,17 @@ impl Inbox {
         .detach();
     }
 
+    fn wanted(&self) -> Wanted {
+        if let Some(search) = &self.search {
+            let stop = Arc::clone(&search.stop);
+            return Wanted::Search(search.query.clone(), search.also.clone(), stop);
+        }
+        match self.place.folder() {
+            Some(folder) => Wanted::Folder(folder.id),
+            None => Wanted::Inboxes,
+        }
+    }
+
     fn take(&mut self, found: clove_store::Result<Read>, cx: &mut Context<Self>) {
         match found {
             Ok(found) => {
@@ -100,6 +148,12 @@ impl Inbox {
                 self.unread = found.unread;
                 self.folders = found.folders;
                 self.folder_unread = found.folder_unread;
+                if let Some(search) = &mut self.search
+                    && let Some((hits, total)) = found.found
+                {
+                    search.hits = hits;
+                    search.total = (!search.query.is_empty()).then_some(total);
+                }
                 if matches!(self.check, Some(Check::Landing)) {
                     self.check = None;
                 }
@@ -108,7 +162,8 @@ impl Inbox {
             Err(error) => {
                 tracing::warn!(%error, "the mails cannot be read");
                 // What was read before stays on screen.
-                if !matches!(self.load, Load::Ready(_)) {
+                // What an earlier search found would pass for the answer.
+                if !matches!(self.load, Load::Ready(_)) || self.search.is_some() {
                     self.load = Load::Failed;
                 }
             }

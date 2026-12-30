@@ -14,6 +14,7 @@ mod pass;
 mod proof;
 mod push;
 mod read;
+mod search;
 mod send;
 mod slots;
 mod sweep;
@@ -43,6 +44,6 @@ pub use vault::Vault;
 pub use web::{WebPicture, web_pictures};
 pub(crate) use worker::Surroundings;
 pub use worker::{
-    EventSender, Events, Fetched, FetchedFiles, Loaded, SyncEvent, SyncState, Syncer, Uploading,
-    events,
+    EventSender, Events, Fetched, FetchedFiles, Loaded, Searched, SyncEvent, SyncState, Syncer,
+    Uploading, events,
 };

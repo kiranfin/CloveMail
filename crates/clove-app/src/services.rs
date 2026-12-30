@@ -4,17 +4,18 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
 };
 
 use clove_core::{
     compose::DraftId,
     mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
+    search::SearchQuery,
 };
 use clove_sync::{
     ConnectError, Connector, Events, Fetched, FetchedFiles, FolderEdit, Loaded, LoginError,
-    PendingLogin, Proof, Provider, SecretString, Syncer, TokenKeeper, Tokens, Uploading, Vault,
-    VaultError, WebPicture,
+    PendingLogin, Proof, Provider, Searched, SecretString, Syncer, TokenKeeper, Tokens, Uploading,
+    Vault, VaultError, WebPicture,
 };
 
 /// How Microsoft knows the app. Put in at build time; a build without it offers no
@@ -114,6 +115,10 @@ pub trait Servers: Send + Sync {
 
     /// Looks at one folder of a watched account now.
     fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded;
+
+    /// Has the server of a watched account look for the words of `query`, until `stop` is
+    /// set.
+    fn search(&self, account: AccountId, query: SearchQuery, stop: Arc<AtomicBool>) -> Searched;
 
     /// Makes, renames or removes a folder of a watched account.
     fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded;
@@ -276,6 +281,10 @@ impl Servers for Live {
 
     fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded {
         self.syncer.check_folder(account, folder)
+    }
+
+    fn search(&self, account: AccountId, query: SearchQuery, stop: Arc<AtomicBool>) -> Searched {
+        self.syncer.search(account, query, stop)
     }
 
     fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded {

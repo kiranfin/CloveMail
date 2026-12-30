@@ -96,8 +96,8 @@ impl Inbox {
         }
         self.send(&outcome.accounts);
         // The watching sends what waits for the inbox, sent mails and drafts only.
-        if let Some(folder) = self.place.folder().filter(|folder| folder.unwatched()) {
-            drop(self.servers.check_folder(folder.account, folder.id));
+        for (account, folder) in self.unwatched_of(keys) {
+            drop(self.servers.check_folder(account, folder));
         }
         self.changes += 1;
         for (key, seen) in outcome.marked {
@@ -125,6 +125,10 @@ impl Inbox {
             return;
         };
         mail.seen = seen;
+        // A result lies in any folder; the next read counts them.
+        if self.search.is_some() {
+            return;
+        }
         let count = match self.place.folder() {
             Some(folder) => self.folder_unread.entry(folder.id).or_default(),
             None => self.unread.entry(mail.account).or_default(),
@@ -139,7 +143,8 @@ impl Inbox {
     /// Takes moved mails off the list. If the one the keys are on goes, the next one that
     /// stays is picked, or the one above at the end.
     fn take_away(&mut self, keys: &[MessageKey]) {
-        if keys.is_empty() {
+        // A mail that moved is still found, so it stays.
+        if keys.is_empty() || self.search.is_some() {
             return;
         }
         for &key in keys {

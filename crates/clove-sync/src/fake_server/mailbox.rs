@@ -215,6 +215,8 @@ impl Inbox {
                 .filter(|m| !m.deleted && m.raw.contains(id));
             let uids: Vec<_> = found.map(|m| format!(" {}", m.uid)).collect();
             answer.extend(format!("* SEARCH{}\r\n", uids.concat()).bytes());
+        } else if command.starts_with("UID SEARCH ") {
+            answer.extend(self.search(command).bytes());
         } else if let Some(asked) = command.strip_prefix("UID FETCH ") {
             let (set, items) = asked.split_once(' ').unwrap();
             self.fetch(set, items, &mut answer);
@@ -225,6 +227,23 @@ impl Inbox {
         let code = std::mem::take(&mut self.code);
         answer.extend(format!("{tag} OK {code}done\r\n").bytes());
         answer
+    }
+
+    /// The mails that hold every quoted word somewhere, which is all a test needs of a
+    /// search by the server.
+    fn search(&self, command: &str) -> String {
+        let words: Vec<String> = command
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_lowercase)
+            .collect();
+        let found = self.mails.iter().filter(|mail| {
+            let raw = mail.raw.to_lowercase();
+            !mail.deleted && words.iter().all(|word| raw.contains(word))
+        });
+        let uids: Vec<_> = found.map(|mail| format!(" {}", mail.uid)).collect();
+        format!("* SEARCH{}\r\n", uids.concat())
     }
 
     /// Takes a mail to another folder, and names its number there where the server can.

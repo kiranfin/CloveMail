@@ -3,6 +3,7 @@
 //! never make it stop.
 
 mod actions;
+mod chips;
 mod date;
 mod drag;
 mod keys;
@@ -10,6 +11,8 @@ mod list;
 mod menu;
 mod place;
 mod reading;
+mod results;
+mod search;
 mod selection;
 mod states;
 mod undo;
@@ -85,6 +88,8 @@ pub(crate) struct Inbox {
     focus: FocusHandle,
     /// Where the picked mail is read.
     reader: Entity<Reader>,
+    /// The search, while it is open.
+    search: Option<search::Search>,
     /// The menu of a row, while it is open.
     menu: Option<OpenMenu>,
     /// How many changes the user made, so that a read from before one is not taken.
@@ -107,6 +112,7 @@ impl Inbox {
         .detach();
         Self {
             reader,
+            search: None,
             servers,
             menu: None,
             changes: 0,
@@ -153,8 +159,14 @@ impl Inbox {
     /// already.
     pub(crate) fn show(&mut self, place: Place, cx: &mut Context<Self>) {
         if self.place != place {
-            let folder = |place: &Place| place.folder().map(|folder| folder.id);
-            let other_mails = folder(&self.place) != folder(&place);
+            let mails = |place: &Place| {
+                let folder = place.folder().map(|folder| folder.id);
+                (folder, matches!(place, Place::Search))
+            };
+            let other_mails = mails(&self.place) != mails(&place);
+            if place != Place::Search {
+                self.end_search(cx);
+            }
             self.place = place;
             self.selection.only(None);
             self.check = None;
@@ -238,6 +250,12 @@ impl Inbox {
         let listed = self.listed_keys();
         self.selection.keep(&listed);
         self.open_picked(cx);
+    }
+
+    /// Opens the field that looks through the open mail.
+    pub(crate) fn find_in_mail(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        self.reader
+            .update(cx, |reader, cx| reader.open_find(window, cx));
     }
 
     /// Has the reader show what is picked, or nothing while several are.

@@ -19,11 +19,16 @@ pub(crate) struct FolderPlace {
 impl FolderPlace {
     /// Whether nothing keeps it up to date while it is not looked at.
     pub(crate) fn unwatched(&self) -> bool {
-        !matches!(
-            self.role,
-            Some(FolderRole::Inbox | FolderRole::Sent | FolderRole::Drafts)
-        )
+        unwatched(self.role)
     }
+}
+
+/// The same for any folder with this use.
+pub(super) fn unwatched(role: Option<FolderRole>) -> bool {
+    !matches!(
+        role,
+        Some(FolderRole::Inbox | FolderRole::Sent | FolderRole::Drafts)
+    )
 }
 
 /// What is listed.
@@ -36,13 +41,15 @@ pub(crate) enum Place {
     Address(AccountId),
     /// One folder of an address.
     Folder(FolderPlace),
+    /// What the search finds.
+    Search,
 }
 
 impl Place {
     /// The address it belongs to.
     pub(crate) fn account(&self) -> Option<AccountId> {
         match self {
-            Self::All => None,
+            Self::All | Self::Search => None,
             Self::Address(account) => Some(*account),
             Self::Folder(folder) => Some(folder.account),
         }

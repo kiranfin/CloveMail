@@ -1,16 +1,32 @@
 //! Running text with its looks and links.
 
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use clove_core::mail_html::{Align, Marks, Paragraph};
 use gpui_kit::{
-    AnyElement, Div, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText,
+    AnyElement, App, Div, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText,
     IntoElement as _, ParentElement as _, SharedString, StrikethroughStyle, Styled as _,
-    StyledText, UnderlineStyle, base::TextSelection, div, px, relative,
+    StyledText, UnderlineStyle, Window, base::TextSelection, combine_highlights, div, px, relative,
 };
 
 use super::{Painter, aligned, rgba, selectable::Selectable};
-use crate::components::icon::hint;
+use crate::components::{Finding, icon::hint, marked::mark};
+
+/// Brings a height in the window into view, for the match that is stepped to.
+pub type Reveal = Rc<dyn Fn(gpui_kit::Pixels, &mut Window, &mut App)>;
+
+/// What is marked in a mail.
+#[derive(Clone, Default)]
+pub struct InMail {
+    /// The words and where they may begin.
+    pub finding: Finding,
+    /// How many matches stand above the text, such as those in the subject.
+    pub before: usize,
+    /// The match that is stepped to, counted from the first above the text.
+    pub current: Option<usize>,
+    /// Called with the place of that match while it has to be brought into view.
+    pub reveal: Option<Reveal>,
+}
 
 /// Heights of headings 1 to 6, in pixels.
 const HEADINGS: [f32; 6] = [24., 20., 17., 15., 14., 13.];
@@ -82,8 +98,29 @@ impl Painter {
         placed(element, paragraph.align, linked, text)
     }
 
+    /// The looks with the found words marked, and where the one stepped to begins.
+    fn with_found(&mut self, runs: &mut Runs) -> Option<usize> {
+        let ranges = self.found.finding.in_text(&runs.text);
+        let mut stepped = None;
+        let mut marks = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            let current = self.found.current == Some(self.met);
+            if current {
+                stepped = Some(range.start);
+            }
+            marks.push((range, mark(self.paper.found(current))));
+            self.met += 1;
+        }
+        if !marks.is_empty() {
+            let looks = std::mem::take(&mut runs.looks);
+            runs.looks = combine_highlights(looks, marks).collect();
+        }
+        stepped
+    }
+
     /// The text with its links, to be marked and copied.
-    fn marked(&mut self, runs: Runs) -> Selectable {
+    fn marked(&mut self, mut runs: Runs) -> Selectable {
+        let stepped = self.with_found(&mut runs);
         let words = SharedString::from(runs.text);
         let styled = StyledText::new(words.clone()).with_highlights(runs.looks);
         let layout = styled.layout().clone();
@@ -105,7 +142,11 @@ impl Painter {
             });
         let order = u64::try_from(number).unwrap_or(u64::MAX);
         let color = self.paper.selection.into();
-        Selectable::new(id, (words, layout), text, order, color)
+        let selectable = Selectable::new(id, (words, layout), text, order, color);
+        match (stepped, self.found.reveal.clone()) {
+            (Some(at), Some(reveal)) => selectable.revealing(at, reveal),
+            _ => selectable,
+        }
     }
 }
 

@@ -8,7 +8,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::{DragChip, shown::shown, spoken::spoken};
+use super::{DragChip, Finding, icon::icon, marked::marked, shown::shown, spoken::spoken};
 use crate::theme::{self, Palette};
 
 /// Height of every row, so that a long list only has to draw what is on screen.
@@ -43,6 +43,10 @@ pub struct MailRow {
     /// Said in front of the rest while the mail is unread.
     unread: Option<SharedString>,
     selected: bool,
+    /// The words marked in the sender and in the subject.
+    marks: (Finding, Finding),
+    /// Said for the sign of a mail with files.
+    files: Option<SharedString>,
     /// Whether the keys of the list are on it.
     cursor: bool,
     on_click: ClickHandler,
@@ -65,6 +69,8 @@ impl MailRow {
             unread: None,
             selected: false,
             cursor: false,
+            marks: (Finding::default(), Finding::default()),
+            files: None,
             on_click: Box::new(on_click),
             on_menu: None,
             carry: None,
@@ -85,6 +91,20 @@ impl MailRow {
     #[must_use]
     pub fn unread(mut self, unread: bool, word: impl Into<SharedString>) -> Self {
         self.unread = unread.then(|| word.into());
+        self
+    }
+
+    /// Marks found words in the sender and in the subject.
+    #[must_use]
+    pub fn found(mut self, sender: Finding, subject: Finding) -> Self {
+        self.marks = (sender, subject);
+        self
+    }
+
+    /// Shows the sign of a mail with files; `word` is what a screen reader says for it.
+    #[must_use]
+    pub fn files(mut self, files: bool, word: impl Into<SharedString>) -> Self {
+        self.files = files.then(|| word.into());
         self
     }
 
@@ -111,8 +131,13 @@ impl MailRow {
 }
 
 /// One of the two lines: the text, which gives way, and a short note at the right.
-fn line(left: SharedString, right: SharedString) -> (Div, Div) {
-    let left = div().flex_1().min_w_0().truncate().child(left);
+fn line(left: SharedString, found: &Finding, mark: Rgba, right: SharedString) -> (Div, Div) {
+    let ranges = found.in_text(&left);
+    let left = div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .child(marked(left, ranges, mark));
     let right = div()
         .flex_shrink_0()
         .max_w(px(120.))
@@ -121,24 +146,38 @@ fn line(left: SharedString, right: SharedString) -> (Div, Div) {
     (left, right)
 }
 
+/// What a row says besides its lines.
+struct Extras {
+    unread: Option<SharedString>,
+    marks: (Finding, Finding),
+    files: Option<SharedString>,
+}
+
 /// The two lines of a row, and the sentence a screen reader says for them.
-fn text(lines: MailLines, unread: Option<&str>, c: &Palette) -> (Div, SharedString) {
+fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
     let sender = shown(lines.sender);
     let subject = shown(lines.subject);
     let address = shown(lines.address);
     let said = spoken([
-        unread.unwrap_or_default(),
+        extras.unread.as_deref().unwrap_or_default(),
         &sender,
         &subject,
         &lines.date,
         &address,
+        extras.files.as_deref().unwrap_or_default(),
     ]);
-    let (name, date) = line(sender, lines.date);
-    let (title, place) = line(subject, address);
-    let name = name.when(unread.is_some(), |this| {
+    let mark = c.found(false);
+    let (name, date) = line(sender, &extras.marks.0, mark, lines.date);
+    let (title, place) = line(subject, &extras.marks.1, mark, address);
+    let name = name.when(extras.unread.is_some(), |this| {
         this.font_weight(FontWeight::SEMIBOLD)
     });
-    let first = div().flex().gap(px(8.)).child(name);
+    let clip = extras
+        .files
+        .is_some()
+        .then(|| icon("clip", c.muted).size(px(13.)));
+    let first = div().flex().items_center().gap(px(8.)).child(name);
+    let first = first.children(clip);
     let second = div()
         .flex()
         .gap(px(8.))
@@ -181,7 +220,12 @@ impl RenderOnce for MailRow {
         let (c, radius) = (theme.colors.clone(), theme.radii.row);
         let selected = self.selected;
         let dot = dot(self.unread.is_some(), &c);
-        let (text, said) = text(self.lines, self.unread.as_deref(), &c);
+        let extras = Extras {
+            unread: self.unread,
+            marks: self.marks,
+            files: self.files,
+        };
+        let (text, said) = text(self.lines, &extras, &c);
         let ring = if self.cursor {
             c.accent.into()
         } else {

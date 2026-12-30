@@ -177,7 +177,7 @@ fn loading(cx: &App) -> AnyElement {
     )
 }
 
-fn no_address(cx: &App) -> AnyElement {
+pub(super) fn no_address(cx: &App) -> AnyElement {
     let add = ActionButton::new("inbox-add", strings::ADD_ADDRESS, ButtonKind::Primary)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(AddAddress), cx));
     let details = [strings::NO_ADDRESS_DETAIL.into()];

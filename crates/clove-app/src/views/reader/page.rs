@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use clove_core::mail::Account;
+use clove_core::{mail::Account, shown_line};
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Window, base::TestSupportExt as _, div, px,
@@ -13,8 +13,8 @@ use jiff::ZonedDateTime;
 use super::{Opened, Reader, State, Web};
 use crate::{
     components::{
-        ActionButton, ButtonKind, Link, MailView, Scrolled, TextButton, address_mark, avatar,
-        banner, icon, said, state_screen,
+        ActionButton, ButtonKind, InMail, Link, MailView, Scrolled, TextButton, address_mark,
+        avatar, banner, icon, marked_each, said, state_screen, told,
     },
     strings, theme,
     views::inbox::long_date,
@@ -90,7 +90,7 @@ fn web_line(opened: &Opened, cx: &mut Context<Reader>) -> Option<AnyElement> {
 }
 
 /// The mail itself.
-fn body(opened: &Opened, cx: &Context<Reader>) -> AnyElement {
+fn body(opened: &Opened, found: InMail, cx: &Context<Reader>) -> AnyElement {
     if opened.document.blocks.is_empty() {
         let muted = theme::current(cx).colors.muted;
         return said(strings::NO_TEXT.get())
@@ -98,6 +98,7 @@ fn body(opened: &Opened, cx: &Context<Reader>) -> AnyElement {
             .into_any_element();
     }
     let view = MailView::new(Rc::clone(&opened.document), Rc::clone(&opened.attached));
+    let view = view.found(found);
     if opened.letter.html.is_some() {
         view.into_any_element()
     } else {
@@ -106,8 +107,29 @@ fn body(opened: &Opened, cx: &Context<Reader>) -> AnyElement {
 }
 
 impl Reader {
-    fn page(&self, opened: &Opened, account: &Account, cx: &mut Context<Self>) -> AnyElement {
+    /// The subject, with the words that are looked for.
+    fn subject(&self, opened: &Opened, cx: &Context<Self>) -> AnyElement {
         let subject = or(&opened.letter.subject, strings::NO_SUBJECT);
+        let (finding, current) = self.subject_marks(cx);
+        // The same cleaning as `said` does, so that the places fit.
+        let subject = SharedString::from(shown_line(&subject).into_owned());
+        let ranges = finding.in_text(&subject);
+        let text = if ranges.is_empty() {
+            said(subject)
+        } else {
+            let colors = &theme::current(cx).colors;
+            let looks = ranges.into_iter().enumerate();
+            let looks = looks.map(|(at, range)| (range, colors.found(current == Some(at))));
+            let id = gpui_kit::ElementId::Name("reader-subject".into());
+            told(div().id(id), subject.clone()).child(marked_each(subject, looks.collect()))
+        };
+        text.text_size(px(19.))
+            .line_height(px(26.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .into_any_element()
+    }
+
+    fn page(&self, opened: &Opened, account: &Account, cx: &mut Context<Self>) -> AnyElement {
         let original = opened.letter.html.is_some().then(|| {
             let open = cx.listener(|this: &mut Self, _, _, cx| this.open_original(cx));
             let text = strings::OPEN_ORIGINAL.get();
@@ -125,16 +147,11 @@ impl Reader {
             .flex_col()
             .gap(px(14.))
             .p(px(20.))
-            .child(
-                said(subject)
-                    .text_size(px(19.))
-                    .line_height(px(26.))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
+            .child(self.subject(opened, cx))
             .child(people(opened, account, cx))
             .children(web_line(opened, cx))
             .children(trouble)
-            .child(body(opened, cx))
+            .child(body(opened, self.text_marks(opened, cx), cx))
             .children(self.saving_line(cx))
             .child(
                 div()
@@ -155,7 +172,8 @@ impl Reader {
                 let page = self.page(opened, account, cx);
                 // A place of its own for each mail, so that every one starts at its top.
                 let number = u64::try_from(key.0).unwrap_or_default();
-                Scrolled::column(("reader-scroll", number), div().child(page))
+                let id = ("reader-scroll", number);
+                Scrolled::tracked(id, div().child(page), &self.scroll)
                     .flex_1()
                     .min_h_0()
                     .into_any_element()
@@ -186,6 +204,7 @@ impl Reader {
 impl Render for Reader {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = self.content(cx);
+        let find = self.find_bar(cx);
         let theme = theme::current(cx);
         div()
             .id("reader")
@@ -195,6 +214,7 @@ impl Render for Reader {
             .overflow_hidden()
             .rounded(px(theme.radii.panel))
             .bg(theme.colors.panel)
+            .children(find)
             .child(content)
     }
 }

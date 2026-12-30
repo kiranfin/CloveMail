@@ -30,11 +30,18 @@ a copy of before kept beside it (database version 10).
   them cannot be deleted.
 - "Verwenden als" in the menu of a folder says which one is for drafts, sent mails, the archive,
   spam or the trash, if the server got it wrong.
-- Search over every folder of every address, not yet in the app: by the beginning of words,
-  whatever the accents, with filters typed in German or English (`von:`, `an:`, `betreff:`,
-  `hat:anhang`, `ist:ungelesen`, `ordner:`, `nach:`, `vor:`). A mail in several folders is found
-  once. With 100,000 made up mails an answer takes under 100 ms
-  (`cargo run --release -p clove-store --example search_speed`).
+- Search over every folder of every address, with `Ctrl+K` or the field in the toolbar. Results
+  come while typing and the found words are marked. It finds by the beginning of words, whatever
+  the accents, and a mail in several folders is listed once. With 100,000 made up mails an answer
+  takes under 100 ms (`cargo run --release -p clove-store --example search_speed`).
+- Filters are chips above the results ("Von", "An", "Mit Anhang", "Zeitraum", "Ordner",
+  "Ungelesen") and can be typed in German or English (`von:`, `an:`, `betreff:`, `hat:anhang`,
+  `ist:ungelesen`, `ordner:`, `nach:`, `vor:`).
+- "Auch auf dem Server suchen" also finds in the texts older than 90 days, which are not on this
+  PC. What you search for is neither saved nor logged.
+- `Ctrl+F` looks through the open mail. `Enter` and `Shift+Enter` step through the matches and
+  `Esc` closes.
+- Fixed: a mail longer than the window could not be scrolled.
 
 ## 0.4.0
 

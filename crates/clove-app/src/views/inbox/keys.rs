@@ -26,12 +26,18 @@ fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
 
 impl Inbox {
     /// The keys that do something with the selection as a whole. `false` for any other.
-    fn on_selection_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+    fn on_selection_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let held = event.keystroke.modifiers;
         match event.keystroke.key.as_str() {
             "a" if held.control => self.select_all(cx),
             "z" if held.control => self.take_back_move(cx),
             "escape" if !self.selection.marked.is_empty() => self.clear_selection(cx),
+            "escape" if self.search.is_some() => self.close_search(window, cx),
             _ => return false,
         }
         true
@@ -51,9 +57,16 @@ impl Inbox {
         true
     }
 
-    pub(super) fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // A key that is held must not sweep the list away.
-        if !event.is_held && (self.on_action_key(event, cx) || self.on_selection_key(event, cx)) {
+        if !event.is_held
+            && (self.on_action_key(event, cx) || self.on_selection_key(event, window, cx))
+        {
             cx.stop_propagation();
             return;
         }
