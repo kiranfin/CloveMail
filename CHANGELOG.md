@@ -2,7 +2,7 @@
 
 ## 0.4.0
 
-Microsoft login, in work.
+Microsoft login. A database of 0.3.0 is upgraded, with a copy of before kept beside it.
 
 - Outlook, Hotmail, Live and MSN addresses sign in through the browser. For other domains, such as
   those of universities, "Sign in with Microsoft" stands next to the password. A build without

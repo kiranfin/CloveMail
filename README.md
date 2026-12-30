@@ -6,12 +6,15 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.3.0 receives, reads, writes and sends mail for addresses that log in with
-a password.
+**Early days.** Version 0.4.0 receives, reads, writes and sends mail for addresses that log in with
+a password or through Microsoft.
 
 ## What works
 
 - IMAP addresses with a password or app password: GMX, Web.de, Gmail, your own domain.
+- Outlook, Hotmail, Live, MSN and Microsoft 365 addresses sign in through the browser, so their
+  password is never typed into Clove Mail. Universities and companies can block this.
+- Where Microsoft's server for sending refuses an address, it sends through Microsoft Graph.
 - One inbox for all of them, kept up to date in the background.
 - A reader for HTML and plain text mails. Pictures from the web stay blocked until you click.
 - Mark as read or unread, archive, delete into the server's trash.
@@ -20,13 +23,17 @@ a password.
 - Attachments in both directions. Programs and scripts you receive are only saved, never opened.
 - Drafts that survive a crash and go to the server, a few seconds to take a sent mail back, and
   an outbox that never sends a mail twice by itself.
-- Passwords in the Windows Credential Manager.
+- Passwords and login tokens in the Windows Credential Manager.
 
 ## Planned
 
-- Outlook, Hotmail and Google sign-in.
 - A start page that shows what matters today, decided by rules on your PC.
 - Folders, rules per address and search.
+
+## Outlook.com
+
+IMAP is switched off there at first. Turn it on in Outlook.com under Settings, Mail, Forwarding and
+IMAP before you add the address.
 
 ## Sending from your own domain
 
@@ -42,6 +49,9 @@ You need Windows 11 and [rustup](https://rustup.rs/). The toolchain comes from
 ```powershell
 cargo run -p clove-app
 ```
+
+The Microsoft login needs the client id of an app registered with Microsoft, given at build time as
+`CLOVE_MS_CLIENT_ID`. A build without it has no such login.
 
 Every component in every state:
 
