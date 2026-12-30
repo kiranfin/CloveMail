@@ -1,6 +1,7 @@
 //! What the list of mails shows: the inboxes, the inbox of one address, or one folder.
 
-use clove_core::mail::{AccountId, Action, FolderId, FolderRole, clean_name};
+use clove_core::mail::{AccountId, Action, FolderId, FolderRole, clean_name, decode_folder_name};
+use clove_store::Folder;
 use gpui_kit::SharedString;
 
 use crate::strings;
@@ -77,6 +78,18 @@ pub(crate) fn folder_label(role: Option<FolderRole>, name: &str) -> SharedString
         Some(FolderRole::Trash) => strings::FOLDER_TRASH.into(),
         None => clean_name(name).into(),
     }
+}
+
+/// The last level of the name of a folder, as a person reads it. Not cleaned yet.
+pub(super) fn last_level(folder: &Folder) -> String {
+    let by = folder.delimiter.as_deref().filter(|by| !by.is_empty());
+    let last = by.and_then(|by| folder.name.rsplit(by).find(|level| !level.is_empty()));
+    decode_folder_name(last.unwrap_or(&folder.name))
+}
+
+/// What a folder of the store is called.
+pub(crate) fn folder_title(folder: &Folder) -> SharedString {
+    folder_label(folder.role, &last_level(folder))
 }
 
 /// The sign of a folder.

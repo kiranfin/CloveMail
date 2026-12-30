@@ -60,9 +60,11 @@ pub(super) async fn remove_discarded(
         let Some((account, proof)) = senders.of(discarded.account) else {
             continue;
         };
+        let chosen = MailStore::open(around.database())?
+            .chosen_folder(discarded.account, FolderRole::Drafts)?;
         let removed = async {
             let mut session = around.session(&account, &proof).await?;
-            remove_copy(&mut session, discarded.copy).await?;
+            remove_copy(&mut session, discarded.copy, chosen).await?;
             if let Err(error) = session.logout().await {
                 tracing::info!(%error, "no goodbye from the server");
             }
@@ -136,8 +138,9 @@ async fn settle(
         remove_draft(&mut session, &mut store, account.id, id).await?;
         return finish(session, &mut store, id).await;
     }
+    let chosen = store.chosen_folder(account.id, FolderRole::Sent)?;
     let sent = Targets::default()
-        .name(&mut session, FolderRole::Sent)
+        .name(&mut session, chosen, FolderRole::Sent)
         .await?;
     let longer = match store.files_sent(account.id)? {
         Some(true) => KNOWN_TO_FILE,
@@ -192,7 +195,8 @@ async fn remove_draft(
     id: DraftId,
 ) -> Result<(), SyncError> {
     if let Some(old) = store.server_draft(id)? {
-        remove_copy(session, old).await?;
+        let chosen = store.chosen_folder(account, FolderRole::Drafts)?;
+        remove_copy(session, old, chosen).await?;
         store.forget_listed(account, old)?;
         store.set_server_draft(id, None)?;
     }

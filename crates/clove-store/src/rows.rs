@@ -79,6 +79,7 @@ pub(crate) const fn action_number(action: Action) -> u8 {
         Action::SetSeen(true) => 1,
         Action::Archive => 2,
         Action::Trash => 3,
+        Action::MoveTo(_) => 4,
     }
 }
 

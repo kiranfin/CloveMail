@@ -43,6 +43,11 @@ pub const GLYPHS: &[(&str, &str, &str)] = &[
     ),
     ("folder", "M3 5h5l1.5 2H17v9H3z", "M3 10h14"),
     (
+        "move",
+        "M3 5h5l1.5 2H17v9H3z",
+        "M7 11.5h6M10.5 9l2.5 2.5-2.5 2.5",
+    ),
+    (
         "receipt",
         "M5 3h10v14l-2.5-1.5L10 17l-2.5-1.5L5 17z",
         "M7.5 7h5M7.5 10h5",

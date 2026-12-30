@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, SharedString,
+    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
     prelude::FluentBuilder as _, px,
 };
@@ -18,6 +18,8 @@ use crate::{
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
+/// Makes the entry a place where something dragged can be let go.
+type Landing = Box<dyn FnOnce(Button, Rgba) -> Button>;
 
 /// How far each level below an address is set in, and the first one.
 const FIRST_LEVEL: f32 = 28.;
@@ -50,6 +52,7 @@ pub struct NavEntry {
     listed: Option<bool>,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
+    landing: Option<Landing>,
 }
 
 impl NavEntry {
@@ -73,6 +76,7 @@ impl NavEntry {
             listed: None,
             on_click: Box::new(on_click),
             on_menu: None,
+            landing: None,
         }
     }
 
@@ -104,6 +108,22 @@ impl NavEntry {
         on_menu: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_menu = Some(Box::new(on_menu));
+        self
+    }
+
+    /// Takes a dragged `T` that `accepts` says yes to.
+    #[must_use]
+    pub fn takes<T: 'static>(
+        mut self,
+        accepts: impl Fn(&T) -> bool + 'static,
+        on_drop: impl Fn(&T, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.landing = Some(Box::new(move |entry: Button, ring: Rgba| {
+            entry
+                .can_drop(move |value, _, _| value.downcast_ref::<T>().is_some_and(&accepts))
+                .drag_over::<T>(move |style, _, _, _| style.border_color(ring))
+                .on_drop(on_drop)
+        }));
         self
     }
 
@@ -231,6 +251,7 @@ impl RenderOnce for NavEntry {
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
+            .when_some(self.landing, |entry, landing| landing(entry, c.accent))
             .child(sign)
             .when(!narrow, |this| {
                 this.child(div().flex_1().min_w_0().truncate().child(self.label))

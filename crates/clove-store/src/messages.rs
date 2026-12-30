@@ -10,6 +10,7 @@ use crate::{
     actions::waiting,
     contacts,
     index::reindex,
+    moves,
     rows::{joined, role_number, split},
 };
 
@@ -33,7 +34,7 @@ fn message(row: &Row) -> rusqlite::Result<Message> {
         key: MessageKey(row.get("id")?),
         account: AccountId(row.get("account")?),
         folder: FolderId(row.get("folder")?),
-        uid: row.get("uid")?,
+        uid: row.get("number")?,
         envelope: Envelope {
             message_id: row.get("message_id")?,
             in_reply_to: row.get("in_reply_to")?,
@@ -55,7 +56,7 @@ fn message(row: &Row) -> rusqlite::Result<Message> {
 }
 
 const SELECT: &str = "
-SELECT messages.*, folders.account,
+SELECT messages.*, folders.account, max(messages.uid, 0) AS number,
        EXISTS (SELECT 1 FROM attachments WHERE message = messages.id) AS has_attachments
 FROM messages JOIN folders ON folders.id = messages.folder";
 
@@ -98,11 +99,12 @@ fn insert(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Message
 fn save(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Option<MessageKey>> {
     let mut new = new.clone();
     for action in waiting(db, folder, new.uid)? {
-        if action.moves_to().is_some() {
+        if action.moves() {
             return Ok(None);
         }
         new.flags = action.flags_after(new.flags);
     }
+    moves::adopt(db, folder, new.uid, new.envelope.message_id.as_deref())?;
     let known = db
         .prepare_cached("SELECT 1 FROM messages WHERE folder = ?1 AND uid = ?2")?
         .exists(params![folder.0, new.uid])?;
@@ -191,7 +193,7 @@ impl MailStore {
     pub fn uids(&self, folder: FolderId) -> Result<Vec<u32>> {
         let mut query = self
             .db
-            .prepare("SELECT uid FROM messages WHERE folder = ?1 ORDER BY uid")?;
+            .prepare("SELECT uid FROM messages WHERE folder = ?1 AND uid > 0 ORDER BY uid")?;
         let found = query.query_map([folder.0], |row| row.get(0))?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }

@@ -10,11 +10,13 @@ mod drafts;
 mod error;
 mod filing;
 mod folder_status;
+mod folder_uses;
 mod folders;
 mod index;
 mod leaving;
 mod list;
 mod messages;
+mod moves;
 mod outbox;
 mod rows;
 mod saved_drafts;
@@ -32,7 +34,7 @@ use std::{path::Path, time::Duration};
 
 use rusqlite::{Connection, TransactionBehavior};
 
-pub use actions::PendingAction;
+pub use actions::{Applied, PendingAction};
 pub use error::{Result, StoreError};
 pub use filing::{ServerDraft, Unsettled};
 pub use folder_status::FolderStatus;

@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use async_imap::{
     error::Error as ImapError,
-    imap_proto::{MailboxDatum, NameAttribute, Response, StatusAttribute},
+    imap_proto::{
+        MailboxDatum, NameAttribute, Response, ResponseCode, StatusAttribute, rfc4315::UidSetMember,
+    },
 };
 use clove_core::mail::{ServerFolder, SpecialUse};
 use clove_store::FolderStatus;
@@ -53,6 +55,21 @@ fn folder_status(said: &[StatusAttribute]) -> FolderStatus {
         }
     }
     status
+}
+
+/// The new number a `COPYUID` names for a single copied mail.
+fn copied_to(line: &Response<'_>) -> Option<u32> {
+    let code = match line {
+        Response::Data { outcome, .. } | Response::Done { outcome, .. } => outcome.code.as_ref()?,
+        _ => return None,
+    };
+    let ResponseCode::CopyUid(_, _, there) = code else {
+        return None;
+    };
+    match there.first()? {
+        UidSetMember::Uid(uid) => Some(*uid),
+        UidSetMember::UidRange(range) => Some(*range.start()),
+    }
 }
 
 /// A name or id as a command takes it. One with a line break would be a command of its own.
@@ -113,18 +130,43 @@ impl Session {
         self.ask(&command, self.patience, |_| {}).await
     }
 
-    /// Moves a mail of the open inbox to `folder`. A server without `MOVE` gets a copy, and
+    /// Moves a mail of the open folder to `folder` and returns its number there, if the
+    /// server says it. A server without `MOVE` gets a copy, and only once that is confirmed
     /// the original is marked as deleted and expunged where it can be done for it alone.
-    pub(crate) async fn move_mail(&mut self, uid: u32, folder: &str) -> Result<(), ConnectError> {
+    pub(crate) async fn move_mail(
+        &mut self,
+        uid: u32,
+        folder: &str,
+    ) -> Result<Option<u32>, ConnectError> {
         let abilities = self.abilities().await?;
         let folder = quoted(folder)?;
-        if abilities.moves {
-            let command = format!("UID MOVE {uid} {folder}");
-            return self.ask(&command, self.patience, |_| {}).await;
+        let verb = if abilities.moves { "MOVE" } else { "COPY" };
+        let command = format!("UID {verb} {uid} {folder}");
+        let mut new = None;
+        self.ask(&command, self.patience, |line| {
+            new = new.or(copied_to(line));
+        })
+        .await?;
+        if !abilities.moves {
+            // A server with `UIDPLUS` names the copy; without the name it is not confirmed.
+            if abilities.uid_expunge && new.is_none() {
+                return Err(ConnectError::Refused);
+            }
+            self.delete(uid).await?;
         }
-        let copy = format!("UID COPY {uid} {folder}");
-        self.ask(&copy, self.patience, |_| {}).await?;
-        self.delete(uid).await
+        Ok(new)
+    }
+
+    /// Gives a folder another name, and with it those below it.
+    pub(crate) async fn rename(&mut self, old: &str, new: &str) -> Result<(), ConnectError> {
+        let command = format!("RENAME {} {}", quoted(old)?, quoted(new)?);
+        self.ask(&command, self.patience, |_| {}).await
+    }
+
+    /// Removes a folder.
+    pub(crate) async fn delete_folder(&mut self, name: &str) -> Result<(), ConnectError> {
+        let command = format!("DELETE {}", quoted(name)?);
+        self.ask(&command, self.patience, |_| {}).await
     }
 
     /// Marks a mail of the open folder as deleted, and expunges it where that can be done

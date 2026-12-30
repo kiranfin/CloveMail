@@ -8,9 +8,9 @@ use clove_core::{
     mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
 };
 use clove_sync::{
-    ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, Loaded, LoginError,
-    PendingLogin, Proof, SecretString, SyncError, SyncEvent, SyncState, Tokens, Uploading,
-    VaultError, WebPicture,
+    ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, FolderEdit, Loaded,
+    LoginError, PendingLogin, Proof, SecretString, SyncError, SyncEvent, SyncState, Tokens,
+    Uploading, VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -64,6 +64,9 @@ pub struct FakeServers {
     /// Whether the answer is kept back, in `held_check`.
     pub hold_check: Mutex<bool>,
     pub held_check: Mutex<Option<CheckAnswer>>,
+    /// What was asked to be done with folders, and why it fails, if it shall.
+    pub edits: Mutex<Vec<(i64, FolderEdit)>>,
+    pub edit_fails: Mutex<Option<SyncError>>,
     /// Each time an account was told that changes wait.
     pub pushed: Mutex<Vec<i64>>,
     /// Each file that was asked for, by mail and part.
@@ -239,6 +242,14 @@ impl Servers for FakeServers {
             // Nobody waits after a change.
             let _ = done.send(outcome.map_or(Ok(()), Err));
         }
+        answer
+    }
+
+    fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded {
+        self.edits.lock().unwrap().push((account.0, edit));
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let outcome = *self.edit_fails.lock().unwrap();
+        done.send(outcome.map_or(Ok(()), Err)).unwrap();
         answer
     }
 

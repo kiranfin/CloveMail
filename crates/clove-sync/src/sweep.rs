@@ -54,7 +54,7 @@ fn now() -> i64 {
 }
 
 /// Takes over the server's list of folders.
-async fn take_list(
+pub(crate) async fn take_list(
     session: &mut Session,
     store: &mut MailStore,
     account: AccountId,

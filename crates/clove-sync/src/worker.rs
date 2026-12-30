@@ -27,7 +27,7 @@ use tokio::{
 };
 
 use crate::{
-    ConnectError, Connector, Proof, Session, SyncError,
+    ConnectError, Connector, FolderEdit, Proof, Session, SyncError, folder_edit,
     follow::follow,
     load,
     send::{DraftUpload, Senders, file, post},
@@ -133,6 +133,11 @@ enum Order {
     ),
     Folder(AccountId, FolderId, oneshot::Sender<Result<(), SyncError>>),
     Push(AccountId),
+    Edit(
+        AccountId,
+        FolderEdit,
+        oneshot::Sender<Result<(), SyncError>>,
+    ),
     Send,
     Upload(DraftId, oneshot::Sender<Result<DraftUpload, SyncError>>),
     Tidy,
@@ -247,6 +252,14 @@ impl Syncer {
         answer
     }
 
+    /// Makes, renames or removes a folder. The answer says how it went.
+    #[must_use]
+    pub fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Edit(account, edit, done));
+        answer
+    }
+
     /// Says that changes wait in the database for the server of an account.
     pub fn push(&self, account: AccountId) {
         self.order(Order::Push(account));
@@ -334,6 +347,12 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                 if let Some(one) = watched.get(&id) {
                     one.wake.notify_one();
                 }
+            }
+            Order::Edit(id, edit, done) => {
+                let around = Rc::clone(&surroundings);
+                load::beside(watched.get(&id), done, |account, proof| {
+                    folder_edit::run(around, account, proof, edit)
+                });
             }
             Order::Send => senders.wake(),
             Order::Upload(draft, done) => senders.upload(draft, done),

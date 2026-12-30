@@ -13,6 +13,7 @@ use super::{Line, Shell, Target, lines::Sign};
 use crate::{
     components::{GUTTER, NavEntry, Scrolled, address_mark, icon, said},
     strings, theme,
+    views::{inbox::DraggedMails, shell::FolderTask},
 };
 
 /// Height of a line with the gap below it.
@@ -67,8 +68,8 @@ impl Shell {
             .id("folder-list")
             .test_support()
             .track_focus(&self.tree.focus)
-            .on_key_down(cx.listener(move |this: &mut Self, event, _, cx| {
-                this.on_folder_key(event, &lines, cx);
+            .on_key_down(cx.listener(move |this: &mut Self, event, window, cx| {
+                this.on_folder_key(event, &lines, window, cx);
             }))
             .flex_1()
             .min_h_0()
@@ -109,7 +110,7 @@ impl Shell {
         let show = cx.listener(move |this: &mut Self, _, window: &mut Window, cx| {
             // The arrow keys go on from where the click was.
             this.tree.focus.focus(window, cx);
-            this.activate(&clicked, cx);
+            this.activate(&clicked, window, cx);
         });
         let number = line.number;
         let entry = match &line.sign {
@@ -128,7 +129,10 @@ impl Shell {
                     })
             }
             Sign::Folder(glyph) => {
-                let id = ("folder", number);
+                let id = match line.target {
+                    Target::NewFolder(_) => ("folder-new", number),
+                    _ => ("folder", number),
+                };
                 NavEntry::new(id, icon(glyph, text), line.label.clone(), show)
             }
             Sign::None => NavEntry::new(("folder", number), icon("folder", text), "", show),
@@ -141,6 +145,7 @@ impl Shell {
             Some((open, toggle)) => entry.fold(open, toggle),
             None => entry,
         };
+        let entry = Self::for_folder(entry, line, cx);
         entry
             .count(line.count)
             .current(line.current)
@@ -149,7 +154,59 @@ impl Shell {
             .listed(cursor)
     }
 
-    fn on_folder_key(&mut self, event: &KeyDownEvent, lines: &[Line], cx: &mut Context<Self>) {
+    /// Adds what an entry with a folder does: its menu, and taking dropped mails.
+    fn for_folder(entry: NavEntry, line: &Line, cx: &mut Context<Self>) -> NavEntry {
+        let shell = cx.entity().downgrade();
+        let entry = match line.folder {
+            Some((account, id)) => {
+                let shell = shell.clone();
+                entry.on_menu(move |position, window, cx| {
+                    // The window is closing if the shell is gone.
+                    let _ = shell.update(cx, |this, cx| {
+                        this.open_folder_menu(account, id, position, window, cx);
+                    });
+                })
+            }
+            None => entry,
+        };
+        match line.takes {
+            Some((account, id)) => entry.takes(
+                move |mails: &DraggedMails| mails.account == Some(account),
+                move |mails: &DraggedMails, _, cx| {
+                    // The window is closing if the shell is gone.
+                    let _ = shell.update(cx, |this, cx| this.move_to(&mails.keys, id, cx));
+                },
+            ),
+            None => entry,
+        }
+    }
+
+    /// F2 renames the folder the keys are on, and Delete asks about deleting it.
+    fn on_edit_key(
+        &mut self,
+        key: &str,
+        line: &Line,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let task = match key {
+            "f2" => FolderTask::Rename,
+            "delete" => FolderTask::Delete,
+            _ => return false,
+        };
+        if let Some((account, id)) = line.folder {
+            self.folder_task(task, account, Some(id), window, cx);
+        }
+        true
+    }
+
+    fn on_folder_key(
+        &mut self,
+        event: &KeyDownEvent,
+        lines: &[Line],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(at) = self.cursor_in(lines) else {
             return;
         };
@@ -158,9 +215,13 @@ impl Shell {
         if event.keystroke.modifiers.modified() {
             return;
         }
+        if self.on_edit_key(key, line, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let to = match key {
             "enter" | "space" => {
-                self.activate(line, cx);
+                self.activate(line, window, cx);
                 None
             }
             "right" if line.open == Some(false) => {

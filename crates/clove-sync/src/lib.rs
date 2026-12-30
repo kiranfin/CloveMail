@@ -4,6 +4,7 @@
 mod change;
 mod connect;
 mod error;
+mod folder_edit;
 mod follow;
 mod foreign;
 mod imap;
@@ -27,6 +28,7 @@ mod testing;
 
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
+pub use folder_edit::FolderEdit;
 pub use foreign::{ForeignDraft, ForeignFile, read_draft};
 pub use oauth::{
     LOGIN_PATIENCE, Login, LoginError, PendingLogin, Provider, TokenError, TokenKeeper, Tokens,

@@ -155,7 +155,7 @@ impl MailStore {
     /// If the database fails.
     pub fn without_body(&self, folder: FolderId, since: i64) -> Result<Vec<(MessageKey, u32)>> {
         let mut query = self.db.prepare(
-            "SELECT id, uid FROM messages WHERE folder = ?1 AND received >= ?2
+            "SELECT id, uid FROM messages WHERE folder = ?1 AND uid > 0 AND received >= ?2
              AND NOT EXISTS (SELECT 1 FROM bodies WHERE message = messages.id)
              ORDER BY received DESC, id DESC",
         )?;

@@ -17,7 +17,7 @@ use crate::{
     services::{Live, Services},
     strings, theme,
     views::{
-        CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, SendMail, Shell,
+        CloseTab, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll, SendMail, Shell,
         ToggleSidebar,
     },
     window_place,
@@ -105,6 +105,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-r", Reply, None),
         KeyBinding::new("ctrl-shift-r", ReplyAll, None),
         KeyBinding::new("ctrl-shift-f", Forward, None),
+        KeyBinding::new("ctrl-shift-v", MoveMails, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
         KeyBinding::new("ctrl-enter", SendMail, None),
         // Ahead of the line break the fields of a mail would make of it.

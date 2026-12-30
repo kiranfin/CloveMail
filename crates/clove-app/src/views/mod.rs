@@ -3,8 +3,10 @@
 mod account;
 mod composer;
 mod drafts;
+mod folder_dialog;
 mod folders;
 mod inbox;
+mod move_picker;
 mod outbox;
 mod reader;
 mod shell;
@@ -13,6 +15,6 @@ mod start_page;
 mod sync_status;
 
 pub use shell::{
-    AddAddress, CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, SendMail, Shell,
-    ToggleSidebar,
+    AddAddress, CloseTab, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll, SendMail,
+    Shell, ToggleSidebar,
 };

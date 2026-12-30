@@ -12,9 +12,9 @@ use clove_core::{
     mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
 };
 use clove_sync::{
-    ConnectError, Connector, Events, Fetched, FetchedFiles, Loaded, LoginError, PendingLogin,
-    Proof, Provider, SecretString, Syncer, TokenKeeper, Tokens, Uploading, Vault, VaultError,
-    WebPicture,
+    ConnectError, Connector, Events, Fetched, FetchedFiles, FolderEdit, Loaded, LoginError,
+    PendingLogin, Proof, Provider, SecretString, Syncer, TokenKeeper, Tokens, Uploading, Vault,
+    VaultError, WebPicture,
 };
 
 /// How Microsoft knows the app. Put in at build time; a build without it offers no
@@ -114,6 +114,9 @@ pub trait Servers: Send + Sync {
 
     /// Looks at one folder of a watched account now.
     fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded;
+
+    /// Makes, renames or removes a folder of a watched account.
+    fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded;
 
     /// Fetches the files in some parts of a mail.
     fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles;
@@ -273,6 +276,10 @@ impl Servers for Live {
 
     fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded {
         self.syncer.check_folder(account, folder)
+    }
+
+    fn edit_folder(&self, account: AccountId, edit: FolderEdit) -> Loaded {
+        self.syncer.edit_folder(account, edit)
     }
 
     fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {

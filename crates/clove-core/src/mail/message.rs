@@ -49,14 +49,22 @@ pub enum Action {
     Archive,
     /// Move to the trash.
     Trash,
+    /// Move to a folder of the same account.
+    MoveTo(FolderId),
 }
 
 impl Action {
-    /// Where the mail goes, if it moves.
+    /// Whether the mail leaves its folder.
     #[must_use]
-    pub const fn moves_to(self) -> Option<FolderRole> {
+    pub const fn moves(self) -> bool {
+        !matches!(self, Self::SetSeen(_))
+    }
+
+    /// The use of the folder it goes to, `None` where the folder itself is named.
+    #[must_use]
+    pub const fn role(self) -> Option<FolderRole> {
         match self {
-            Self::SetSeen(_) => None,
+            Self::SetSeen(_) | Self::MoveTo(_) => None,
             Self::Archive => Some(FolderRole::Archive),
             Self::Trash => Some(FolderRole::Trash),
         }
@@ -67,7 +75,7 @@ impl Action {
     pub const fn flags_after(self, flags: Flags) -> Flags {
         match self {
             Self::SetSeen(seen) => Flags { seen, ..flags },
-            Self::Archive | Self::Trash => flags,
+            Self::Archive | Self::Trash | Self::MoveTo(_) => flags,
         }
     }
 }
@@ -259,9 +267,9 @@ mod tests {
             }
         );
         assert_eq!(Action::Trash.flags_after(flags), flags);
-        assert_eq!(Action::SetSeen(true).moves_to(), None);
-        assert_eq!(Action::Archive.moves_to(), Some(FolderRole::Archive));
-        assert_eq!(Action::Trash.moves_to(), Some(FolderRole::Trash));
+        assert!(!Action::SetSeen(true).moves() && Action::MoveTo(FolderId(1)).moves());
+        assert_eq!(Action::Archive.role(), Some(FolderRole::Archive));
+        assert_eq!(Action::Trash.role(), Some(FolderRole::Trash));
     }
 
     #[test]

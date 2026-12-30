@@ -7,7 +7,7 @@ use clove_core::{
     compose::{Draft, DraftId, State},
     mail::FolderRole,
 };
-use clove_store::{MailStore, ServerDraft};
+use clove_store::{Folder, MailStore, ServerDraft};
 
 use super::{Outgoing, OutgoingFile, message::draft_copy, new_message_id, senders::Senders};
 use crate::{ConnectError, Session, Surroundings, SyncError, push::Targets};
@@ -26,8 +26,11 @@ pub enum DraftUpload {
 pub(super) async fn remove_copy(
     session: &mut Session,
     old: ServerDraft,
+    chosen: Option<Folder>,
 ) -> Result<bool, ConnectError> {
-    let drafts = Targets::default().name(session, FolderRole::Drafts).await?;
+    let drafts = Targets::default()
+        .name(session, chosen, FolderRole::Drafts)
+        .await?;
     // With another numbering the number would name another mail.
     let same = session.open(&drafts, true).await?.uidvalidity == old.uidvalidity;
     if !same || !session.all_uids().await?.contains(&old.uid) {
@@ -70,8 +73,11 @@ async fn put(
     session: &mut Session,
     message_id: &str,
     bytes: &[u8],
+    chosen: Option<Folder>,
 ) -> Result<ServerDraft, ConnectError> {
-    let drafts = Targets::default().name(session, FolderRole::Drafts).await?;
+    let drafts = Targets::default()
+        .name(session, chosen, FolderRole::Drafts)
+        .await?;
     session.upload(&drafts, "(\\Seen \\Draft)", bytes).await?;
     let uidvalidity = session.open(&drafts, false).await?.uidvalidity;
     let found = session.find(message_id).await?.into_iter().max();
@@ -101,7 +107,8 @@ pub(super) async fn upload_draft(
         senders.lock_after(draft.account, *error);
     }
     let mut session = session?;
-    let new = put(&mut session, &message_id, &bytes).await?;
+    let chosen = store.chosen_folder(draft.account, FolderRole::Drafts)?;
+    let new = put(&mut session, &message_id, &bytes, chosen.clone()).await?;
     let old = store.server_draft(id)?;
     // Thrown away or moved to another account meanwhile: the new copy is noted for removal.
     if !store.keep_server_draft(id, draft.account, new)? {
@@ -110,7 +117,7 @@ pub(super) async fn upload_draft(
     }
     let mut outcome = DraftUpload::Saved;
     if let Some(old) = old {
-        if !remove_copy(&mut session, old).await? {
+        if !remove_copy(&mut session, old, chosen).await? {
             outcome = DraftUpload::KeptBoth;
         }
         store.forget_listed(draft.account, old)?;

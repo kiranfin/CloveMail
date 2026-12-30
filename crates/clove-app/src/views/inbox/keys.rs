@@ -1,9 +1,9 @@
 //! Moving through the list with the keyboard.
 
 use clove_core::mail::Action;
-use gpui_kit::{Context, KeyDownEvent, ScrollStrategy, Window};
+use gpui_kit::{Context, KeyDownEvent, Modifiers, ScrollStrategy, Window};
 
-use super::{Inbox, Load};
+use super::Inbox;
 
 /// How many rows a page key jumps.
 const PAGE: usize = 10;
@@ -25,7 +25,19 @@ fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
 }
 
 impl Inbox {
-    /// The keys that do something with the picked mail. `false` for any other.
+    /// The keys that do something with the selection as a whole. `false` for any other.
+    fn on_selection_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        let held = event.keystroke.modifiers;
+        match event.keystroke.key.as_str() {
+            "a" if held.control => self.select_all(cx),
+            "z" if held.control => self.take_back_move(cx),
+            "escape" if !self.selection.marked.is_empty() => self.clear_selection(cx),
+            _ => return false,
+        }
+        true
+    }
+
+    /// The keys that do something with the picked mails. `false` for any other.
     fn on_action_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
         if event.keystroke.modifiers.modified() {
             return false;
@@ -41,23 +53,32 @@ impl Inbox {
 
     pub(super) fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         // A key that is held must not sweep the list away.
-        if !event.is_held && self.on_action_key(event, cx) {
+        if !event.is_held && (self.on_action_key(event, cx) || self.on_selection_key(event, cx)) {
             cx.stop_propagation();
             return;
         }
-        let Load::Ready(mails) = &self.load else {
+        let held = event.keystroke.modifiers;
+        if held.control {
+            return;
+        }
+        let listed = self.listed_keys();
+        let cursor = self.selection.cursor;
+        let at = listed.iter().position(|&key| Some(key) == cursor);
+        let Some(row) = target(&event.keystroke.key, at, listed.len()) else {
             return;
         };
-        let mut rows = self.listed.iter().map(|&i| mails[i].key);
-        let at = rows.position(|key| Some(key) == self.selected);
-        let Some(row) = target(&event.keystroke.key, at, self.listed.len()) else {
-            return;
-        };
-        self.selected = self.listed.get(row).map(|&i| mails[i].key);
-        self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
-        self.open_picked(cx);
+        if let Some(&key) = listed.get(row) {
+            self.select(
+                key,
+                Modifiers {
+                    shift: held.shift,
+                    ..Modifiers::none()
+                },
+                cx,
+            );
+            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        }
         cx.stop_propagation();
-        cx.notify();
     }
 }
 

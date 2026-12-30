@@ -7,6 +7,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 use crate::{
     MailStore, Result,
+    folder_uses::keep_chosen,
     rows::{role_number, role_of},
 };
 
@@ -40,9 +41,10 @@ pub struct ListedFolder {
     pub selectable: bool,
 }
 
-const SELECT: &str = "SELECT id, role, name, delimiter, selectable, uidvalidity FROM folders";
+pub(crate) const SELECT: &str =
+    "SELECT id, role, name, delimiter, selectable, uidvalidity FROM folders";
 
-fn folder(row: &Row) -> rusqlite::Result<Folder> {
+pub(crate) fn folder(row: &Row) -> rusqlite::Result<Folder> {
     let role: Option<u8> = row.get(1)?;
     Ok(Folder {
         id: FolderId(row.get(0)?),
@@ -123,6 +125,7 @@ impl MailStore {
         for folder in listed {
             put(&change, account, folder)?;
         }
+        keep_chosen(&change, account)?;
         let kept: HashSet<&str> = listed.iter().map(|folder| folder.name.as_str()).collect();
         let sql = format!("{SELECT} WHERE account = ?1");
         let known = change
@@ -198,7 +201,11 @@ impl MailStore {
             params![folder.0, uidvalidity],
         )?;
         if changed > 0 {
-            change.execute("DELETE FROM messages WHERE folder = ?1", [folder.0])?;
+            // Those on their way here have no number that could be wrong.
+            change.execute(
+                "DELETE FROM messages WHERE folder = ?1 AND uid > 0",
+                [folder.0],
+            )?;
             change.execute("DELETE FROM pending_actions WHERE folder = ?1", [folder.0])?;
         }
         change.commit()?;
@@ -287,6 +294,47 @@ mod tests {
         let trash = Some(FolderRole::Trash);
         assert_eq!(found, [(b, trash), (inbox_id, Some(FolderRole::Inbox))]);
         assert_eq!(store.uids(b).unwrap(), [1], "its mails stay with it");
+    }
+
+    #[test]
+    fn a_chosen_use_wins_over_the_list_of_the_server() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (account, _) = inbox(&mut store);
+        let there = [
+            listed("INBOX", Some(FolderRole::Inbox)),
+            listed("Trash", Some(FolderRole::Trash)),
+            listed("Weg", None),
+        ];
+        store.set_folders(account, &there).unwrap();
+        let weg = store.folders(account).unwrap()[2].id;
+        let trash = Some(FolderRole::Trash);
+
+        store.choose_role(account, weg, trash).unwrap();
+        store.set_folders(account, &there).unwrap();
+
+        let found = store.chosen_folder(account, FolderRole::Trash).unwrap();
+        assert_eq!(found.map(|f| (f.id, f.role)), Some((weg, trash)));
+        store.choose_role(account, weg, None).unwrap();
+        store.set_folders(account, &there).unwrap();
+        let weg = store.folder_by_id(account, weg).unwrap().unwrap();
+        assert_eq!(weg.role, None);
+    }
+
+    #[test]
+    fn a_renamed_folder_takes_the_ones_below_along() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (account, _) = inbox(&mut store);
+        let there = [listed("A", None), listed("A/B", None), listed("AB", None)];
+        store.set_folders(account, &there).unwrap();
+        let a = store.folders(account).unwrap()[0].id;
+
+        store.rename_folder(account, a, "Ü").unwrap();
+
+        let names: Vec<_> = store.folders(account).unwrap();
+        let names: Vec<_> = names.into_iter().map(|f| f.name).collect();
+        assert_eq!(names, ["AB", "INBOX", "Ü", "Ü/B"]);
     }
 
     #[test]

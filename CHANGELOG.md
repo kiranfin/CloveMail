@@ -3,7 +3,7 @@
 ## Unreleased
 
 Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
-a copy of before kept beside it (database version 9).
+a copy of before kept beside it (database version 10).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other
@@ -19,6 +19,17 @@ a copy of before kept beside it (database version 9).
   connection of their own, and only those that changed are read. Servers with `CONDSTORE` send
   only the flags that changed.
 - An account has at most three connections open at once.
+- Mails move to another folder of their address by dragging them onto it, or with "Verschieben"
+  (`Ctrl+Shift+V` or the right button), which searches the folders while you type. Moving also
+  works on servers without `MOVE` or `UIDPLUS`, and never removes a mail that was not meant.
+- Several mails are picked with `Shift`, `Ctrl`, `Ctrl+A` and `Shift` with the arrows. Archiving,
+  deleting, moving and marking work on all of them.
+- A move can be taken back for a few seconds, from the message at the bottom or with `Ctrl+Z`.
+- Folders are made, renamed (`F2`) and deleted (`Delete`) from the side panel, with umlauts too.
+  The mails of a deleted folder go to the trash first. Folders with a use or with folders below
+  them cannot be deleted.
+- "Verwenden als" in the menu of a folder says which one is for drafts, sent mails, the archive,
+  spam or the trash, if the server got it wrong.
 - Search over every folder of every address, not yet in the app: by the beginning of words,
   whatever the accents, with filters typed in German or English (`von:`, `an:`, `betreff:`,
   `hat:anhang`, `ist:ungelesen`, `ordner:`, `nach:`, `vor:`). A mail in several folders is found

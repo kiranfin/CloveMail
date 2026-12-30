@@ -7,9 +7,13 @@ mod lines;
 use std::collections::HashSet;
 
 use clove_core::mail::AccountId;
-use gpui_kit::{App, FocusHandle, UniformListScrollHandle};
+use gpui_kit::{App, FocusHandle, UniformListScrollHandle, Window};
 
-use super::{Shell, inbox::Place, shell::Page};
+use super::{
+    Shell,
+    inbox::Place,
+    shell::{FolderTask, Page},
+};
 pub(super) use lines::{Line, RowKey, Target};
 
 /// What is opened in the side panel, and where the keyboard is in it.
@@ -41,13 +45,13 @@ impl Shell {
             RowKey::Folder(account, path) => {
                 flip(&mut self.tree.open_folders, (*account, path.clone()));
             }
-            RowKey::Note(_) => {}
+            RowKey::Note(_) | RowKey::New(_) => {}
         }
         cx.notify();
     }
 
     /// Does what a line stands for.
-    fn activate(&mut self, line: &Line, cx: &mut gpui_kit::Context<Self>) {
+    fn activate(&mut self, line: &Line, window: &mut Window, cx: &mut gpui_kit::Context<Self>) {
         self.tree.cursor = Some(line.key.clone());
         match &line.target {
             Target::Address(account) => {
@@ -59,6 +63,9 @@ impl Shell {
             Target::Folder(folder) => self.show_mails(Place::Folder(folder.clone()), cx),
             Target::Drafts(account) => self.show_drafts(Some(*account), cx),
             Target::Toggle => self.toggle(&line.key, cx),
+            Target::NewFolder(account) => {
+                self.folder_task(FolderTask::New, *account, None, window, cx);
+            }
             Target::Nothing => {}
         }
         cx.notify();

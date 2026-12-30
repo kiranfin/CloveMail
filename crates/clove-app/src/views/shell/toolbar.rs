@@ -1,14 +1,17 @@
 //! The line below the title bar: what can be done with the picked mail, and the button that
 //! changes the look.
 
-use clove_core::{compose::Answer, mail::Action};
+use clove_core::{
+    compose::Answer,
+    mail::{Action, MessageKey},
+};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, div, px,
 };
 
 use super::{
-    Page, Shell,
+    MoveMails, Page, Shell,
     menus::{Which, on_shell},
 };
 use crate::{
@@ -41,42 +44,84 @@ impl Shell {
         if self.page != Page::Inbox {
             return Vec::new();
         }
-        let picked = self.inbox.read(cx).picked();
-        let why = picked.is_none().then(|| strings::PICK_FIRST.into());
-        let act = |id, glyph, label: strings::Text, action| {
-            let inbox = self.inbox.clone();
-            let barred = self.inbox.read(cx).place().forbids(action);
-            let why = barred.map(Into::into).or_else(|| why.clone());
-            ToolButton::new(id, glyph, label, move |_, window, cx| {
-                inbox.update(cx, |inbox, cx| {
-                    inbox.act(action, cx);
-                    inbox.take_keys(window, cx);
-                });
-            })
-            .enabled(picked.is_some() && barred.is_none())
-            .why(why)
-        };
+        self.picked_tools(cx)
+    }
+
+    /// Answer, move, archive, delete and mark, for what is picked in the list.
+    fn picked_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let inbox = self.inbox.read(cx);
+        let keys = inbox.picked_keys();
+        let none = keys.is_empty();
+        let seen = !none && inbox.picked_seen();
+        // Answering takes one mail, the others as many as are picked.
+        let answer_why = inbox.picked().is_none().then(|| strings::PICK_FIRST.into());
+        let act = |id, glyph, label, action| self.act_tool(id, glyph, label, action, none, cx);
         let archive = act("tool-archive", "archive", strings::ARCHIVE, Action::Archive)
             .keys(Some(strings::ARCHIVE_KEY.into()));
         let delete = act("tool-delete", "trash", strings::DELETE, Action::Trash)
             .keys(Some(strings::DELETE_KEY.into()))
             .icon_only(true);
-        let seen = picked.is_some_and(|(_, seen)| seen);
-        let mark = if picked.is_none() || seen {
+        let mark = if none || seen {
             strings::MARK_UNREAD
         } else {
             strings::MARK_READ
         };
         let mark = act("tool-seen", "mail", mark, Action::SetSeen(!seen))
             .keys(Some(strings::SEEN_KEY.into()));
-        let mut tools = Self::answer_tools(why.as_ref(), cx);
+        let mut tools = Self::answer_tools(answer_why.as_ref(), cx);
         tools.push(tool_separator(cx).into_any_element());
         tools.extend([
+            self.move_tool(&keys, cx).into_any_element(),
             archive.into_any_element(),
             delete.into_any_element(),
             mark.into_any_element(),
         ]);
         tools
+    }
+
+    fn act_tool(
+        &self,
+        id: &'static str,
+        glyph: &'static str,
+        label: strings::Text,
+        action: Action,
+        none: bool,
+        cx: &Context<Self>,
+    ) -> ToolButton {
+        let inbox = self.inbox.clone();
+        let barred = self.inbox.read(cx).place().forbids(action);
+        let why = barred
+            .map(Into::into)
+            .or_else(|| none.then(|| strings::PICK_FIRST.into()));
+        ToolButton::new(id, glyph, label, move |_, window, cx| {
+            inbox.update(cx, |inbox, cx| {
+                inbox.act(action, cx);
+                inbox.take_keys(window, cx);
+            });
+        })
+        .enabled(!none && barred.is_none())
+        .why(why)
+    }
+
+    /// Mails move within one address only.
+    fn move_tool(&self, keys: &[MessageKey], cx: &mut Context<Self>) -> ToolButton {
+        let none = keys.is_empty();
+        let one_address = self.inbox.read(cx).account_of(keys).is_some();
+        let why = if none {
+            Some(strings::PICK_FIRST.into())
+        } else {
+            (!one_address).then(|| strings::MOVE_ONE_ADDRESS.into())
+        };
+        let shell = cx.entity().downgrade();
+        let choose = on_shell(&shell, |this, window, cx| {
+            this.move_picked(&MoveMails, window, cx);
+        });
+        ToolButton::new("tool-move", "move", strings::MOVE, move |_, w, cx| {
+            choose(w, cx);
+        })
+        .keys(Some(strings::MOVE_KEYS.into()))
+        .enabled(one_address)
+        .why(why)
     }
 
     /// Reply, reply to all and forward, grey with `why` while no mail is picked.

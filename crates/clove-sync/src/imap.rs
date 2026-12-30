@@ -110,7 +110,11 @@ impl Session {
             let end = self.line(patience, |line| match line {
                 Response::Done {
                     tag: done, status, ..
-                } if *done == tag => Some(*status == Status::Ok),
+                } if *done == tag => {
+                    // The last line may name numbers too.
+                    heard(line);
+                    Some(*status == Status::Ok)
+                }
                 other => {
                     heard(other);
                     None

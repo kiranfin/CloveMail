@@ -5,8 +5,10 @@ mod answer;
 mod compose;
 mod discard;
 mod expired;
+mod folder_tasks;
 mod forward;
 mod menus;
+mod moving;
 mod outgoing;
 mod panel;
 mod preferences;
@@ -30,8 +32,10 @@ use gpui_kit::{
 use super::{
     account::AccountDialog,
     drafts::drafts_page,
+    folder_dialog::FolderDialog,
     folders::Tree,
-    inbox::{Inbox, Place},
+    inbox::{Inbox, MoveAsked, Place},
+    move_picker::MovePicker,
     outbox::outbox_page,
     reader::forget_opened,
     start_page,
@@ -65,10 +69,13 @@ actions!(
         /// Never offers the marked recipient suggestion again.
         ForgetSuggestion,
         /// Sends the mail on screen.
-        SendMail
+        SendMail,
+        /// Searches a folder for the picked mails.
+        MoveMails
     ]
 );
 
+pub(super) use folder_tasks::FolderTask;
 use menus::Opened;
 
 /// What stands beside the side panel.
@@ -93,6 +100,10 @@ pub struct Shell {
     address_menu: Option<OpenMenu>,
     /// The dialog of an address, while it is open.
     dialog: Option<(Entity<AccountDialog>, Subscription)>,
+    /// The dialog of a folder, while it is open.
+    folder_dialog: Option<(Entity<FolderDialog>, Subscription)>,
+    /// The search for a folder, while it is open.
+    picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
     /// What Windows speaks, for the choice that follows it.
     system: UiLanguage,
@@ -144,6 +155,10 @@ impl Shell {
         });
         // The side panel shows the numbers of the inbox.
         cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(&inbox, window, |this, _, asked: &MoveAsked, window, cx| {
+            this.ask_folder(asked.0.clone(), window, cx);
+        })
+        .detach();
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
@@ -155,6 +170,8 @@ impl Shell {
             tree: Tree::new(cx),
             address_menu: None,
             dialog: None,
+            folder_dialog: None,
+            picker: None,
             settings,
             system,
             focus,
@@ -291,6 +308,7 @@ impl Shell {
     fn actions(cx: &mut Context<Self>) -> Div {
         div()
             .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(cx.listener(Self::move_picked))
             .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
                 this.open_address(None, window, cx);
             }))
@@ -319,11 +337,13 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tabs = self.tabs(cx);
         let bar = title_bar(self.menu_titles(cx), tabs, cx);
-        let question = self.discard_question(cx);
-        let as_text = self.take_over_question(cx);
-        let send_anyway = self.send_question(cx);
-        let quit = self.quit_question(cx);
-        let leaving = self.outbox_toast(cx);
+        let questions = [
+            self.discard_question(cx),
+            self.take_over_question(cx),
+            self.send_question(cx),
+            self.quit_question(cx),
+        ];
+        let (moved, leaving) = (self.moved_toast(cx), self.outbox_toast(cx));
         let tools = self.toolbar(cx);
         let body = div()
             .flex_1()
@@ -362,13 +382,19 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .child(toasts([notice, note, leaving].into_iter().flatten(), above))
-            .children(question)
-            .children(as_text)
-            .children(send_anyway)
-            .children(quit)
+            .child(toasts(
+                [notice, note, moved, leaving].into_iter().flatten(),
+                above,
+            ))
+            .children(questions.into_iter().flatten())
             .children(self.address_menu.as_ref().map(OpenMenu::element))
-            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
+            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()))
+            .children(self.picker.as_ref().map(|(picker, _)| picker.clone()))
+            .children(
+                self.folder_dialog
+                    .as_ref()
+                    .map(|(dialog, _)| dialog.clone()),
+            );
         SmoothScroll::new(content)
     }
 }

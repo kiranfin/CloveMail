@@ -15,6 +15,7 @@ mod folders;
 mod inbox;
 mod mail;
 mod microsoft;
+mod moving;
 mod reader;
 mod recipients;
 mod send;

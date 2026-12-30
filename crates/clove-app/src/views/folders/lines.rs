@@ -5,7 +5,9 @@ use std::{
     hash::{DefaultHasher, Hash as _, Hasher as _},
 };
 
-use clove_core::mail::{Account, AccountId, FolderRole, TreeFolder, folder_rows};
+use clove_core::mail::{
+    Account, AccountId, FolderId, FolderRole, FolderRow, TreeFolder, folder_rows,
+};
 use clove_sync::SyncState;
 use gpui_kit::{Context, SharedString};
 
@@ -25,6 +27,8 @@ pub(in crate::views) enum RowKey {
     Folder(AccountId, String),
     /// What stands in place of the folders of an address.
     Note(AccountId),
+    /// The line that makes a new folder.
+    New(AccountId),
 }
 
 /// What a click or Enter on a line leads to.
@@ -35,6 +39,7 @@ pub(in crate::views) enum Target {
     Drafts(AccountId),
     /// A level that only holds folders.
     Toggle,
+    NewFolder(AccountId),
     Nothing,
 }
 
@@ -62,6 +67,10 @@ pub(in crate::views) struct Line {
     /// Whether what is below shows, `None` if there is nothing below.
     pub(super) open: Option<bool>,
     pub(super) current: bool,
+    /// The folder of the store it stands for, of this address.
+    pub(super) folder: Option<(AccountId, FolderId)>,
+    /// Where mails go that are dropped on it.
+    pub(super) takes: Option<(AccountId, FolderId)>,
 }
 
 impl Shell {
@@ -81,7 +90,12 @@ impl Shell {
     fn address_line(&self, account: &Account, open: bool, cx: &Context<Self>) -> Line {
         let id = account.id;
         let expired = self.book.expired().any(|a| a.id == id);
+        let folders = self.inbox.read(cx);
+        let folders = folders.folders(id).iter();
+        let mut inbox = folders.filter(|folder| folder.role == Some(FolderRole::Inbox));
         Line {
+            folder: None,
+            takes: inbox.next().map(|folder| (id, folder.id)),
             key: RowKey::Address(id),
             number: number(id.0),
             target: Target::Address(id),
@@ -116,45 +130,64 @@ impl Shell {
         let open = self.tree.open_folders.iter();
         let open = open.filter(|(of, _)| *of == account);
         let open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
-        for row in folder_rows(&tree, &open) {
-            let drafts = row.role == Some(FolderRole::Drafts);
-            let place = row.id.map(|id| FolderPlace {
-                account,
-                id,
-                role: row.role,
-                name: row.label.clone(),
-            });
-            let (target, current) = match (row.role, place) {
-                (Some(FolderRole::Inbox), _) => (
-                    Target::Address(account),
-                    self.lists(&Place::Address(account), cx),
-                ),
-                (Some(FolderRole::Drafts), _) => {
-                    (Target::Drafts(account), self.shows_drafts(account))
-                }
-                (_, Some(place)) => {
-                    let current = self.lists(&Place::Folder(place.clone()), cx);
-                    (Target::Folder(place), current)
-                }
-                (_, None) => (Target::Toggle, false),
-            };
-            lines.push(Line {
-                number: row
-                    .id
-                    .map_or_else(|| level_number(account, &row.path), |id| number(id.0)),
-                key: RowKey::Folder(account, row.path),
-                target,
-                sign: Sign::Folder(folder_glyph(row.role)),
-                label: folder_label(row.role, &row.label),
-                count: if drafts {
-                    self.drafts_of_account(account)
-                } else {
-                    row.unread
-                },
-                depth: row.depth + 1,
-                open: row.open,
-                current,
-            });
+        let rows = folder_rows(&tree, &open).into_iter();
+        lines.extend(rows.map(|row| self.folder_line(account, row, cx)));
+        lines.push(Line {
+            key: RowKey::New(account),
+            number: number(account.0),
+            target: Target::NewFolder(account),
+            sign: Sign::Folder("plus"),
+            label: strings::NEW_FOLDER.into(),
+            count: 0,
+            depth: 1,
+            open: None,
+            current: false,
+            folder: None,
+            takes: None,
+        });
+    }
+
+    fn folder_line(&self, account: AccountId, row: FolderRow, cx: &Context<Self>) -> Line {
+        let drafts = row.role == Some(FolderRole::Drafts);
+        let place = row.id.map(|id| FolderPlace {
+            account,
+            id,
+            role: row.role,
+            name: row.label.clone(),
+        });
+        let (target, current) = match (row.role, place) {
+            (Some(FolderRole::Inbox), _) => (
+                Target::Address(account),
+                self.lists(&Place::Address(account), cx),
+            ),
+            (Some(FolderRole::Drafts), _) => (Target::Drafts(account), self.shows_drafts(account)),
+            (_, Some(place)) => {
+                let current = self.lists(&Place::Folder(place.clone()), cx);
+                (Target::Folder(place), current)
+            }
+            (_, None) => (Target::Toggle, false),
+        };
+        Line {
+            folder: row
+                .id
+                .filter(|_| row.role != Some(FolderRole::Inbox))
+                .map(|id| (account, id)),
+            takes: row.id.filter(|_| !drafts).map(|id| (account, id)),
+            number: row
+                .id
+                .map_or_else(|| level_number(account, &row.path), |id| number(id.0)),
+            key: RowKey::Folder(account, row.path),
+            target,
+            sign: Sign::Folder(folder_glyph(row.role)),
+            label: folder_label(row.role, &row.label),
+            count: if drafts {
+                self.drafts_of_account(account)
+            } else {
+                row.unread
+            },
+            depth: row.depth + 1,
+            open: row.open,
+            current,
         }
     }
 
@@ -175,6 +208,8 @@ impl Shell {
             depth: 1,
             open: None,
             current: false,
+            folder: None,
+            takes: None,
         }
     }
 

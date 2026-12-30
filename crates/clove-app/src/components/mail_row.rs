@@ -2,18 +2,21 @@
 //! and at the right when it came and to which address.
 
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba, SharedString, Styled as _,
-    Svg, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    App, AppContext as _, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _,
+    IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
+    prelude::FluentBuilder as _, px,
 };
 
-use super::{shown::shown, spoken::spoken};
+use super::{DragChip, shown::shown, spoken::spoken};
 use crate::theme::{self, Palette};
 
 /// Height of every row, so that a long list only has to draw what is on screen.
 pub const MAIL_ROW: f32 = 48.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+/// Makes the row something that can be dragged.
+type Carry = Box<dyn FnOnce(Button) -> Button>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 
 /// What a row says. Sender and subject come from strangers and are cleaned before they are
@@ -44,6 +47,7 @@ pub struct MailRow {
     cursor: bool,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
+    carry: Option<Carry>,
 }
 
 impl MailRow {
@@ -63,6 +67,7 @@ impl MailRow {
             cursor: false,
             on_click: Box::new(on_click),
             on_menu: None,
+            carry: None,
         }
     }
 
@@ -80,6 +85,19 @@ impl MailRow {
     #[must_use]
     pub fn unread(mut self, unread: bool, word: impl Into<SharedString>) -> Self {
         self.unread = unread.then(|| word.into());
+        self
+    }
+
+    /// Lets the row be dragged with `value`; `label` follows the pointer.
+    #[must_use]
+    pub fn carried<T: Clone + 'static>(mut self, value: T, label: impl Into<SharedString>) -> Self {
+        let label = label.into();
+        self.carry = Some(Box::new(move |row: Button| {
+            row.on_drag(value, move |_, grab, _, cx| {
+                let chip = DragChip::new(label.clone(), grab);
+                cx.new(|_| chip)
+            })
+        }));
         self
     }
 
@@ -191,6 +209,7 @@ impl RenderOnce for MailRow {
             .when(selected, |this| this.bg(c.selection))
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
+            .when_some(self.carry, |row, carry| carry(row))
             .child(dot)
             .child(div().ml(px(5.)).mr(px(11.)).child(self.mark))
             .child(text)

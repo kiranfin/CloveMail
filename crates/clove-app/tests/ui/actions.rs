@@ -63,7 +63,7 @@ fn moving_a_mail_picks_the_next_one_and_waits_for_the_server(cx: &mut TestAppCon
     assert_eq!(listed(&world), [(oldest, true)]);
     let moves: Vec<_> = waiting(&world)
         .into_iter()
-        .filter(|action| action.moves_to().is_some())
+        .filter(|action| action.moves())
         .collect();
     assert_eq!(moves, [Action::Trash, Action::Archive]);
     app.press("e");

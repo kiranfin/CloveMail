@@ -4,15 +4,19 @@
 
 mod actions;
 mod date;
+mod drag;
 mod keys;
 mod list;
+mod menu;
 mod place;
 mod reading;
+mod selection;
 mod states;
+mod undo;
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use clove_core::mail::{Account, AccountId, Action, FolderId, MessageKey};
+use clove_core::mail::{Account, AccountId, Action, FolderId};
 use clove_store::{Folder, ListedMail};
 use clove_sync::{SyncError, SyncState};
 use gpui_kit::{
@@ -20,7 +24,9 @@ use gpui_kit::{
 };
 
 pub(crate) use date::{date_label, full_date, long_date};
-pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label};
+pub(crate) use drag::DraggedMails;
+pub(crate) use menu::MoveAsked;
+pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_title};
 
 use super::reader::{Reader, Shown};
 use crate::{
@@ -67,7 +73,11 @@ pub(crate) struct Inbox {
     check: Option<Check>,
     /// Counts the places that were shown, so that a late read of another is dropped.
     turn: u64,
-    selected: Option<MessageKey>,
+    selection: selection::Selection,
+    /// The last move, while it can be taken back.
+    undo: Option<undo::Undo>,
+    /// Counts the offers, so that the end of an old one leaves a newer one.
+    offers: u64,
     reading: bool,
     /// Something changed while reading.
     stale: bool,
@@ -92,7 +102,7 @@ impl Inbox {
         let reader = cx.new(|_| Reader::new(database.clone(), Arc::clone(&servers)));
         // Opening a mail reads it, once its content is on screen.
         cx.subscribe(&reader, |this, _, &Shown(key), cx| {
-            this.act_on(key, Action::SetSeen(true), cx);
+            this.act_on(&[key], Action::SetSeen(true), cx);
         })
         .detach();
         Self {
@@ -113,7 +123,9 @@ impl Inbox {
             load: Load::Waiting,
             listed: Vec::new(),
             unread: HashMap::new(),
-            selected: None,
+            selection: selection::Selection::default(),
+            undo: None,
+            offers: 0,
             reading: false,
             stale: false,
             scroll: UniformListScrollHandle::new(),
@@ -144,7 +156,7 @@ impl Inbox {
             let folder = |place: &Place| place.folder().map(|folder| folder.id);
             let other_mails = folder(&self.place) != folder(&place);
             self.place = place;
-            self.selected = None;
+            self.selection.only(None);
             self.check = None;
             if other_mails {
                 self.load = Load::Waiting;
@@ -193,9 +205,10 @@ impl Inbox {
             self.show(Place::Address(account), cx);
             return;
         };
-        let role = found.role;
+        let (role, name) = (found.role, place::last_level(found));
         if let Place::Folder(shown) = &mut self.place {
             shown.role = role;
+            shown.name = name;
         }
     }
 
@@ -213,7 +226,7 @@ impl Inbox {
     fn narrow(&mut self, cx: &mut Context<Self>) {
         let Load::Ready(mails) = &self.load else {
             self.listed.clear();
-            self.selected = None;
+            self.selection.only(None);
             self.open_picked(cx);
             return;
         };
@@ -222,20 +235,15 @@ impl Inbox {
             None => self.knows(mail.account),
         };
         self.listed = (0..mails.len()).filter(|&i| wanted(&mails[i])).collect();
-        let mut listed = self.listed.iter().map(|&i| mails[i].key);
-        if !listed.any(|key| Some(key) == self.selected) {
-            self.selected = None;
-        }
+        let listed = self.listed_keys();
+        self.selection.keep(&listed);
         self.open_picked(cx);
     }
 
-    /// Has the reader show what is picked.
+    /// Has the reader show what is picked, or nothing while several are.
     fn open_picked(&mut self, cx: &mut Context<Self>) {
-        let picked = self.selected.and_then(|key| {
-            let Load::Ready(mails) = &self.load else {
-                return None;
-            };
-            let mail = mails.iter().find(|mail| mail.key == key)?;
+        let picked = self.picked().and_then(|(key, _)| {
+            let mail = self.mail(key)?;
             let account = self.accounts.iter().find(|a| a.id == mail.account)?;
             Some((key, account.clone()))
         });

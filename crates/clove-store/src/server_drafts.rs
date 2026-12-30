@@ -49,7 +49,7 @@ impl MailStore {
             "SELECT messages.id, folders.account, messages.uid, folders.uidvalidity,
                     recipients, subject, received
              FROM messages JOIN folders ON folders.id = messages.folder
-             WHERE folders.role = ?1
+             WHERE folders.role = ?1 AND messages.uid > 0
                AND NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.account = folders.account
                    AND server_uid = messages.uid AND server_uidvalidity = folders.uidvalidity)
                AND NOT EXISTS (SELECT 1 FROM discarded_drafts AS gone

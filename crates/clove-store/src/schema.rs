@@ -96,6 +96,7 @@ DELETE FROM bodies;
     include_str!("migrations/v7.sql"),
     include_str!("migrations/v8.sql"),
     include_str!("migrations/v9.sql"),
+    include_str!("migrations/v10.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {

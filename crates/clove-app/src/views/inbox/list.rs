@@ -2,19 +2,19 @@
 
 use std::ops::Range;
 
-use clove_core::mail::{Account, FolderRole, Mailbox, MessageKey};
+use clove_core::mail::{Account, FolderRole, Mailbox};
 use clove_store::ListedMail;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, base::TestSupportExt as _, div, px, uniform_list,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Window, base::TestSupportExt as _, div, px, uniform_list,
 };
 use jiff::ZonedDateTime;
 
 use super::{Inbox, Load, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
-        MailLines, MailRow, OpenMenu, PanelHeading, Scrolled, address_color, address_mark, panel,
-        said,
+        ActionButton, ButtonKind, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
+        address_color, address_mark, panel, said, state_screen, surface,
     },
     strings, theme,
 };
@@ -57,9 +57,13 @@ impl Inbox {
             color: address_color(settings.color, cx),
         };
         let mark = address_mark(settings.symbol, settings.color, cx);
-        let pick = cx.listener(move |this: &mut Self, _, window: &mut Window, cx| {
-            this.pick(key, window, cx);
-        });
+        let pick = cx.listener(
+            move |this: &mut Self, event: &ClickEvent, window: &mut Window, cx| {
+                this.focus.focus(window, cx);
+                this.select(key, event.modifiers(), cx);
+            },
+        );
+        let (dragged, words) = self.dragged(key);
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
         MailRow::new(("mail", number), mark, lines, pick)
@@ -68,14 +72,11 @@ impl Inbox {
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
             })
             .unread(!mail.seen, strings::UNREAD)
-            .selected(self.selected == Some(key), cursor)
-    }
-
-    fn pick(&mut self, key: MessageKey, window: &mut Window, cx: &mut Context<Self>) {
-        self.selected = Some(key);
-        self.open_picked(cx);
-        self.focus.focus(window, cx);
-        cx.notify();
+            .selected(
+                self.selection.contains(key),
+                cursor && self.selection.cursor == Some(key),
+            )
+            .carried(dragged, words)
     }
 
     /// The rows that are on screen.
@@ -144,6 +145,31 @@ impl Inbox {
         }
     }
 
+    /// Where the picked mail is read, or what is to be done with several.
+    fn beside(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.selection.marked.len();
+        if count == 0 {
+            return self.reader.clone().into_any_element();
+        }
+        let clear = cx.listener(|this: &mut Self, _, window, cx| {
+            this.focus.focus(window, cx);
+            this.clear_selection(cx);
+        });
+        let clear = ActionButton::new(
+            "clear-selection",
+            strings::CLEAR_SELECTION,
+            ButtonKind::Secondary,
+        )
+        .on_click(clear);
+        let details = [
+            strings::SELECTED_HINT.into(),
+            strings::SELECTION_KEYS.into(),
+        ];
+        let heading = format!("{count} {}", strings::SELECTED);
+        let screen = state_screen("selection", None, heading, details, vec![clear], cx);
+        surface(screen, cx)
+    }
+
     /// How many mails are listed, and how many of them are new.
     fn foot(&self) -> String {
         let Load::Ready(mails) = &self.load else {
@@ -179,7 +205,14 @@ impl Render for Inbox {
             .flex()
             .gap(px(8.))
             .child(div().w(px(LIST)).flex_shrink_0().child(list))
-            .child(div().flex_1().min_w_0().child(self.reader.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.beside(cx)),
+            )
             .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

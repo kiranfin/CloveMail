@@ -70,6 +70,10 @@ pub(crate) struct Inbox {
     pub(crate) hang_up_on: Option<&'static str>,
     /// How many mails the client was told of last.
     told: usize,
+    /// Mails on their way into another folder, with the line that names their number.
+    arriving: Option<(String, Mail)>,
+    /// What the last line of the answer says before "done".
+    code: String,
 }
 
 impl Inbox {
@@ -90,6 +94,8 @@ impl Inbox {
             refuses: None,
             hang_up_on: None,
             told: 0,
+            arriving: None,
+            code: String::new(),
         }))
     }
 
@@ -140,7 +146,26 @@ impl Inbox {
         if open != "INBOX" {
             self.told = told;
         }
+        self.deliver();
         answer
+    }
+
+    /// Puts a copied or moved mail into its folder, once the inbox is back in its place.
+    fn deliver(&mut self) {
+        let Some((folder, mail)) = self.arriving.take() else {
+            return;
+        };
+        if folder == "INBOX" {
+            self.mails.push(mail);
+        } else {
+            self.boxes.entry(folder).or_default().push(mail);
+        }
+    }
+
+    /// The number the next mail of `folder` gets, while another folder is open.
+    fn next_uid(&self, folder: &str) -> u32 {
+        let mails = self.in_folder(folder);
+        mails.iter().map(|mail| mail.uid).max().unwrap_or(0) + 1
     }
 
     /// Puts the mails of a folder where the commands look for them, and back.
@@ -197,12 +222,73 @@ impl Inbox {
             answer.extend(format!("{tag} BAD unknown command\r\n").bytes());
             return answer;
         }
-        answer.extend(format!("{tag} OK done\r\n").bytes());
+        let code = std::mem::take(&mut self.code);
+        answer.extend(format!("{tag} OK {code}done\r\n").bytes());
         answer
+    }
+
+    /// Takes a mail to another folder, and names its number there where the server can.
+    fn take_to(&mut self, verb: &str, uid: &str, folder: &str, answer: &mut Vec<u8>) {
+        let folder = folder.trim_matches('"').to_owned();
+        let Some(at) = self.mails.iter().position(|m| m.uid.to_string() == uid) else {
+            return;
+        };
+        let mail = self.mails[at].clone();
+        self.moved.push((folder.clone(), mail.clone()));
+        let new = self.next_uid(&folder);
+        if verb == "MOVE" {
+            self.mails.remove(at);
+        }
+        let code = format!("[COPYUID {} {uid} {new}] ", self.uidvalidity);
+        match verb {
+            _ if !self.uidplus => {}
+            "MOVE" => answer.extend(format!("* OK {code}moved\r\n").bytes()),
+            _ => self.code = code,
+        }
+        let arriving = Mail {
+            uid: new,
+            deleted: false,
+            ..mail
+        };
+        self.arriving = Some((folder, arriving));
+    }
+
+    /// Makes, renames and removes folders. `false` for any other command.
+    fn change_folders(&mut self, command: &str) -> bool {
+        let quoted: Vec<String> = command.split('"').map(str::to_owned).collect();
+        let (verb, name) = (quoted[0].trim(), quoted.get(1).cloned());
+        let Some(name) = name else {
+            return false;
+        };
+        match verb {
+            "CREATE" => self.folders.push(("", name)),
+            "DELETE" => {
+                self.folders.retain(|(_, known)| *known != name);
+                self.boxes.remove(&name);
+            }
+            "RENAME" => {
+                let new = quoted.get(3).cloned().unwrap_or_default();
+                let below = format!("{name}/");
+                for (_, known) in &mut self.folders {
+                    if *known == name || known.starts_with(&below) {
+                        let renamed = format!("{new}{}", &known[name.len()..]);
+                        if let Some(mails) = self.boxes.remove(known) {
+                            self.boxes.insert(renamed.clone(), mails);
+                        }
+                        *known = renamed;
+                    }
+                }
+            }
+            _ => return false,
+        }
+        true
     }
 
     /// The commands that change something. `false` for any other.
     fn change(&mut self, command: &str, answer: &mut Vec<u8>) -> bool {
+        if self.change_folders(command) {
+            return true;
+        }
         let words: Vec<&str> = command.splitn(4, ' ').collect();
         match words.as_slice() {
             ["LIST", ..] => {
@@ -210,10 +296,6 @@ impl Inbox {
                     let line = format!("* LIST ({attributes}) \"/\" \"{name}\"\r\n");
                     answer.extend(line.bytes());
                 }
-            }
-            ["CREATE", name] => {
-                let name = name.trim_matches('"').to_owned();
-                self.folders.push(("", name));
             }
             ["UID", "STORE", uid, change] => {
                 let on = change.starts_with('+');
@@ -225,15 +307,8 @@ impl Inbox {
                     }
                 }
             }
-            ["UID", "MOVE" | "COPY", uid, folder] => {
-                let folder = folder.trim_matches('"').to_owned();
-                if let Some(at) = self.mails.iter().position(|m| m.uid.to_string() == *uid) {
-                    let mail = self.mails[at].clone();
-                    self.moved.push((folder, mail));
-                    if words[1] == "MOVE" {
-                        self.mails.remove(at);
-                    }
-                }
+            ["UID", verb @ ("MOVE" | "COPY"), uid, folder] => {
+                self.take_to(verb, uid, folder, answer);
             }
             ["UID", "EXPUNGE", uid] => {
                 self.mails
