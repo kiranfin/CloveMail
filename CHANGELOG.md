@@ -11,6 +11,8 @@ Not released yet.
   it comes back.
 - Settings for them: all, important or none, "Inhalt verbergen", on or off per address and quiet
   times by day and hour. They come only while Clove Mail is running.
+- The installer offers to start Clove Mail with Windows. It is off by default, an update keeps
+  your choice and uninstalling removes it.
 - A page "Einstellungen" (`Ctrl+,` or the "File" menu) with addresses, writing, rules and spam,
   start page, language and motion. It can be used with the keys alone. The spam filter moved
   there from its dialog.

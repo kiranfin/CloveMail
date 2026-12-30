@@ -50,6 +50,8 @@ filter.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.
+- The installer can start Clove Mail with Windows, if you tick that. The portable program has no
+  such choice.
 
 ## Outlook.com
 
