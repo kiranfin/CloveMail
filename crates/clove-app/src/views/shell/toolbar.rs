@@ -1,10 +1,10 @@
 //! The line below the title bar: what can be done with the picked mail, and the button that
 //! changes the look.
 
-use clove_core::mail::Action;
+use clove_core::{compose::Answer, mail::Action};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Styled as _, div, px,
+    SharedString, Styled as _, div, px,
 };
 
 use super::{
@@ -50,10 +50,38 @@ impl Shell {
         };
         let mark = act("tool-seen", "mail", mark, Action::SetSeen(!seen))
             .keys(Some(strings::SEEN_KEY.into()));
-        vec![
+        let mut tools = Self::answer_tools(why.as_ref(), cx);
+        tools.push(tool_separator(cx).into_any_element());
+        tools.extend([
             archive.into_any_element(),
             delete.into_any_element(),
             mark.into_any_element(),
+        ]);
+        tools
+    }
+
+    /// Reply, reply to all and forward, grey with `why` while no mail is picked.
+    fn answer_tools(why: Option<&SharedString>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let shell = cx.entity().downgrade();
+        let tool = |id, glyph, label: strings::Text, keys: strings::Text, kind| {
+            let act = on_shell(&shell, move |this, window, cx| {
+                this.answer_picked(kind, window, cx);
+            });
+            ToolButton::new(id, glyph, label, move |_, window, cx| act(window, cx))
+                .keys(Some(keys.into()))
+                .enabled(why.is_none())
+                .why(why.cloned())
+        };
+        let (reply, keys) = (strings::REPLY, strings::REPLY_KEYS);
+        let reply = tool("tool-reply", "reply", reply, keys, Answer::Reply);
+        let (all, keys) = (strings::REPLY_ALL, strings::REPLY_ALL_KEYS);
+        let all = tool("tool-reply-all", "reply-all", all, keys, Answer::ReplyAll).icon_only(true);
+        let (forward, keys) = (strings::FORWARD, strings::FORWARD_KEYS);
+        let forward = tool("tool-forward", "forward", forward, keys, Answer::Forward);
+        vec![
+            reply.into_any_element(),
+            all.into_any_element(),
+            forward.icon_only(true).into_any_element(),
         ]
     }
 

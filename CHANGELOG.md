@@ -10,6 +10,12 @@ Write and send. In progress.
 - What is typed is saved about a second later, so that closing, `Ctrl+W` or a crash lose next
   to nothing. Drafts have their own entry in the side panel, where they are opened again or
   thrown away.
+- "Reply" (`Ctrl+R`), "Reply to all" (`Ctrl+Shift+R`) and "Forward" (`Ctrl+Shift+F`) for the
+  picked mail. An answer is written from the address the mail came to, follows "Reply-To" and
+  mailing lists and quotes the text below, which one click removes. Attached files are not
+  taken along yet.
+- A mail that was saved before 0.3.0 is fetched once more before it is answered, to read where
+  the answer belongs.
 - The copy on the server is renewed when a draft is closed and at most once a minute while it
   is written. A draft that is thrown away or moved to another sender address is removed from
   the server, and one that was changed elsewhere is kept beside it.

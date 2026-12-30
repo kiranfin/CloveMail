@@ -77,7 +77,7 @@ pub(crate) struct Reader {
 }
 
 /// Why a mail could not be fetched, in words the user can act on.
-fn reason(error: SyncError) -> strings::Text {
+pub(crate) fn reason(error: SyncError) -> strings::Text {
     match error {
         SyncError::Connect(ConnectError::Rejected) | SyncError::NoPassword => strings::MAIL_LOGIN,
         SyncError::Connect(_) => strings::MAIL_OFFLINE,

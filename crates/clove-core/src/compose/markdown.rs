@@ -6,14 +6,16 @@ use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TagEnd, html};
 const SCHEMES: &[&str] = &["http://", "https://", "mailto:"];
 
 /// A line of only `-` or `=` would turn the line above into a heading, which the signature
-/// mark `-- ` must never do. An empty line in between stops that.
+/// mark `-- ` must never do, also not in a quoted mail. An empty line in between stops that.
 fn without_underlined_headings(text: &str) -> String {
     let mut safe = String::with_capacity(text.len());
     for line in text.lines() {
-        let mark = line.trim();
+        let quote = line.len() - line.trim_start_matches(['>', ' ']).len();
+        let mark = line[quote..].trim();
         let underline =
             !mark.is_empty() && (mark.chars().all(|c| c == '-') || mark.chars().all(|c| c == '='));
         if underline {
+            safe.push_str(line[..quote].trim_end());
             safe.push('\n');
         }
         safe.push_str(line);
@@ -139,6 +141,14 @@ mod tests {
         let html = html_of("**Hi**\nKim\n-- \nStreet 1");
 
         assert!(!html.contains("<h2"), "{html}");
+    }
+
+    #[test]
+    fn a_quoted_signature_makes_no_heading() {
+        let html = html_of("Jo wrote:\n> Kim\n> -- \n> Street 1\n>> Max\n>> ===");
+
+        assert!(!html.contains("<h"), "{html}");
+        assert_eq!(html.matches("<blockquote>").count(), 2, "{html}");
     }
 
     #[test]

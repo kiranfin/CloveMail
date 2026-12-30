@@ -90,3 +90,26 @@ pub const DRAFTS_UNREADABLE: Text = Text::new(
 );
 /// A draft without a recipient.
 pub const NO_RECIPIENT: Text = Text::new("Ohne Empfänger", "No recipient");
+
+/// Toolbar button.
+pub const REPLY: Text = Text::new("Antworten", "Reply");
+/// Keys of a reply.
+pub const REPLY_KEYS: Text = Text::new("Strg+R", "Ctrl+R");
+/// Toolbar button.
+pub const REPLY_ALL: Text = Text::new("Allen antworten", "Reply to all");
+/// Keys of a reply to all.
+pub const REPLY_ALL_KEYS: Text = Text::new("Strg+Umschalt+R", "Ctrl+Shift+R");
+/// Toolbar button.
+pub const FORWARD: Text = Text::new("Weiterleiten", "Forward");
+/// Keys of forwarding.
+pub const FORWARD_KEYS: Text = Text::new("Strg+Umschalt+F", "Ctrl+Shift+F");
+/// Above a quote, before the date.
+pub const QUOTE_DATE: Text = Text::new("Am", "On");
+/// Above a quote, between the date and who wrote it.
+pub const QUOTE_WROTE: Text = Text::new("schrieb", "wrote");
+/// Above a forwarded mail.
+pub const FORWARDED: Text = Text::new("Weitergeleitete Nachricht:", "Forwarded message:");
+/// Line above a forwarded mail.
+pub const DATE: Text = Text::new("Datum", "Date");
+/// Takes the quote out of an answer.
+pub const REMOVE_QUOTE: Text = Text::new("Zitat entfernen", "Remove quote");

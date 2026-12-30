@@ -38,8 +38,10 @@ pub(super) struct Writing {
     pub(super) drafts: Option<Vec<SavedDraft>>,
     /// The draft the user is asked about, and where the keyboard of the question is.
     pub(super) asking: Option<(Question, FocusHandle)>,
-    /// A word about a draft that went away by itself.
+    /// A word about something that happened by itself.
     pub(super) note: Option<strings::Text>,
+    /// A mail is fetched to be answered.
+    pub(super) fetching: bool,
 }
 
 impl Writing {
@@ -59,15 +61,7 @@ impl Shell {
         if self.busy() {
             return;
         }
-        let identities: Vec<_> = self
-            .book
-            .accounts()
-            .iter()
-            .map(|account| Identity {
-                account: account.id,
-                address: account.settings.address.as_str().to_owned(),
-            })
-            .collect();
+        let identities = self.identities();
         let chosen = self
             .inbox
             .read(cx)
@@ -79,6 +73,17 @@ impl Shell {
         };
         let draft = Draft::new(sender.account, sender.address.clone());
         self.open_tab(None, draft, false, window, cx);
+    }
+
+    /// The addresses a mail can be written from.
+    pub(super) fn identities(&self) -> Vec<Identity> {
+        let accounts = self.book.accounts().iter();
+        accounts
+            .map(|account| Identity {
+                account: account.id,
+                address: account.settings.address.as_str().to_owned(),
+            })
+            .collect()
     }
 
     /// Whether a question or a dialog has the keyboard.
@@ -114,7 +119,7 @@ impl Shell {
         }
     }
 
-    fn open_tab(
+    pub(super) fn open_tab(
         &mut self,
         id: Option<DraftId>,
         draft: Draft,

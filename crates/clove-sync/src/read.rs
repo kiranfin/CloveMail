@@ -3,7 +3,8 @@
 
 use clove_core::{
     mail::{
-        Attachment, Body, Envelope, InlinePicture, Mailbox, clean_subject, preview, safe_file_name,
+        Attachment, Body, Envelope, InlinePicture, Mailbox, ReplyHeaders, clean_subject, preview,
+        safe_file_name,
     },
     mail_html,
 };
@@ -55,6 +56,24 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
         cc: mailboxes(message.cc()),
         subject: clean_subject(message.subject().unwrap_or_default()),
         ..known
+    }
+}
+
+/// The address a mailing list takes mails at, from its `mailto:` link.
+fn list_address(message: &Message<'_>) -> Option<String> {
+    mailboxes(message.list_post()).into_iter().find_map(|one| {
+        let (scheme, rest) = one.address().split_once(':')?;
+        let address = rest.split('?').next().unwrap_or_default();
+        (scheme.eq_ignore_ascii_case("mailto") && address.contains('@')).then(|| address.to_owned())
+    })
+}
+
+fn reply_headers(message: &Message<'_>) -> ReplyHeaders {
+    let references = message.references().into_iter().flat_map(|ids| ids.iter());
+    ReplyHeaders {
+        reply_to: mailboxes(message.reply_to()),
+        references: references.map(str::to_owned).collect(),
+        list: list_address(message),
     }
 }
 
@@ -133,12 +152,20 @@ fn shown_inside(part: &MessagePart<'_>, html: Option<&str>) -> bool {
 /// not asked for again and again.
 pub(crate) fn content(raw: &[u8]) -> Content {
     let Some(message) = MessageParser::default().parse(raw) else {
-        return Content::default();
+        let body = Body {
+            headers: Some(ReplyHeaders::default()),
+            ..Body::default()
+        };
+        return Content {
+            body,
+            ..Content::default()
+        };
     };
     let body = Body {
         text: part_text(message.text_body(), false),
         html: part_text(message.html_body(), true),
         pictures: inline_pictures(&message),
+        headers: Some(reply_headers(&message)),
     };
     let words = match (&body.text, &body.html) {
         (Some(text), _) => preview(text),
@@ -227,6 +254,21 @@ mod tests {
 
         assert_eq!(file(MAIL.as_bytes(), part).unwrap(), b"12345");
         assert_eq!(file(MAIL.as_bytes(), 99), None);
+    }
+
+    #[test]
+    fn what_an_answer_needs_is_read_from_the_header() {
+        let raw = "Reply-To: Desk <desk@example.org>\r\n\
+            References: <a@x> <b@x>\r\n\
+            List-Post: <mailto:list@example.org?subject=x>\r\n\r\nHi";
+
+        let headers = content(raw.as_bytes()).body.headers.unwrap();
+
+        assert_eq!(headers.reply_to[0].address(), "desk@example.org");
+        assert_eq!(headers.references, ["a@x", "b@x"]);
+        assert_eq!(headers.list.as_deref(), Some("list@example.org"));
+        let closed = content(b"List-Post: NO\r\n\r\nHi").body.headers.unwrap();
+        assert_eq!(closed.list, None);
     }
 
     #[test]

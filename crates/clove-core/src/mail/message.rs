@@ -132,6 +132,20 @@ pub struct Body {
     pub html: Option<String>,
     /// The pictures the HTML shows from the mail itself.
     pub pictures: Vec<InlinePicture>,
+    /// What an answer needs of the header. `None` for contents saved before 0.3.0, which
+    /// are fetched again before they are answered.
+    pub headers: Option<ReplyHeaders>,
+}
+
+/// What a mail says about where answers belong and which conversation it is part of.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ReplyHeaders {
+    /// Where the sender wants answers.
+    pub reply_to: Vec<Mailbox>,
+    /// The `Message-ID`s of the conversation before it, oldest first.
+    pub references: Vec<String>,
+    /// The address of the mailing list it came through.
+    pub list: Option<String>,
 }
 
 /// A picture that came inside a mail.

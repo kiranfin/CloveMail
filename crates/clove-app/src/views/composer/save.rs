@@ -165,8 +165,10 @@ impl Composer {
         self.saving.failed
     }
 
-    /// Whether there is nothing in it that would be missed.
-    pub(crate) fn is_empty(&self, cx: &Context<Self>) -> bool {
-        self.gather(cx).is_empty()
+    /// Whether there is nothing in it that would be missed: it is empty, or an answer
+    /// that was never touched.
+    pub(crate) fn nothing_to_lose(&self, cx: &Context<Self>) -> bool {
+        let draft = self.gather(cx);
+        draft.is_empty() || (self.id.is_none() && draft == self.written)
     }
 }

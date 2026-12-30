@@ -16,7 +16,7 @@ use crate::{
     data::{SETTINGS, data_folder, database_file, password_service},
     services::{Live, Services},
     strings, theme,
-    views::{CloseTab, NewMail, Shell, ToggleSidebar},
+    views::{CloseTab, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar},
     window_place,
 };
 
@@ -99,6 +99,9 @@ pub fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("ctrl-b", ToggleSidebar, None),
         KeyBinding::new("ctrl-n", NewMail, None),
+        KeyBinding::new("ctrl-r", Reply, None),
+        KeyBinding::new("ctrl-shift-r", ReplyAll, None),
+        KeyBinding::new("ctrl-shift-f", Forward, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
     ]);
     theme::apply(Appearance::default(), cx);

@@ -1,9 +1,30 @@
 //! The content of mails, loaded after their headers.
 
-use clove_core::mail::{Attachment, Body, FolderId, InlinePicture, MessageKey};
-use rusqlite::{OptionalExtension as _, params};
+use clove_core::mail::{Attachment, Body, FolderId, InlinePicture, MessageKey, ReplyHeaders};
+use rusqlite::{OptionalExtension as _, Row, params};
 
-use crate::{MailStore, Result, index::reindex};
+use crate::{
+    MailStore, Result,
+    index::reindex,
+    rows::{joined, split},
+};
+
+/// The headers for answers, `None` where they were never read.
+fn headers(row: &Row) -> rusqlite::Result<Option<ReplyHeaders>> {
+    let Some(reply_to) = row.get::<_, Option<String>>("reply_to")? else {
+        return Ok(None);
+    };
+    let references: Option<String> = row.get("refs")?;
+    Ok(Some(ReplyHeaders {
+        reply_to: split(&reply_to),
+        references: references
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect(),
+        list: row.get("list")?,
+    }))
+}
 
 impl MailStore {
     /// Saves the content of a mail with the list of its files and its first words. Nothing
@@ -27,9 +48,18 @@ impl MailStore {
         if found == 0 {
             return Ok(());
         }
+        let headers = body.headers.as_ref();
         change.execute(
-            "INSERT OR REPLACE INTO bodies (message, text, html) VALUES (?1, ?2, ?3)",
-            params![key.0, body.text, body.html],
+            "INSERT OR REPLACE INTO bodies (message, text, html, reply_to, refs, list)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                key.0,
+                body.text,
+                body.html,
+                headers.map(|h| joined(&h.reply_to)),
+                headers.map(|h| h.references.join("\n")),
+                headers.and_then(|h| h.list.as_deref()),
+            ],
         )?;
         change.execute("DELETE FROM pictures WHERE message = ?1", [key.0])?;
         for picture in &body.pictures {
@@ -65,13 +95,14 @@ impl MailStore {
     /// If the database fails.
     pub fn body(&self, key: MessageKey) -> Result<Option<Body>> {
         let found = self.db.query_row(
-            "SELECT text, html FROM bodies WHERE message = ?1",
+            "SELECT text, html, reply_to, refs, list FROM bodies WHERE message = ?1",
             [key.0],
             |row| {
                 Ok(Body {
                     text: row.get(0)?,
                     html: row.get(1)?,
                     pictures: Vec::new(),
+                    headers: headers(row)?,
                 })
             },
         );
@@ -137,6 +168,8 @@ impl MailStore {
 
 #[cfg(test)]
 mod tests {
+    use clove_core::mail::Mailbox;
+
     use super::*;
     use crate::testing::{Scratch, count, envelope, hits, inbox, save};
 
@@ -164,6 +197,11 @@ mod tests {
                 id: "bild@x".to_owned(),
                 data: vec![1, 2, 3],
             }],
+            headers: Some(ReplyHeaders {
+                reply_to: vec![Mailbox::new("Desk", "desk@example.org")],
+                references: vec!["a@x".to_owned(), "b@x".to_owned()],
+                list: Some("list@example.org".to_owned()),
+            }),
         };
 
         store.save_body(key, &body, &[file()], "Grüße").unwrap();

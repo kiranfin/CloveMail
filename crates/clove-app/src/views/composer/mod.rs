@@ -6,7 +6,9 @@ mod save;
 use std::{path::PathBuf, rc::Rc};
 
 use clove_core::{
-    compose::{Draft, DraftId, Format, format, recipient_text, to_html, typed_recipients},
+    compose::{
+        Draft, DraftId, Format, format, recipient_text, to_html, typed_recipients, without_quote,
+    },
     mail::{Account, AccountId},
     mail_html::{self, Document},
 };
@@ -170,6 +172,26 @@ impl Composer {
         });
         self.text.read(cx).focus_handle(cx).focus(window, cx);
         self.changed(cx);
+    }
+
+    /// Whether an answer still ends in the mail it answers.
+    fn quotes(&self, cx: &Context<Self>) -> bool {
+        let answer = self.written.thread.in_reply_to.is_some();
+        answer && self.preview.is_none() && without_quote(&self.text.read(cx).value()).is_some()
+    }
+
+    fn remove_quote(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.text.update(cx, |area, cx| {
+            let text = area.value();
+            let Some(kept) = without_quote(&text).map(str::len) else {
+                return;
+            };
+            area.set_selected_range(kept..text.len(), cx);
+            area.replace(String::new(), window, cx);
+        });
+        self.text.read(cx).focus_handle(cx).focus(window, cx);
+        self.changed(cx);
+        cx.notify();
     }
 
     fn toggle_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {

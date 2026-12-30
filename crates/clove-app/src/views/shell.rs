@@ -1,6 +1,7 @@
 //! The main window: title bar, toolbar, side panel and the page beside it.
 
 mod addresses;
+mod answer;
 mod compose;
 mod discard;
 mod menus;
@@ -10,7 +11,7 @@ mod toolbar;
 
 use std::{path::PathBuf, sync::Arc};
 
-use clove_core::{Settings, Store, UiLanguage, mail::AccountId};
+use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
 use clove_sync::Events;
 use compose::Writing;
 use gpui_kit::{
@@ -38,6 +39,12 @@ actions!(
         AddAddress,
         /// Writes a new mail.
         NewMail,
+        /// Replies to the sender of the picked mail.
+        Reply,
+        /// Replies to everyone of the picked mail.
+        ReplyAll,
+        /// Forwards the picked mail.
+        Forward,
         /// Closes the draft on screen.
         CloseTab
     ]
@@ -252,6 +259,15 @@ impl Render for Shell {
             }))
             .on_action(cx.listener(|this, _: &NewMail, window, cx| {
                 this.new_mail(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Reply, window, cx| {
+                this.answer_picked(Answer::Reply, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ReplyAll, window, cx| {
+                this.answer_picked(Answer::ReplyAll, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Forward, window, cx| {
+                this.answer_picked(Answer::Forward, window, cx);
             }))
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
                 this.close_front(window, cx);

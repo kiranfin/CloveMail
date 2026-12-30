@@ -1,6 +1,6 @@
 //! When a mail came, as short as the list needs it.
 
-use jiff::{Timestamp, ZonedDateTime};
+use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 
 use crate::strings;
 
@@ -43,9 +43,21 @@ pub(crate) fn long_date(received: i64, now: &ZonedDateTime) -> String {
     format!("{day}, {time}")
 }
 
+/// The whole date and time, for words that are read later than today.
+pub(crate) fn full_date(received: i64, zone: &TimeZone) -> String {
+    let Ok(at) = Timestamp::from_second(received) else {
+        return String::new();
+    };
+    let at = at.to_zoned_datetime(zone.clone());
+    let sign = strings::DATE_SIGN.get();
+    let (day, month, year) = (at.day(), at.month(), at.year());
+    let (hour, minute) = (at.hour(), at.minute());
+    format!("{day:02}{sign}{month:02}{sign}{year}, {hour:02}:{minute:02}")
+}
+
 #[cfg(test)]
 mod tests {
-    use jiff::{civil, tz::TimeZone};
+    use jiff::civil;
 
     use super::*;
 

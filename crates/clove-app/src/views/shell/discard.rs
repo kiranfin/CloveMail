@@ -22,13 +22,14 @@ pub(super) enum Question {
 }
 
 impl Shell {
-    /// The toolbar's way to throw away the draft on screen. An empty one needs no question.
+    /// The toolbar's way to throw away the draft on screen. One with nothing to lose needs no
+    /// question.
     pub(super) fn discard_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(front) = self.writing.front else {
             return;
         };
         let composer = self.writing.tabs[front].composer.clone();
-        if composer.update(cx, |composer, cx| composer.is_empty(cx)) {
+        if composer.update(cx, |composer, cx| composer.nothing_to_lose(cx)) {
             self.close_tab(front, window, cx);
         } else {
             self.ask(Question::Tab(front), window, cx);

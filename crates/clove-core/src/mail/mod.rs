@@ -23,6 +23,6 @@ pub use file_size::file_size;
 pub use folders::{ServerFolder, SpecialUse, folder_for, new_folder_name};
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
-    MessageKey, inbox_order,
+    MessageKey, ReplyHeaders, inbox_order,
 };
 pub use preset::{Preset, Provider, preset_for, sending_server};

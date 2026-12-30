@@ -153,13 +153,24 @@ impl Composer {
                 let _ = preview.update(cx, |this, cx| this.toggle_preview(window, cx));
             },
         );
+        let quote = self.quotes(cx).then(|| {
+            let remove =
+                cx.listener(|this: &mut Self, _, window, cx| this.remove_quote(window, cx));
+            Link::new("remove-quote", strings::REMOVE_QUOTE.get(), remove)
+        });
+        let left = div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(bar)
+            .children(quote);
         div()
             .flex()
             .flex_shrink_0()
             .items_center()
             .justify_between()
             .gap(px(12.))
-            .child(bar)
+            .child(left)
             .children(self.state_line(cx))
             .into_any_element()
     }

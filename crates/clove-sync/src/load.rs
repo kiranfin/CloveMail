@@ -41,7 +41,7 @@ async fn fetch(
     Ok(raw)
 }
 
-/// Saves the content of the mail `key`, unless it is there already. A mail that is gone stays
+/// Saves the content of the mail `key`, unless it is there already with all an answer needs. A mail that is gone stays
 /// without content.
 pub(crate) async fn content(
     surroundings: Rc<Surroundings>,
@@ -50,7 +50,7 @@ pub(crate) async fn content(
     key: MessageKey,
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(surroundings.database())?;
-    if store.body(key)?.is_some() {
+    if store.body(key)?.is_some_and(|body| body.headers.is_some()) {
         return Ok(());
     }
     if let Some(raw) = fetch(&surroundings, &account, &password, key).await? {
