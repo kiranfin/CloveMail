@@ -25,4 +25,4 @@ pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, inbox_order,
 };
-pub use preset::{Preset, Provider, preset_for};
+pub use preset::{Preset, Provider, preset_for, sending_server};

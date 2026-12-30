@@ -41,7 +41,7 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
     let (events, news) = events();
     let syncer = Syncer::with(Surroundings {
         database: scratch.database(),
-        connector: Some(connector(FOR_A_TEST)),
+        connector: Some(Arc::new(connector(FOR_A_TEST))),
         pace: Pace {
             poll: SOON,
             idle: FOR_A_TEST,

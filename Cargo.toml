@@ -56,9 +56,15 @@ markup5ever_rcdom = "0.3"
 # Reads mails and mail files.
 mail-parser = "1"
 
-# Builds the mails that are sent. No default features: `hostname` would put the name of the
-# PC into them.
-lettre = { version = "0.11", default-features = false, features = ["builder"] }
+# Builds the mails that are sent and speaks SMTP. No default features: `hostname` would put
+# the name of the PC into both. `ring` and the certificates Windows trusts, as for IMAP.
+lettre = { version = "0.11", default-features = false, features = [
+    "builder",
+    "ring",
+    "rustls-platform-verifier",
+    "smtp-transport",
+    "tokio1-rustls",
+] }
 # Domains with umlauts, written the way mail headers need them. lettre builds the same crate.
 idna = "1"
 # Written mails: Markdown becomes the HTML that is sent.

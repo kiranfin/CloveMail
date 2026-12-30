@@ -51,7 +51,9 @@ pub(crate) fn connector(patience: Duration) -> Connector {
         .unwrap()
         .with_root_certificates(roots)
         .with_no_client_auth();
-    Connector::with(config, patience)
+    let mut connector = Connector::with(config, patience);
+    connector.extra_root = Some(fake_server::test_root());
+    connector
 }
 
 pub(crate) fn account(port: u16, tls: Tls) -> AccountSettings {

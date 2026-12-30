@@ -62,6 +62,24 @@ pub fn preset_for(address: &EmailAddress) -> Preset {
     Preset::Password { provider, server }
 }
 
+/// Where the known providers take mail for sending, as their help pages say it. `None`
+/// elsewhere: a guessed server must never be handed a password.
+#[must_use]
+pub fn sending_server(address: &EmailAddress) -> Option<Server> {
+    let domain = address.domain();
+    let (host, port, tls) = match domain {
+        _ if GMX.contains(&domain) => ("mail.gmx.net", 587, Tls::StartTls),
+        "web.de" => ("smtp.web.de", 587, Tls::StartTls),
+        _ if GMAIL.contains(&domain) => ("smtp.gmail.com", 465, Tls::Direct),
+        _ => return None,
+    };
+    Some(Server {
+        host: host.to_owned(),
+        port,
+        tls,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +108,21 @@ mod tests {
             assert_eq!((provider, server.host.as_str()), (expected, host));
             assert_eq!((server.port, server.tls), (993, Tls::Direct));
         }
+    }
+
+    #[test]
+    fn only_known_providers_have_a_server_for_sending() {
+        let sending = |address: &str| {
+            let server = sending_server(&EmailAddress::parse(address).unwrap())?;
+            Some((server.host, server.port, server.tls))
+        };
+        let gmx = ("mail.gmx.net".to_owned(), 587, Tls::StartTls);
+        assert_eq!(sending("a@gmx.de"), Some(gmx));
+        let web = ("smtp.web.de".to_owned(), 587, Tls::StartTls);
+        assert_eq!(sending("a@web.de"), Some(web));
+        let gmail = ("smtp.gmail.com".to_owned(), 465, Tls::Direct);
+        assert_eq!(sending("a@gmail.com"), Some(gmail));
+        assert_eq!(sending("a@my-domain.example"), None);
     }
 
     #[test]

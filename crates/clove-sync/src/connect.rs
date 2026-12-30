@@ -5,6 +5,7 @@ use std::{io, sync::Arc, time::Duration};
 
 use async_imap::{Client, error::Error as ImapError, imap_proto};
 use clove_core::mail::{AccountError, AccountSettings, Server, Tls};
+use lettre::transport::smtp::client::TlsParameters;
 use rustls::{
     ClientConfig,
     crypto::{CryptoProvider, ring},
@@ -26,6 +27,9 @@ type Secured = TlsStream<TcpStream>;
 pub struct Connector {
     tls: TlsConnector,
     patience: Duration,
+    /// The root of the test certificate, trusted on top of what Windows trusts.
+    #[cfg(test)]
+    pub(crate) extra_root: Option<rustls::pki_types::CertificateDer<'static>>,
 }
 
 /// A connection that is logged in.
@@ -54,7 +58,29 @@ impl Connector {
         Self {
             tls: TlsConnector::from(Arc::new(config)),
             patience,
+            #[cfg(test)]
+            extra_root: None,
         }
+    }
+
+    pub(crate) fn patience(&self) -> Duration {
+        self.patience
+    }
+
+    /// The TLS settings for sending, with the same trust as for receiving.
+    // Only the tests need the connector for it, to trust their certificate too.
+    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    pub(crate) fn sending_tls(&self, host: &str) -> Result<TlsParameters, ConnectError> {
+        let settings = TlsParameters::builder(host.to_owned());
+        #[cfg(test)]
+        let settings = match &self.extra_root {
+            Some(root) => {
+                let root = lettre::transport::smtp::client::Certificate::from_der(root.to_vec());
+                settings.add_root_certificate(root.map_err(|_| ConnectError::Tls)?)
+            }
+            None => settings,
+        };
+        settings.build_rustls().map_err(|_| ConnectError::Tls)
     }
 
     /// Logs in and out again, to see that an account works. Blocks until then, so it is

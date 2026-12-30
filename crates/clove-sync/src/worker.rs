@@ -5,11 +5,13 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     rc::Rc,
+    sync::Arc,
     thread,
     time::Duration,
 };
 
 use clove_core::mail::{Account, AccountId, MessageKey};
+use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{
     runtime,
@@ -21,7 +23,12 @@ use tokio::{
     task::{JoinHandle, LocalSet, spawn_local},
 };
 
-use crate::{ConnectError, Connector, Session, SyncError, follow::follow, load};
+use crate::{
+    ConnectError, Connector, Session, SyncError,
+    follow::follow,
+    load,
+    send::{Senders, post},
+};
 
 /// What the sync of an account is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +109,7 @@ enum Order {
         oneshot::Sender<Result<Vec<u8>, SyncError>>,
     ),
     Push(AccountId),
+    Send,
     Forget(AccountId),
 }
 
@@ -121,11 +129,11 @@ pub struct Syncer {
 
 /// What every account's task works with.
 pub(crate) struct Surroundings {
-    database: PathBuf,
+    pub(crate) database: PathBuf,
     /// `None` trusts what Windows trusts.
-    connector: Option<Connector>,
+    pub(crate) connector: Option<Arc<Connector>>,
     pub(crate) pace: Pace,
-    events: EventSender,
+    pub(crate) events: EventSender,
 }
 
 impl Syncer {
@@ -140,7 +148,7 @@ impl Syncer {
         })
     }
 
-    fn with(surroundings: Surroundings) -> Self {
+    pub(crate) fn with(surroundings: Surroundings) -> Self {
         let (orders, taken) = unbounded_channel();
         let started = thread::Builder::new()
             .name("sync".to_owned())
@@ -179,6 +187,11 @@ impl Syncer {
         self.order(Order::Push(account));
     }
 
+    /// Says that a mail was put into the outbox.
+    pub fn send(&self) {
+        self.order(Order::Send);
+    }
+
     /// Stops watching an account.
     pub fn forget(&self, account: AccountId) {
         self.order(Order::Forget(account));
@@ -202,9 +215,20 @@ fn run(surroundings: Surroundings, orders: UnboundedReceiver<Order>) {
 
 async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Order>) {
     let mut watched: HashMap<AccountId, Watched> = HashMap::new();
+    // Before anything is sent: what an earlier run left in the outbox.
+    let recovered = MailStore::open(surroundings.database()).and_then(|mut s| s.recover_outbox());
+    let senders = Rc::new(Senders::default());
+    match recovered {
+        Ok(()) => drop(spawn_local(post(
+            Rc::clone(&surroundings),
+            Rc::clone(&senders),
+        ))),
+        Err(error) => tracing::warn!(%error, "nothing is sent: the outbox cannot be read"),
+    }
     while let Some(order) = orders.recv().await {
         match order {
             Order::Watch(account, password) => {
+                senders.know((*account).clone(), password.clone());
                 let wake = Rc::default();
                 let task = follow(
                     Rc::clone(&surroundings),
@@ -240,7 +264,9 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                     one.wake.notify_one();
                 }
             }
+            Order::Send => senders.wake(),
             Order::Forget(id) => {
+                senders.forget(id);
                 if let Some(old) = watched.remove(&id) {
                     old.task.abort();
                 }
@@ -256,14 +282,16 @@ impl Surroundings {
         account: &Account,
         password: &SecretString,
     ) -> Result<Session, ConnectError> {
-        let windows;
-        let connector = if let Some(connector) = &self.connector {
-            connector
-        } else {
-            windows = Connector::new()?;
-            &windows
-        };
+        let connector = self.connector()?;
         connector.connect(&account.settings, password).await
+    }
+
+    /// What connections are made with.
+    pub(crate) fn connector(&self) -> Result<Arc<Connector>, ConnectError> {
+        match &self.connector {
+            Some(connector) => Ok(Arc::clone(connector)),
+            None => Connector::new().map(Arc::new),
+        }
     }
 
     pub(crate) fn database(&self) -> &Path {

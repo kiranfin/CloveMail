@@ -26,4 +26,5 @@ pub use secrecy::SecretString;
 pub use send::{BuildError, Built, Outgoing, OutgoingFile, build_mail, new_message_id};
 pub use vault::Vault;
 pub use web::{WebPicture, web_pictures};
+pub(crate) use worker::Surroundings;
 pub use worker::{EventSender, Events, Fetched, Loaded, SyncEvent, SyncState, Syncer, events};

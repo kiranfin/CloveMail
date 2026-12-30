@@ -5,6 +5,10 @@ use std::fmt;
 use super::Thread;
 use crate::mail::{AccountId, Mailbox};
 
+/// Which draft, stable until it is sent or thrown away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DraftId(pub i64);
+
 /// Everything the composer holds, so that closing, a crash or "undo" bring it back as it was.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Draft {

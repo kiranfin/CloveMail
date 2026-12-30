@@ -7,8 +7,20 @@ const RETRY_MINUTES: [i64; 3] = [1, 5, 15];
 /// Why a mail did not go out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
-    /// The server said no.
+    /// The server said no to the mail.
     Refused,
+    /// The server takes none of the recipients.
+    Recipients,
+    /// Wrong or missing password.
+    Login,
+    /// More than the server takes.
+    TooLarge,
+    /// An address with umlauts before the `@`, which the server cannot carry.
+    Address,
+    /// No secured line with a server that proves who it is.
+    Insecure,
+    /// No usable server for sending is known.
+    Settings,
     /// The server could not be reached, also not on the later tries.
     Unreachable,
 }
@@ -49,8 +61,8 @@ pub enum Event {
     Accepted,
     /// The try ended before the text was accepted: no connection, or "try again later".
     NotTaken,
-    /// The server refused it for good.
-    Refused,
+    /// It cannot go out like this, and trying again would not help.
+    Refused(Failure),
     /// The connection was lost while waiting for the answer to the text.
     NoAnswer,
     /// It was found in the sent folder.
@@ -76,7 +88,7 @@ pub fn after(state: State, event: Event, now: i64) -> Option<State> {
             State::Sent
         }
         (State::Sending { attempts }, Event::NotTaken) => retry(attempts, now),
-        (State::Sending { .. }, Event::Refused) => State::Failed(Failure::Refused),
+        (State::Sending { .. }, Event::Refused(why)) => State::Failed(why),
         (State::Sending { .. }, Event::NoAnswer) => State::Unknown,
         _ => return None,
     };
@@ -150,6 +162,15 @@ mod tests {
         assert_eq!(after(unknown, Event::Start, i64::MAX), None);
         assert_eq!(after(unknown, Event::NotTaken, 0), None);
         assert_eq!(after(unknown, Event::FoundSent, 0), Some(State::Sent));
+    }
+
+    #[test]
+    fn a_refusal_keeps_its_reason_until_the_user_decides() {
+        let failed = after(SENDING, Event::Refused(Failure::Login), 0).unwrap();
+
+        assert_eq!(failed, State::Failed(Failure::Login));
+        assert_eq!(after(failed, Event::Start, i64::MAX), None);
+        assert_eq!(after(failed, Event::SendNow, 100), Some(WAITING));
     }
 
     #[test]

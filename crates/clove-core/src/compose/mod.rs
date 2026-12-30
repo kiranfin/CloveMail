@@ -13,7 +13,7 @@ mod subject;
 mod thread;
 
 pub use checks::{Question, questions};
-pub use draft::Draft;
+pub use draft::{Draft, DraftId};
 pub use markdown::to_html;
 pub use outbox::{Event, Failure, State, after, after_restart};
 pub use quote::quoted;

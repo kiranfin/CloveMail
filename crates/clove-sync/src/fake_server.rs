@@ -2,6 +2,7 @@
 //! writes down what it was told and whether that came encrypted.
 
 mod mailbox;
+pub(crate) mod smtp;
 
 use std::sync::{Arc, Mutex};
 

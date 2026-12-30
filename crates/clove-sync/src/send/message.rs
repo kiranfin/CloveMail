@@ -4,7 +4,7 @@ use std::{fmt, time::SystemTime};
 
 use clove_core::{compose::Draft, mail::clean_subject};
 use lettre::{
-    Message,
+    Address, Message,
     address::Envelope,
     message::{
         MessageBuilder,
@@ -88,7 +88,12 @@ fn headers(outgoing: &Outgoing<'_>) -> Result<MessageBuilder, BuildError> {
     Ok(mail)
 }
 
-fn recipients(draft: &Draft) -> Result<Vec<lettre::Address>, BuildError> {
+/// Who the envelope names: the sender, and everyone who gets it, each once.
+pub(super) fn envelope(draft: &Draft) -> Result<(Address, Vec<Address>), BuildError> {
+    Ok((wire_address(&draft.from)?, recipients(draft)?))
+}
+
+fn recipients(draft: &Draft) -> Result<Vec<Address>, BuildError> {
     let mut all = Vec::new();
     for mailbox in draft.to.iter().chain(&draft.cc).chain(&draft.bcc) {
         let address = wire_address(mailbox.address())?;
@@ -122,8 +127,7 @@ fn with_blind_copies(draft: &Draft, wire: &[u8]) -> Result<Vec<u8>, BuildError> 
 /// If there is no recipient or an address cannot be written into a mail.
 pub fn build_mail(outgoing: &Outgoing<'_>) -> Result<Built, BuildError> {
     let draft = outgoing.draft;
-    let from = wire_address(&draft.from)?;
-    let to = recipients(draft)?;
+    let (from, to) = envelope(draft)?;
     let envelope =
         Envelope::new(Some(from.clone()), to.clone()).map_err(|_| BuildError::NoRecipient)?;
     // Set here, or lettre would look for recipients in the headers, where blind ones are not.

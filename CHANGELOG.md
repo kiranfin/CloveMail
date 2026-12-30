@@ -11,6 +11,10 @@ Write and send. In progress.
   0.2.0 is upgraded with a copy of before kept beside it.
 - Written mails are turned into the bytes that are sent: text and HTML, attached files and the
   headers of answers, without the name of the PC and without blind copies.
+- Mails in the outbox are sent over SMTP, encrypted only. A mail that did not reach the server
+  is tried again after 1, 5 and 15 minutes, one that may have arrived is never sent a second
+  time by itself, and after a restart nothing goes out by surprise. Tested against a fake server
+  inside the tests.
 
 ## 0.2.0
 

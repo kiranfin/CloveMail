@@ -1,6 +1,9 @@
 //! How the models are written into columns and read back.
 
-use clove_core::mail::{Action, AddressColor, AddressSymbol, FolderRole, Mailbox, Tls};
+use clove_core::{
+    compose::{Failure, State},
+    mail::{Action, AddressColor, AddressSymbol, FolderRole, Mailbox, Tls},
+};
 use rusqlite::types::Type;
 
 /// A value that no version of the app has written.
@@ -72,6 +75,54 @@ pub(crate) fn action_of(number: u8) -> Option<Action> {
         Action::Trash,
     ];
     all.get(usize::from(number)).copied()
+}
+
+const FAILURES: [Failure; 8] = [
+    Failure::Refused,
+    Failure::Recipients,
+    Failure::Login,
+    Failure::TooLarge,
+    Failure::Address,
+    Failure::Insecure,
+    Failure::Settings,
+    Failure::Unreachable,
+];
+
+pub(crate) fn failure_number(failure: Failure) -> u8 {
+    let mut all = (0..).zip(FAILURES);
+    all.find_map(|(number, known)| (known == failure).then_some(number))
+        .unwrap_or_default()
+}
+
+pub(crate) const fn state_number(state: State) -> u8 {
+    match state {
+        State::Waiting { .. } => 0,
+        State::Sending { .. } => 1,
+        State::Sent => 2,
+        State::Failed(_) => 3,
+        State::Unknown => 4,
+        State::Draft => 5,
+    }
+}
+
+/// The state of an outbox row. An unknown one is an error: guessing could send a mail twice.
+pub(crate) fn state_of(
+    number: u8,
+    due: i64,
+    attempts: u32,
+    failure: Option<u8>,
+) -> rusqlite::Result<State> {
+    let attempts = usize::try_from(attempts).unwrap_or(usize::MAX);
+    let why = failure.and_then(|number| FAILURES.get(usize::from(number)));
+    Ok(match (number, why) {
+        (0, _) => State::Waiting { due, attempts },
+        (1, _) => State::Sending { attempts },
+        (2, _) => State::Sent,
+        (3, Some(why)) => State::Failed(*why),
+        (4, _) => State::Unknown,
+        (5, _) => State::Draft,
+        _ => return Err(unreadable(0)),
+    })
 }
 
 /// One recipient per line, name and address apart by a tab. Cleaned names hold neither.

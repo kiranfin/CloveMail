@@ -4,11 +4,13 @@
 mod accounts;
 mod actions;
 mod bodies;
+mod drafts;
 mod error;
 mod folders;
 mod index;
 mod list;
 mod messages;
+mod outbox;
 mod rows;
 mod schema;
 #[cfg(test)]
@@ -26,6 +28,7 @@ pub use error::{Result, StoreError};
 pub use folders::Folder;
 pub use list::ListedMail;
 pub use messages::NewMessage;
+pub use outbox::{OutboxMail, WaitingMail};
 
 /// One connection to the database.
 pub struct MailStore {
