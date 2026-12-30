@@ -12,5 +12,7 @@ mod compose;
 mod inbox;
 mod mail;
 mod reader;
+mod recipients;
+mod sender;
 mod shell;
 mod sync;

@@ -1,6 +1,6 @@
 //! Which of the own addresses a mail is written from.
 
-use crate::mail::{AccountId, Mailbox};
+use crate::mail::{Account, AccountId, Mailbox, SendSettings};
 
 /// One address the user can send from: an account's own or one of its aliases.
 #[derive(Clone, PartialEq, Eq)]
@@ -9,6 +9,22 @@ pub struct Identity {
     pub account: AccountId,
     /// The address in the sender line.
     pub address: String,
+}
+
+/// Every address of the accounts, each account's own before its aliases.
+#[must_use]
+pub fn identities<'a>(
+    accounts: impl IntoIterator<Item = (&'a Account, &'a SendSettings)>,
+) -> Vec<Identity> {
+    let mut all = Vec::new();
+    for (account, send) in accounts {
+        let addresses = [&account.settings.address].into_iter().chain(&send.aliases);
+        all.extend(addresses.map(|address| Identity {
+            account: account.id,
+            address: address.as_str().to_owned(),
+        }));
+    }
+    all
 }
 
 /// An answer goes out from the address the mail came to, so that nobody learns of another

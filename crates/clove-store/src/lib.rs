@@ -4,6 +4,7 @@
 mod accounts;
 mod actions;
 mod bodies;
+mod contacts;
 mod drafts;
 mod error;
 mod filing;
@@ -17,6 +18,7 @@ mod saved_drafts;
 mod schema;
 #[cfg(test)]
 mod schema_upgrade_tests;
+mod send_settings;
 
 #[cfg(test)]
 mod testing;

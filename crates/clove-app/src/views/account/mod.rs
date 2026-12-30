@@ -2,6 +2,7 @@
 //! before it says that something may be saved, and leaves the saving to the window.
 
 mod form;
+mod sender;
 mod submit;
 
 pub(super) use submit::connect_text;
@@ -9,8 +10,8 @@ pub(super) use submit::connect_text;
 use std::sync::Arc;
 
 use clove_core::mail::{
-    Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider, Tls,
-    preset_for,
+    Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider,
+    SendSettings, Tls, preset_for,
 };
 use clove_sync::SecretString;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window};
@@ -29,6 +30,7 @@ pub(super) enum AccountEvent {
     /// Save these settings. Without a password the saved one stays.
     Save {
         settings: Box<AccountSettings>,
+        send: Box<SendSettings>,
         password: Option<SecretString>,
     },
     /// Remove the address it was opened for.
@@ -53,6 +55,9 @@ enum Field {
     Host,
     Port,
     User,
+    Alias,
+    SmtpHost,
+    SmtpPort,
 }
 
 /// What is in a field.
@@ -73,13 +78,14 @@ fn put(
 
 /// The dialog.
 pub(super) struct AccountDialog {
-    /// The saved address that is changed, `None` for a new one.
-    editing: Option<Account>,
+    /// The saved address that is changed with how it writes, `None` for a new one.
+    editing: Option<(Account, SendSettings)>,
     /// The other addresses, so that none is added twice.
     others: Vec<AccountSettings>,
     servers: Arc<dyn Servers>,
     focus: FocusHandle,
     fields: Fields,
+    sending: sender::SendFields,
     color: AddressColor,
     symbol: AddressSymbol,
     tls: Tls,
@@ -92,6 +98,8 @@ pub(super) struct AccountDialog {
     removing: bool,
     /// What went wrong, and at which field.
     trouble: Option<(Option<Field>, Text)>,
+    /// Said before what went wrong, to tell which server it was.
+    trouble_place: Option<Text>,
     /// The server being asked; dropped, its answer is ignored.
     running: Option<Task<()>>,
     _listening: Vec<Subscription>,
@@ -102,7 +110,7 @@ impl EventEmitter<AccountEvent> for AccountDialog {}
 impl AccountDialog {
     /// A dialog for a new address, or for `editing`. `others` are all the other ones.
     pub(super) fn new(
-        editing: Option<Account>,
+        editing: Option<(Account, SendSettings)>,
         others: Vec<AccountSettings>,
         servers: Arc<dyn Servers>,
         window: &mut Window,
@@ -116,6 +124,9 @@ impl AccountDialog {
             port: field_state("993", false, window, cx),
             user: field_state("", false, window, cx),
         };
+        let sending = sender::SendFields::new(window, cx);
+        let mut listening = Self::listen(&fields, window, cx);
+        listening.extend(sending.listen(window, cx));
         let used: Vec<AddressColor> = others.iter().map(|other| other.color).collect();
         let mut this = Self {
             others,
@@ -129,14 +140,18 @@ impl AccountDialog {
             server_open: None,
             removing: false,
             trouble: None,
+            trouble_place: None,
             running: None,
-            _listening: Self::listen(&fields, window, cx),
+            _listening: listening,
             fields,
+            sending,
             editing: None,
         };
-        match editing {
-            Some(account) => this.fill(account, window, cx),
-            None => put(&this.fields.port.clone(), "993", window, cx),
+        if let Some((account, send)) = editing {
+            this.fill(account, send, window, cx);
+        } else {
+            put(&this.fields.port.clone(), "993", window, cx);
+            this.put_server(None, window, cx);
         }
         this.focus.focus(window, cx);
         this
@@ -184,6 +199,7 @@ impl AccountDialog {
         }
         self.trouble = None;
         match field {
+            Some(Field::SmtpHost | Field::SmtpPort) => self.own_sending_server(),
             Some(Field::Address) => self.follow_preset(window, cx),
             Some(Field::Host | Field::Port) => self.own_server = true,
             Some(Field::User) => self.own_user = true,
@@ -225,6 +241,7 @@ impl AccountDialog {
         if !self.own_user {
             put(&self.fields.user.clone(), address.as_str(), window, cx);
         }
+        self.follow_sending_preset(&address, window, cx);
         let Preset::Password { server, .. } = preset_for(&address) else {
             return;
         };
@@ -241,7 +258,13 @@ impl AccountDialog {
     }
 
     /// Takes over a saved account. Its server and user are its own from the start.
-    fn fill(&mut self, account: Account, window: &mut Window, cx: &mut Context<Self>) {
+    fn fill(
+        &mut self,
+        account: Account,
+        send: SendSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let settings = &account.settings;
         let fields = &self.fields;
         let values = [
@@ -259,7 +282,8 @@ impl AccountDialog {
         self.tls = settings.server.tls;
         self.own_server = true;
         self.own_user = true;
-        self.editing = Some(account);
+        self.fill_sending(&account, &send, window, cx);
+        self.editing = Some((account, send));
     }
 
     /// The other way of securing brings its usual port, unless another one was typed.

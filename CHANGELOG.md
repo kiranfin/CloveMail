@@ -30,6 +30,16 @@ Write and send. In progress.
   is tried again after 1, 5 and 15 minutes, one that may have arrived is never sent a second
   time by itself, and after a restart nothing goes out by surprise. Tested against a fake server
   inside the tests.
+- Recipients are chips with suggestions from the mails of the sender address, people written to
+  first. Everything works with the keyboard: arrows, `Enter` or `Tab` pick, `Backspace` removes
+  the last chip and `Shift+Delete` forgets a suggestion.
+- Each address can have a sender name, a signature and aliases of the own domain. The signature
+  stands below the text and above a quote and changes with the sender address as long as it was
+  not edited.
+- The account dialog has the SMTP server and tests sending too, without sending anything. GMX,
+  Web.de and Gmail are filled in.
+- Suggestions are filled from the mails already there. The sent folders are fetched once more
+  for that.
 - The sent and drafts folders are kept up to date like the inbox. After sending, the sent
   folder gets exactly one copy, with the blind copies, only if the provider did not file one
   itself. A mail that may have arrived counts as sent once it is found there.

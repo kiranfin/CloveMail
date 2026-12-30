@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
 use crate::{
     MailStore, Result,
-    rows::{failure_number, state_number, state_of, tls_number, tls_of},
+    rows::{failure_number, state_number, state_of, tls_of},
 };
 
 /// A mail of the outbox.
@@ -218,19 +218,6 @@ impl MailStore {
             },
         );
         Ok(found.optional()?)
-    }
-
-    /// Saves the server an account sends through.
-    ///
-    /// # Errors
-    ///
-    /// If the database fails.
-    pub fn set_sending_server(&mut self, account: AccountId, server: &Server) -> Result<()> {
-        self.db.execute(
-            "UPDATE accounts SET smtp_host = ?2, smtp_port = ?3, smtp_tls = ?4 WHERE id = ?1",
-            params![account.0, server.host, server.port, tls_number(server.tls)],
-        )?;
-        Ok(())
     }
 }
 

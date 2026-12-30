@@ -22,6 +22,17 @@ pub const TO: Text = Text::new("An", "To");
 pub const CC: &str = "Cc";
 /// Line of the composer.
 pub const BCC: &str = "Bcc";
+/// The Cc line, as a screen reader names it.
+pub const CC_LABEL: Text = Text::new(CC, CC);
+/// The Bcc line, as a screen reader names it.
+pub const BCC_LABEL: Text = Text::new(BCC, BCC);
+/// The cross of a recipient.
+pub const REMOVE_RECIPIENT: Text = Text::new("Empfänger entfernen", "Remove recipient");
+/// The cross of a suggestion.
+pub const FORGET_SUGGESTION: Text = Text::new(
+    "Nicht mehr vorschlagen (Umschalt+Entf)",
+    "Do not suggest again (Shift+Delete)",
+);
 /// Shows the lines for copies.
 pub const SHOW_COPIES: Text = Text::new("Cc und Bcc", "Cc and Bcc");
 /// Line of the composer.

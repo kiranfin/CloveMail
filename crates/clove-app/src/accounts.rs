@@ -3,7 +3,10 @@
 
 use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
-use clove_core::mail::{Account, AccountId, AccountSettings};
+use clove_core::{
+    compose::{Identity, identities},
+    mail::{Account, AccountId, AccountSettings, SendSettings},
+};
 use clove_store::{MailStore, StoreError};
 use clove_sync::{SecretString, SyncError, SyncEvent, SyncState};
 
@@ -33,12 +36,25 @@ pub struct AccountBook {
     store: Option<MailStore>,
     servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
+    /// How each account writes mails.
+    sending: HashMap<AccountId, SendSettings>,
     broken: Option<Broken>,
     /// What the sync last said about each account.
     states: HashMap<AccountId, SyncState>,
 }
 
-fn open(database: &Path) -> clove_store::Result<(MailStore, Vec<Account>)> {
+type Sending = HashMap<AccountId, SendSettings>;
+
+fn read(store: &MailStore) -> clove_store::Result<(Vec<Account>, Sending)> {
+    let accounts = store.accounts()?;
+    let sending = accounts
+        .iter()
+        .map(|account| Ok((account.id, store.send_settings(account.id)?)))
+        .collect::<clove_store::Result<_>>()?;
+    Ok((accounts, sending))
+}
+
+fn open(database: &Path) -> clove_store::Result<(MailStore, (Vec<Account>, Sending))> {
     if let Some(folder) = database.parent() {
         // A folder that cannot be made shows when the database is opened.
         if let Err(error) = fs::create_dir_all(folder) {
@@ -46,29 +62,30 @@ fn open(database: &Path) -> clove_store::Result<(MailStore, Vec<Account>)> {
         }
     }
     let store = MailStore::open(database)?;
-    let accounts = store.accounts()?;
-    Ok((store, accounts))
+    let read = read(&store)?;
+    Ok((store, read))
 }
 
 impl AccountBook {
     /// Opens the database. One that cannot be used stays as it is.
     #[must_use]
     pub fn open(database: &Path, servers: Arc<dyn Servers>) -> Self {
-        let (store, accounts, broken) = match open(database) {
-            Ok((store, accounts)) => (Some(store), accounts, None),
+        let (store, (accounts, sending), broken) = match open(database) {
+            Ok((store, read)) => (Some(store), read, None),
             Err(error) => {
                 tracing::warn!(%error, "the database cannot be used");
                 let broken = match error {
                     StoreError::Newer => Broken::Newer,
                     _ => Broken::Unreadable,
                 };
-                (None, Vec::new(), Some(broken))
+                (None, (Vec::new(), HashMap::new()), Some(broken))
             }
         };
         Self {
             store,
             servers,
             accounts,
+            sending,
             broken,
             states: HashMap::new(),
         }
@@ -78,6 +95,28 @@ impl AccountBook {
     #[must_use]
     pub fn accounts(&self) -> &[Account] {
         &self.accounts
+    }
+
+    /// How an account writes mails.
+    #[must_use]
+    pub fn sending(&self, id: AccountId) -> SendSettings {
+        self.sending.get(&id).cloned().unwrap_or_default()
+    }
+
+    /// Every account with how it writes mails, in the order they were added.
+    #[must_use]
+    pub fn senders(&self) -> Vec<(Account, SendSettings)> {
+        let accounts = self.accounts.iter();
+        accounts
+            .map(|account| (account.clone(), self.sending(account.id)))
+            .collect()
+    }
+
+    /// Every address a mail can be written from.
+    #[must_use]
+    pub fn identities(&self) -> Vec<Identity> {
+        let senders = self.senders();
+        identities(senders.iter().map(|(account, send)| (account, send)))
     }
 
     /// Why nothing can be shown or added, if so.
@@ -135,6 +174,7 @@ impl AccountBook {
         &mut self,
         id: Option<AccountId>,
         settings: &AccountSettings,
+        send: &SendSettings,
         password: Option<&SecretString>,
     ) -> Result<(), BookError> {
         if let Some(password) = password {
@@ -143,7 +183,7 @@ impl AccountBook {
         }
         let before = self.accounts.iter().find(|a| Some(a.id) == id);
         let before = before.map(|a| a.settings.clone());
-        let saved = match self.write(id, settings) {
+        let saved = match self.write(id, settings, send) {
             Ok(saved) => saved,
             Err(error) => {
                 tracing::warn!(%error, "the account cannot be saved");
@@ -203,21 +243,24 @@ impl AccountBook {
         &mut self,
         id: Option<AccountId>,
         settings: &AccountSettings,
+        send: &SendSettings,
     ) -> clove_store::Result<AccountId> {
         // Without a database nothing can be asked for that would be written.
         let Some(store) = self.store.as_mut() else {
             return Err(StoreError::Damaged);
         };
-        match id {
+        let id = match id {
             Some(id) => {
                 let account = Account {
                     id,
                     settings: settings.clone(),
                 };
-                store.update_account(&account).map(|()| id)
+                store.update_account(&account).map(|()| id)?
             }
-            None => store.add_account(settings),
-        }
+            None => store.add_account(settings)?,
+        };
+        store.set_send_settings(id, send)?;
+        Ok(id)
     }
 
     fn forget_password(&self, account: &AccountSettings) {
@@ -228,7 +271,7 @@ impl AccountBook {
 
     fn reload(&mut self) -> Result<(), BookError> {
         let store = self.store.as_ref().ok_or(BookError::Database)?;
-        self.accounts = store.accounts().map_err(|error| {
+        (self.accounts, self.sending) = read(store).map_err(|error| {
             tracing::warn!(%error, "the accounts cannot be read");
             BookError::Database
         })?;

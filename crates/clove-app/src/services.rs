@@ -8,7 +8,7 @@ use std::{
 
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey},
+    mail::{Account, AccountId, AccountSettings, MessageKey, Server},
 };
 use clove_sync::{
     ConnectError, Connector, Events, Fetched, Loaded, SecretString, Syncer, Uploading, Vault,
@@ -24,6 +24,19 @@ pub trait Servers: Send + Sync {
     /// Says why there is no login.
     fn check(&self, account: &AccountSettings, password: &SecretString)
     -> Result<(), ConnectError>;
+
+    /// Logs in at the server for sending and out again, without sending anything. May take
+    /// long, so it is not for the window thread.
+    ///
+    /// # Errors
+    ///
+    /// Says why there is no login.
+    fn check_sending(
+        &self,
+        account: &AccountSettings,
+        server: &Server,
+        password: &SecretString,
+    ) -> Result<(), ConnectError>;
 
     /// Saves the password of an account.
     ///
@@ -106,6 +119,15 @@ impl Servers for Live {
         password: &SecretString,
     ) -> Result<(), ConnectError> {
         Connector::new()?.check(account, password)
+    }
+
+    fn check_sending(
+        &self,
+        account: &AccountSettings,
+        server: &Server,
+        password: &SecretString,
+    ) -> Result<(), ConnectError> {
+        Connector::new()?.check_sending(account, server, password)
     }
 
     fn save_password(

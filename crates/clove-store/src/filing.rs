@@ -95,20 +95,6 @@ impl MailStore {
         Ok(())
     }
 
-    /// The name shown beside the sender address, empty if none was chosen.
-    ///
-    /// # Errors
-    ///
-    /// If the database fails or there is no such account.
-    pub fn sender_name(&self, account: AccountId) -> Result<String> {
-        let found = self.db.query_row(
-            "SELECT sender_name FROM accounts WHERE id = ?1",
-            [account.0],
-            |row| row.get(0),
-        )?;
-        Ok(found)
-    }
-
     /// Where the server keeps its copy of a draft, `None` if it has none.
     ///
     /// # Errors
@@ -183,7 +169,6 @@ mod tests {
         let id = store.save_draft(None, &draft, 0).unwrap().unwrap();
         assert_eq!(store.server_draft(id).unwrap(), None);
         assert_eq!(store.files_sent(account).unwrap(), None);
-        assert_eq!(store.sender_name(account).unwrap(), "");
         let copy = ServerDraft {
             uid: 4,
             uidvalidity: 9,

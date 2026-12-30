@@ -39,7 +39,7 @@ pub(super) async fn remove_copy(
 
 /// A draft as a mail, with a new id to find it by.
 fn written(store: &MailStore, draft: &Draft) -> Result<(String, Vec<u8>), SyncError> {
-    let sender_name = store.sender_name(draft.account)?;
+    let sender_name = store.send_settings(draft.account)?.sender_name;
     let unwritable = |_| SyncError::Unwritable;
     let message_id = new_message_id(&draft.from).map_err(unwritable)?;
     let bytes = draft_copy(&Outgoing {

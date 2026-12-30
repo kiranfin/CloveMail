@@ -38,6 +38,48 @@ pub const SECURITY: Text = Text::new("Verschlüsselung", "Encryption");
 /// Field.
 pub const USER: Text = Text::new("Benutzername", "User name");
 
+/// Folds what concerns writing.
+pub const SENDER: Text = Text::new("Absender", "Sender");
+/// Field.
+pub const SENDER_NAME: Text = Text::new("Dein Name", "Your name");
+/// Below it.
+pub const SENDER_NAME_NOTE: Text = Text::new(
+    "So sehen Empfänger dich neben der Adresse.",
+    "Recipients see it beside the address.",
+);
+/// Field.
+pub const SIGNATURE: Text = Text::new("Signatur", "Signature");
+/// Field.
+pub const ALIASES: Text = Text::new("Weitere Adressen", "Other addresses");
+/// Below it.
+pub const ALIASES_NOTE: Text = Text::new(
+    "Aliase deiner eigenen Domain, mit Komma getrennt.",
+    "Aliases of your own domain, separated by commas.",
+);
+/// The aliases field.
+pub const WRONG_ALIAS: Text = Text::new(
+    "Eine der weiteren Adressen ist keine vollständige E-Mail-Adresse.",
+    "One of the other addresses is not a complete email address.",
+);
+/// Field.
+pub const SMTP_HOST: Text = Text::new("SMTP-Server", "SMTP server");
+/// Below it.
+pub const SMTP_NOTE: Text = Text::new(
+    "Ohne ihn kann von dieser Adresse nichts gesendet werden.",
+    "Without it, nothing can be sent from this address.",
+);
+/// Field.
+pub const SMTP_PORT: Text = Text::new("SMTP-Port", "SMTP port");
+/// Row of the choice between the two ways.
+pub const SMTP_SECURITY: Text = Text::new("SMTP-Verschlüsselung", "SMTP encryption");
+/// Above what went wrong at the server for sending.
+pub const SENDING_FAILED: Text = Text::new("Beim Versandserver:", "At the sending server:");
+/// Connection test of the sending server.
+pub const SEND_REJECTED: Text = Text::new(
+    "Die Anmeldung wurde abgelehnt. Prüfe, ob das Konto das Senden über SMTP erlaubt.",
+    "The login was rejected. Check whether the account allows sending over SMTP.",
+);
+
 /// Main button.
 pub const SAVE: Text = Text::new("Speichern", "Save");
 /// Main button when the server is asked first.

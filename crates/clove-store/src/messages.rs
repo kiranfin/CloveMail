@@ -8,6 +8,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use crate::{
     MailStore, Result,
     actions::waiting,
+    contacts,
     index::reindex,
     rows::{joined, role_number, split},
 };
@@ -102,7 +103,13 @@ fn save(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Option<Me
         }
         new.flags = action.flags_after(new.flags);
     }
+    let known = db
+        .prepare_cached("SELECT 1 FROM messages WHERE folder = ?1 AND uid = ?2")?
+        .exists(params![folder.0, new.uid])?;
     let key = insert(db, folder, &new)?;
+    if !known {
+        contacts::note(db, folder, &new.envelope)?;
+    }
     reindex(db, key)?;
     Ok(Some(key))
 }

@@ -1,23 +1,25 @@
 //! A mail while it is written: its fields, and saving them as they change.
 
 mod page;
+mod recipients;
 mod save;
 
 use std::{path::PathBuf, rc::Rc};
 
 use clove_core::{
-    compose::{
-        Draft, DraftId, Format, format, recipient_text, to_html, typed_recipients, without_quote,
-    },
-    mail::{Account, AccountId},
+    compose::{Draft, DraftId, Format, format, identities, resigned, to_html, without_quote},
+    mail::{Account, AccountId, Mailbox, SendSettings},
     mail_html::{self, Document},
 };
-use gpui_kit::{Context, Entity, EventEmitter, Focusable as _, Subscription, Window};
+use gpui_kit::{
+    AppContext as _, Context, Entity, EventEmitter, Focusable as _, Subscription, Window,
+};
 
 use crate::{
     components::{AreaState, FieldEvent, FieldState, area_state, field_state},
     strings,
 };
+use recipients::{Recipients, RecipientsChanged};
 
 pub(crate) use save::Closed;
 
@@ -34,15 +36,16 @@ impl EventEmitter<ComposerEvent> for Composer {}
 /// The fields of one mail.
 pub(crate) struct Composer {
     database: PathBuf,
-    accounts: Vec<Account>,
+    /// Every account with how it writes.
+    senders: Vec<(Account, SendSettings)>,
     id: Option<DraftId>,
     /// The draft as it was last saved, to tell what changed.
     written: Draft,
     account: AccountId,
     from: String,
-    to: Entity<FieldState>,
-    cc: Entity<FieldState>,
-    bcc: Entity<FieldState>,
+    to: Entity<Recipients>,
+    cc: Entity<Recipients>,
+    bcc: Entity<Recipients>,
     subject: Entity<FieldState>,
     text: Entity<AreaState>,
     copies_shown: bool,
@@ -58,29 +61,38 @@ impl Composer {
     /// server has a copy.
     pub(crate) fn new(
         database: PathBuf,
-        accounts: Vec<Account>,
+        senders: Vec<(Account, SendSettings)>,
         id: Option<DraftId>,
         draft: Draft,
         on_server: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let to = filled(recipient_text(&draft.to), window, cx);
-        let cc = filled(recipient_text(&draft.cc), window, cx);
-        let bcc = filled(recipient_text(&draft.bcc), window, cx);
+        let mut line = |id, label, chips: &[Mailbox]| {
+            let (database, chips) = (database.clone(), chips.to_vec());
+            cx.new(|cx| Recipients::new(id, label, database, chips, window, cx))
+        };
+        let to = line("compose-to", strings::TO, &draft.to);
+        let cc = line("compose-cc", strings::CC_LABEL, &draft.cc);
+        let bcc = line("compose-bcc", strings::BCC_LABEL, &draft.bcc);
         let subject = filled(draft.subject.clone(), window, cx);
         let text = area_state(strings::TEXT_HINT, window, cx);
         text.update(cx, |area, cx| {
             area.set_value(draft.text.clone(), window, cx);
             area.set_selected_range(draft.cursor..draft.cursor, cx);
         });
-        let mut typing: Vec<_> = [&to, &cc, &bcc, &subject]
-            .map(|field| cx.subscribe(field, |this, _, event, cx| this.on_typed(event, cx)))
+        let mut typing: Vec<_> = [&to, &cc, &bcc]
+            .map(|line| {
+                cx.subscribe(line, |this: &mut Self, _, _: &RecipientsChanged, cx| {
+                    this.changed(cx);
+                })
+            })
             .into();
+        typing.push(cx.subscribe(&subject, |this, _, event, cx| this.on_typed(event, cx)));
         typing.push(cx.subscribe(&text, |this, _, event, cx| this.on_typed(event, cx)));
         Self {
             database,
-            accounts,
+            senders,
             id,
             account: draft.account,
             from: draft.from.clone(),
@@ -107,16 +119,30 @@ impl Composer {
         self.account
     }
 
-    /// Takes over the accounts after one of them changed.
-    pub(crate) fn follow(&mut self, accounts: &[Account], cx: &mut Context<Self>) {
-        self.accounts = accounts.to_vec();
+    /// Takes over the accounts after one of them changed. A sender address that is gone
+    /// gives way to the one of the account itself.
+    pub(crate) fn follow(
+        &mut self,
+        senders: &[(Account, SendSettings)],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.senders = senders.to_vec();
+        let known = identities(self.senders.iter().map(|(a, s)| (a, s)))
+            .iter()
+            .any(|one| one.account == self.account && one.address == self.from);
+        let own = self.senders.iter().find(|(a, _)| a.id == self.account);
+        if let Some(own) = own.filter(|_| !known) {
+            let address = own.0.settings.address.as_str().to_owned();
+            self.pick_sender(self.account, address, window, cx);
+        }
         cx.notify();
     }
 
     /// Puts the keyboard where writing goes on: the recipients of a new mail, else the text.
     pub(crate) fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.to.read(cx).value().is_empty() {
-            self.to.read(cx).focus_handle(cx).focus(window, cx);
+        if self.to.read(cx).is_empty(cx) {
+            self.to.update(cx, |to, cx| to.take_keys(window, cx));
         } else {
             self.text.read(cx).focus_handle(cx).focus(window, cx);
         }
@@ -127,9 +153,9 @@ impl Composer {
         let value = |field: &Entity<FieldState>| field.read(cx).value().to_string();
         let text = self.text.read(cx);
         let mut draft = Draft::new(self.account, self.from.clone());
-        draft.to = typed_recipients(&value(&self.to));
-        draft.cc = typed_recipients(&value(&self.cc));
-        draft.bcc = typed_recipients(&value(&self.bcc));
+        draft.to = self.to.read(cx).value(cx);
+        draft.cc = self.cc.read(cx).value(cx);
+        draft.bcc = self.bcc.read(cx).value(cx);
         draft.subject = value(&self.subject);
         draft.text = text.value().to_string();
         draft.cursor = text.cursor();
@@ -147,19 +173,37 @@ impl Composer {
         }
     }
 
-    fn pick_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {
-        let Some(chosen) = self.accounts.iter().find(|a| a.id == account) else {
-            return;
-        };
-        self.account = account;
-        chosen.settings.address.as_str().clone_into(&mut self.from);
+    /// The signature of the account that writes now.
+    fn signature(&self) -> String {
+        let own = self.senders.iter().find(|(a, _)| a.id == self.account);
+        own.map_or_else(String::new, |(_, send)| send.signature.clone())
+    }
+
+    /// Writes from this address, with the signature of its account.
+    fn pick_sender(
+        &mut self,
+        account: AccountId,
+        from: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let old = self.signature();
+        (self.account, self.from) = (account, from);
+        let new = self.signature();
+        self.text.update(cx, |area, cx| {
+            if let Some(text) = resigned(&area.value(), &old, &new) {
+                let cursor = text.floor_char_boundary(area.cursor());
+                area.set_value(text, window, cx);
+                area.set_selected_range(cursor..cursor, cx);
+            }
+        });
         self.changed(cx);
         cx.notify();
     }
 
     fn show_copies(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.copies_shown = true;
-        self.cc.read(cx).focus_handle(cx).focus(window, cx);
+        self.cc.update(cx, |cc, cx| cc.take_keys(window, cx));
         cx.notify();
     }
 

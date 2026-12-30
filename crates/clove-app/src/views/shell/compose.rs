@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use clove_core::{
-    compose::{Draft, DraftId, Identity, new_mail_sender},
+    compose::{Draft, DraftId, new_mail_sender, resigned},
     mail::AccountId,
 };
 use clove_store::{MailStore, SavedDraft};
@@ -61,7 +61,7 @@ impl Shell {
         if self.busy() {
             return;
         }
-        let identities = self.identities();
+        let identities = self.book.identities();
         let chosen = self
             .inbox
             .read(cx)
@@ -71,19 +71,17 @@ impl Shell {
         let Some(sender) = new_mail_sender(&identities, chosen, last) else {
             return;
         };
-        let draft = Draft::new(sender.account, sender.address.clone());
+        let mut draft = Draft::new(sender.account, sender.address.clone());
+        self.sign(&mut draft);
         self.open_tab(None, draft, false, window, cx);
     }
 
-    /// The addresses a mail can be written from.
-    pub(super) fn identities(&self) -> Vec<Identity> {
-        let accounts = self.book.accounts().iter();
-        accounts
-            .map(|account| Identity {
-                account: account.id,
-                address: account.settings.address.as_str().to_owned(),
-            })
-            .collect()
+    /// Puts the signature of the sender into a mail that is begun.
+    pub(super) fn sign(&self, draft: &mut Draft) {
+        let signature = self.book.sending(draft.account).signature;
+        if let Some(text) = resigned(&draft.text, "", &signature) {
+            draft.text = text;
+        }
     }
 
     /// Whether a question or a dialog has the keyboard.
@@ -128,9 +126,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let database = self.database.clone();
-        let accounts = self.book.accounts().to_vec();
+        let senders = self.book.senders();
         let composer =
-            cx.new(|cx| Composer::new(database, accounts, id, draft, on_server, window, cx));
+            cx.new(|cx| Composer::new(database, senders, id, draft, on_server, window, cx));
         let heard = cx.subscribe(&composer, |this, composer, event, cx| match event {
             ComposerEvent::Changed => this.reload_drafts(cx),
             ComposerEvent::Upload(id) => this.upload(*id, Some(composer), cx),
@@ -248,6 +246,7 @@ impl Shell {
     /// After an account changed: tabs of one that is gone close, the others learn of it.
     pub(super) fn follow_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = self.book.accounts().to_vec();
+        let senders = self.book.senders();
         let gone: Vec<_> = (0..self.writing.tabs.len())
             .rev()
             .filter(|&index| {
@@ -260,7 +259,7 @@ impl Shell {
         }
         for tab in &self.writing.tabs {
             tab.composer
-                .update(cx, |composer, cx| composer.follow(&accounts, cx));
+                .update(cx, |composer, cx| composer.follow(&senders, window, cx));
         }
         self.reload_drafts(cx);
     }

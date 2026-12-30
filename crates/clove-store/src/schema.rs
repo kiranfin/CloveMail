@@ -91,6 +91,7 @@ DELETE FROM bodies;
 ",
     include_str!("migrations/v3.sql"),
     include_str!("migrations/v4.sql"),
+    include_str!("migrations/v5.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {
@@ -145,6 +146,8 @@ pub(crate) fn upgrade(
 
 #[cfg(test)]
 mod tests {
+    use clove_core::mail::MessageKey;
+
     use super::*;
     use crate::{MailStore, testing::Scratch};
 
@@ -195,15 +198,17 @@ mod tests {
         let scratch = Scratch::new();
         let mut store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
         let (_, folder) = crate::testing::inbox(&mut store);
-        let mail = crate::testing::envelope(1, "x");
-        let key = crate::testing::save(&mut store, folder, &mail).unwrap();
+        // Written in SQL, since saving today needs the tables of today.
         store
             .db
-            .execute(
-                "INSERT INTO bodies (message, text) VALUES (?1, 'x')",
-                [key.0],
-            )
+            .execute_batch(&format!(
+                "INSERT INTO messages VALUES (1, {}, 1, NULL, NULL, '', '', '', '', '', 1, 1,
+                     0, 0, 0, '');
+                 INSERT INTO bodies (message, text) VALUES (1, 'x');",
+                folder.0
+            ))
             .unwrap();
+        let key = MessageKey(1);
         drop(store);
 
         let store = MailStore::open(&scratch.file()).unwrap();

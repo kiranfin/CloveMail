@@ -88,7 +88,7 @@ impl Shell {
             text: &text,
             intro: &intro,
         };
-        let draft = answer(kind, &answered, &self.identities());
+        let draft = answer(kind, &answered, &self.book.identities());
         Ok(draft.map_or(Ready::Nothing, |draft| Ready::Draft(Box::new(draft))))
     }
 
@@ -119,7 +119,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         match prepared {
-            Ok(Ready::Draft(draft)) => self.open_tab(None, *draft, false, window, cx),
+            Ok(Ready::Draft(mut draft)) => {
+                self.sign(&mut draft);
+                self.open_tab(None, *draft, false, window, cx);
+            }
             // Still without its headers after fetching: it is gone on the server.
             Ok(Ready::Unfetched(_)) => self.tell(strings::MAIL_GONE, cx),
             Ok(Ready::Nothing) => {}

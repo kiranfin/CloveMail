@@ -10,4 +10,6 @@ mod side_panel;
 mod start_page;
 mod sync_status;
 
-pub use shell::{AddAddress, CloseTab, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar};
+pub use shell::{
+    AddAddress, CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar,
+};

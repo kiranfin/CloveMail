@@ -95,6 +95,15 @@ pub enum Tls {
 }
 
 impl Tls {
+    /// The usual port for sending.
+    #[must_use]
+    pub const fn smtp_port(self) -> u16 {
+        match self {
+            Self::Direct => 465,
+            Self::StartTls => 587,
+        }
+    }
+
     /// The usual port of IMAP.
     #[must_use]
     pub const fn imap_port(self) -> u16 {
@@ -114,6 +123,24 @@ pub struct Server {
     pub port: u16,
     /// How the line is secured.
     pub tls: Tls,
+}
+
+impl Server {
+    /// Whether it can be connected to.
+    ///
+    /// # Errors
+    ///
+    /// Names what cannot be used.
+    pub fn check(&self) -> Result<(), AccountError> {
+        let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-');
+        if self.host.is_empty() || !self.host.chars().all(fits) {
+            return Err(AccountError::Host);
+        }
+        if self.port == 0 {
+            return Err(AccountError::Port);
+        }
+        Ok(())
+    }
 }
 
 /// Why an account cannot be saved.
@@ -161,14 +188,7 @@ impl AccountSettings {
     ///
     /// Names the first field that cannot.
     pub fn check(&self) -> Result<(), AccountError> {
-        let host = &self.server.host;
-        let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-');
-        if host.is_empty() || !host.chars().all(fits) {
-            return Err(AccountError::Host);
-        }
-        if self.server.port == 0 {
-            return Err(AccountError::Port);
-        }
+        self.server.check()?;
         if self.user.trim().is_empty() || self.user.chars().any(char::is_control) {
             return Err(AccountError::User);
         }
@@ -243,6 +263,8 @@ mod tests {
     fn the_usual_port_follows_from_the_security() {
         assert_eq!(Tls::Direct.imap_port(), 993);
         assert_eq!(Tls::StartTls.imap_port(), 143);
+        assert_eq!(Tls::Direct.smtp_port(), 465);
+        assert_eq!(Tls::StartTls.smtp_port(), 587);
     }
 
     #[test]

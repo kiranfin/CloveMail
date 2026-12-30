@@ -52,6 +52,10 @@ impl Shell {
         }
         let accounts = self.book.accounts();
         let editing = accounts.iter().find(|a| Some(a.id) == id).cloned();
+        let editing = editing.map(|account| {
+            let send = self.book.sending(account.id);
+            (account, send)
+        });
         let others = accounts.iter().filter(|a| Some(a.id) != id);
         let others = others.map(|a| a.settings.clone()).collect();
         let servers = self.book.servers();
@@ -73,9 +77,11 @@ impl Shell {
     ) {
         let done = match event {
             AccountEvent::Cancel => Ok(()),
-            AccountEvent::Save { settings, password } => {
-                self.book.save(id, settings, password.as_ref())
-            }
+            AccountEvent::Save {
+                settings,
+                send,
+                password,
+            } => self.book.save(id, settings, send, password.as_ref()),
             AccountEvent::Remove => match id {
                 Some(id) => self.book.remove(id),
                 None => Ok(()),

@@ -16,7 +16,7 @@ use crate::{
     data::{SETTINGS, data_folder, database_file, password_service},
     services::{Live, Services},
     strings, theme,
-    views::{CloseTab, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar},
+    views::{CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar},
     window_place,
 };
 
@@ -103,6 +103,8 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-r", ReplyAll, None),
         KeyBinding::new("ctrl-shift-f", Forward, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
+        // Ahead of "cut" in the field, which gets the keys while nothing is offered.
+        KeyBinding::new("shift-delete", ForgetSuggestion, Some("Recipients > Input")),
     ]);
     theme::apply(Appearance::default(), cx);
 }

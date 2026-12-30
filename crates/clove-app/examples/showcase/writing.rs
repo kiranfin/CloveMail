@@ -3,7 +3,8 @@
 
 use clove_app::{
     components::{
-        AreaState, DraftRow, IconButton, SenderChip, TextArea, address_mark, area_state, format_bar,
+        AreaState, DraftRow, FieldState, IconButton, RecipientChip, RecipientField, SenderChip,
+        Suggestion, TextArea, address_mark, area_state, field_state, format_bar,
     },
     strings,
 };
@@ -16,12 +17,14 @@ use crate::{Showcase, row, t};
 
 pub struct State {
     text: Entity<AreaState>,
+    recipients: Entity<FieldState>,
 }
 
 impl State {
     pub fn new(window: &mut Window, cx: &mut Context<Showcase>) -> Self {
         Self {
             text: area_state(strings::TEXT_HINT, window, cx),
+            recipients: field_state("", false, window, cx),
         }
     }
 }
@@ -64,9 +67,35 @@ impl Showcase {
         );
         vec![
             row(chips.into()),
+            self.sample_recipients().into_any_element(),
             text.into_any_element(),
             format_bar(false, |_, _, _| {}, |_, _| {}).into_any_element(),
             draft.into_any_element(),
         ]
+    }
+
+    fn sample_recipients(&self) -> RecipientField {
+        let chip = |label: &'static str, address: &'static str, wrong| RecipientChip {
+            label: label.into(),
+            address: address.into(),
+            wrong,
+        };
+        RecipientField::new("sample-to", strings::TO, &self.writing.recipients)
+            .chips(
+                vec![
+                    chip("Max Beispiel", "max@example.de", false),
+                    chip("kim@ex", "kim@ex", true),
+                ],
+                |_, _, _| {},
+            )
+            .suggestions(
+                vec![Suggestion {
+                    name: "Mia Muster".into(),
+                    address: "mia@example.de".into(),
+                }],
+                0,
+                |_, _, _| {},
+                |_, _, _| {},
+            )
     }
 }

@@ -1,6 +1,6 @@
 use clove_core::{
     compose::{Draft, DraftId, Event, Failure, State},
-    mail::{Server, Tls},
+    mail::{SendSettings, Server, Tls},
 };
 
 use crate::{
@@ -94,7 +94,11 @@ fn removing_the_account_empties_its_outbox_and_the_server_for_sending_is_kept() 
         port: 587,
         tls: Tls::StartTls,
     };
-    store.set_sending_server(account, &server).unwrap();
+    let send = SendSettings {
+        server: Some(server.clone()),
+        ..SendSettings::default()
+    };
+    store.set_send_settings(account, &send).unwrap();
     assert_eq!(store.sending_server(account).unwrap(), Some(server));
 
     store.remove_account(account).unwrap();

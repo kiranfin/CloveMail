@@ -55,6 +55,9 @@ fn a_database_of_0_2_0_upgrades_without_loss() {
     assert_eq!(reply_to, None);
     let host = text(&store.db, "SELECT smtp_host FROM accounts");
     assert_eq!(host.as_deref(), Some(""));
+    let known = store.contacts().unwrap();
+    assert_eq!(known.len(), 1);
+    assert_eq!((known[0].name.as_str(), known[0].received), ("Max", 1));
     let copy = Connection::open(scratch.folder.join("mail.db.v2.bak")).unwrap();
     assert_eq!(version(&copy).unwrap(), V0_2_0);
 }
@@ -89,7 +92,7 @@ fn removing_an_account_takes_what_was_written_with_it() {
                  '', NULL, NULL, 0);
              INSERT INTO draft_files VALUES (1, 1, 'a.pdf', 'application/pdf', 1, 'a.pdf');
              INSERT INTO outbox VALUES (1, '<a@x>', x'00', 0, 0, 0, NULL, '', 0);
-             INSERT INTO contacts VALUES (1, 'max@example.org', 'Max', 0, 1, 1, 0);",
+             INSERT INTO contacts VALUES (1, 'kim@example.org', 'Kim', 0, 1, 1, 0);",
         )
         .unwrap();
 

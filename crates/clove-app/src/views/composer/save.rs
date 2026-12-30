@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use clove_core::compose::{Draft, DraftId};
+use clove_core::compose::{Draft, DraftId, resigned};
 use clove_store::MailStore;
 use gpui_kit::Context;
 
@@ -82,7 +82,7 @@ impl Composer {
     /// it was once.
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
         let draft = self.gather(cx);
-        if draft == self.written || (self.id.is_none() && draft.is_empty()) {
+        if draft == self.written || (self.id.is_none() && self.untouched(&draft)) {
             return;
         }
         let now = jiff::Timestamp::now().as_second();
@@ -107,6 +107,20 @@ impl Composer {
         }
         cx.emit(ComposerEvent::Changed);
         cx.notify();
+    }
+
+    /// Whether there is nothing in it but what the app put there itself.
+    fn blank(&self, draft: &Draft) -> bool {
+        let mut draft = draft.clone();
+        if let Some(text) = resigned(&draft.text, &self.signature(), "") {
+            draft.text = text;
+        }
+        draft.is_empty()
+    }
+
+    /// A mail that was never saved and has nothing worth keeping yet.
+    fn untouched(&self, draft: &Draft) -> bool {
+        self.blank(draft) || !differs(draft, &self.written)
     }
 
     fn upload_later(&mut self, cx: &mut Context<Self>) {
@@ -141,7 +155,7 @@ impl Composer {
         let Some(id) = self.id else {
             return Closed::Nothing;
         };
-        if self.gather(cx).is_empty() {
+        if self.blank(&self.gather(cx)) {
             let gone = MailStore::open(&self.database).and_then(|mut s| s.discard_draft(id));
             if let Err(error) = gone {
                 tracing::warn!(%error, "an empty draft stays");
@@ -169,6 +183,6 @@ impl Composer {
     /// that was never touched.
     pub(crate) fn nothing_to_lose(&self, cx: &Context<Self>) -> bool {
         let draft = self.gather(cx);
-        draft.is_empty() || (self.id.is_none() && draft == self.written)
+        self.blank(&draft) || (self.id.is_none() && self.untouched(&draft))
     }
 }

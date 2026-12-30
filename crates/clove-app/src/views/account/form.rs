@@ -96,15 +96,21 @@ impl AccountDialog {
             .child(self.login_fields());
         // Right below the login, where it is seen without scrolling.
         if let Some((_, text)) = self.trouble {
-            let detail = said(text).into_any_element();
+            let detail = self
+                .trouble_place
+                .into_iter()
+                .chain([text])
+                .map(|line| said(line).into_any_element())
+                .collect();
             let heading = strings::NOT_SAVED;
-            dialog = dialog.child(message(MessageKind::Warning, heading, vec![detail], cx));
+            dialog = dialog.child(message(MessageKind::Warning, heading, detail, cx));
         }
         if let Some(help) = self.help(cx) {
             dialog = dialog.child(help);
         }
         dialog = dialog
             .child(self.mark_fields(cx))
+            .child(self.sender_fields(cx))
             .child(self.server_fields(cx));
         if self.editing.is_some() {
             dialog = dialog.child(remove_link(cx));
@@ -112,7 +118,7 @@ impl AccountDialog {
         dialog.buttons([save, leave]).into_any_element()
     }
 
-    fn wrong(&self, field: Field) -> bool {
+    pub(super) fn wrong(&self, field: Field) -> bool {
         matches!(self.trouble, Some((Some(at), _)) if at == field)
     }
 
@@ -254,6 +260,7 @@ impl AccountDialog {
                 &fields.user,
                 Field::User,
             ))
+            .children(self.sending_server_fields(cx))
             .into_any_element()
     }
 
@@ -280,7 +287,7 @@ impl AccountDialog {
             ButtonKind::Secondary,
             back(),
         );
-        let name = self.editing.as_ref().map(|a| a.settings.name.clone());
+        let name = self.editing.as_ref().map(|(a, _)| a.settings.name.clone());
         Dialog::new(strings::REMOVE_TITLE, &self.focus, back())
             .child(said(name.unwrap_or_default()))
             .child(said(strings::REMOVE_DETAIL))

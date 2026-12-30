@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Mutex};
 use clove_app::services::Servers;
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey},
+    mail::{Account, AccountId, AccountSettings, MessageKey, Server},
 };
 use clove_sync::{
     ConnectError, DraftUpload, EventSender, Events, Fetched, Loaded, SecretString, SyncError,
@@ -29,6 +29,9 @@ pub struct FakeServers {
     /// Why the next logins fail, if they shall.
     pub refuses: Mutex<Option<ConnectError>>,
     pub asked: Mutex<Vec<Asked>>,
+    /// The same for the server for sending, and why that login fails, if it shall.
+    pub asked_sending: Mutex<Vec<Asked>>,
+    pub refuses_sending: Mutex<Option<ConnectError>>,
     /// Saved passwords by user and host.
     pub passwords: Mutex<HashMap<String, String>>,
     /// Each time an account was to be watched, with the password it got.
@@ -87,6 +90,24 @@ impl Servers for FakeServers {
             password: password.expose_secret().to_owned(),
         });
         match *self.refuses.lock().unwrap() {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+
+    fn check_sending(
+        &self,
+        account: &AccountSettings,
+        server: &Server,
+        password: &SecretString,
+    ) -> Result<(), ConnectError> {
+        self.asked_sending.lock().unwrap().push(Asked {
+            user: account.user.clone(),
+            host: server.host.clone(),
+            port: server.port,
+            password: password.expose_secret().to_owned(),
+        });
+        match *self.refuses_sending.lock().unwrap() {
             Some(error) => Err(error),
             None => Ok(()),
         }

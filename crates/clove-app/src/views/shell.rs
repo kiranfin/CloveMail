@@ -46,7 +46,9 @@ actions!(
         /// Forwards the picked mail.
         Forward,
         /// Closes the draft on screen.
-        CloseTab
+        CloseTab,
+        /// Never offers the marked recipient suggestion again.
+        ForgetSuggestion
     ]
 );
 

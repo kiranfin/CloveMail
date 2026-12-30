@@ -49,26 +49,6 @@ pub fn typed_recipients(typed: &str) -> Vec<Mailbox> {
         .collect()
 }
 
-/// The recipients as they are typed into a field.
-#[must_use]
-pub fn recipient_text(recipients: &[Mailbox]) -> String {
-    let written = |one: &Mailbox| {
-        let (name, address) = (one.name(), one.address());
-        if name.is_empty() {
-            address.to_owned()
-        } else if name.contains([',', ';', '<', '>']) {
-            format!("\"{name}\" <{address}>")
-        } else {
-            format!("{name} <{address}>")
-        }
-    };
-    recipients
-        .iter()
-        .map(written)
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 /// Whether every recipient has a usable address.
 #[must_use]
 pub fn all_usable(recipients: &[Mailbox]) -> bool {
@@ -103,15 +83,15 @@ mod tests {
     }
 
     #[test]
-    fn a_field_comes_back_as_it_was_read() {
+    fn what_is_no_address_is_kept_and_told_apart() {
         let typed = "\"Doe, Jo\" <jo@example.org>, Max <max@example.org>, kim@ex";
 
         let read = typed_recipients(typed);
 
-        assert_eq!(recipient_text(&read), typed);
+        let addresses: Vec<&str> = read.iter().map(Mailbox::address).collect();
+        assert_eq!(addresses, ["jo@example.org", "max@example.org", "kim@ex"]);
         assert!(!all_usable(&read));
         assert!(all_usable(&read[..2]));
-        assert_eq!(recipient_text(&[]), "");
     }
 
     #[test]

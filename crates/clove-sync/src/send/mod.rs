@@ -10,6 +10,7 @@ mod outbox;
 mod parts;
 mod senders;
 mod smtp;
+mod test_login;
 #[cfg(test)]
 mod tests;
 mod upload;

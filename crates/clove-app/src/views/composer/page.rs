@@ -2,73 +2,68 @@
 
 use std::{collections::HashMap, rc::Rc};
 
-use clove_core::compose::{all_usable, typed_recipients};
 use gpui_kit::{
-    AnyElement, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Window, base::TestSupportExt as _, div,
-    px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
 use jiff::{Timestamp, tz::TimeZone};
 
 use super::Composer;
 use crate::{
     components::{
-        FieldState, Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark,
-        form_block, form_row, format_bar, said,
+        Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark, form_block,
+        form_row, format_bar, said,
     },
     strings, theme,
 };
 
 impl Composer {
+    /// One chip for every address that can write.
     fn senders(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chips: Vec<_> = self
-            .accounts
-            .iter()
-            .map(|account| {
-                let (id, settings) = (account.id, &account.settings);
+        let mut chips = Vec::new();
+        let mut aliases = 0_u64;
+        for (account, send) in &self.senders {
+            let (id, settings) = (account.id, &account.settings);
+            let own = [&settings.address].into_iter().chain(&send.aliases);
+            for (index, address) in own.enumerate() {
+                let address = address.as_str().to_owned();
+                let element = if index == 0 {
+                    ("from", u64::try_from(id.0).unwrap_or_default())
+                } else {
+                    aliases += 1;
+                    ("alias", aliases)
+                };
                 let mark = address_mark(settings.symbol, settings.color, cx);
-                let pick = cx.listener(move |this: &mut Self, _, _, cx| this.pick_sender(id, cx));
-                let number = u64::try_from(id.0).unwrap_or_default();
-                let address = settings.address.as_str().to_owned();
-                SenderChip::new(("from", number), mark, address, pick).chosen(id == self.account)
-            })
-            .collect();
+                let chosen = id == self.account && address == self.from;
+                let from = address.clone();
+                let pick = cx.listener(move |this: &mut Self, _, window, cx| {
+                    this.pick_sender(id, from.clone(), window, cx);
+                });
+                chips.push(SenderChip::new(element, mark, address, pick).chosen(chosen));
+            }
+        }
         form_block(
             strings::FROM.get(),
             div().flex().flex_wrap().gap(px(6.)).children(chips),
         )
     }
 
-    /// A line for recipients, marked once the keyboard left it with something unusable.
-    fn recipient_line(
-        id: &'static str,
-        label: &'static str,
-        field: &Entity<FieldState>,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> TextField {
-        let state = field.read(cx);
-        let typing = state.focus_handle(cx).is_focused(window);
-        let wrong = !typing && !all_usable(&typed_recipients(&state.value()));
-        TextField::new(id, label, field).bare().wrong(wrong)
-    }
-
-    fn head(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let to = Self::recipient_line("compose-to", strings::TO.get(), &self.to, window, cx);
+    fn head(&self, cx: &mut Context<Self>) -> AnyElement {
         let more = (!self.copies_shown).then(|| {
             let show = cx.listener(|this: &mut Self, _, window, cx| this.show_copies(window, cx));
             Link::new("show-copies", strings::SHOW_COPIES.get(), show)
         });
         let to = div()
             .flex()
-            .items_center()
+            .items_start()
             .gap(px(10.))
-            .child(div().flex_1().min_w_0().child(to))
+            .child(div().flex_1().min_w_0().child(self.to.clone()))
             .children(more);
         let copies = self.copies_shown.then(|| {
-            let cc = Self::recipient_line("compose-cc", strings::CC, &self.cc, window, cx);
-            let bcc = Self::recipient_line("compose-bcc", strings::BCC, &self.bcc, window, cx);
-            [form_row(strings::CC, cc), form_row(strings::BCC, bcc)]
+            [
+                form_block(strings::CC, self.cc.clone()),
+                form_block(strings::BCC, self.bcc.clone()),
+            ]
         });
         let subject = strings::SUBJECT.get();
         let subject = TextField::new("compose-subject", subject, &self.subject).bare();
@@ -78,7 +73,7 @@ impl Composer {
             .flex_shrink_0()
             .gap(px(8.))
             .child(self.senders(cx))
-            .child(form_row(strings::TO.get(), to))
+            .child(form_block(strings::TO.get(), to))
             .children(copies.into_iter().flatten())
             .child(form_row(strings::SUBJECT.get(), subject))
             .into_any_element()
@@ -177,8 +172,8 @@ impl Composer {
 }
 
 impl Render for Composer {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let head = self.head(window, cx);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let head = self.head(cx);
         let body = self.body(cx);
         let foot = self.foot(cx);
         let theme = theme::current(cx);

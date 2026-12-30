@@ -8,7 +8,7 @@ use std::{
 
 use clove_core::{
     compose::{Draft, State},
-    mail::{Mailbox, Server, Tls},
+    mail::{Mailbox, SendSettings, Server, Tls},
 };
 
 use tokio::time;
@@ -45,7 +45,11 @@ impl Desk {
             port,
             tls,
         };
-        store.set_sending_server(id, &server).unwrap();
+        let send = SendSettings {
+            server: Some(server),
+            ..SendSettings::default()
+        };
+        store.set_send_settings(id, &send).unwrap();
         let account = Account { id, settings };
         Self { scratch, account }
     }
@@ -268,13 +272,9 @@ async fn nothing_is_said_to_a_server_without_encryption_or_a_trusted_certificate
 #[tokio::test]
 async fn an_account_without_a_known_server_sends_nothing() {
     let desk = Desk::new(1, Tls::Direct);
-    let none = Server {
-        host: String::new(),
-        port: 0,
-        tls: Tls::Direct,
-    };
     let mut store = desk.scratch.store();
-    store.set_sending_server(desk.account.id, &none).unwrap();
+    let none = SendSettings::default();
+    store.set_send_settings(desk.account.id, &none).unwrap();
     let (id, _) = desk.queue(&desk.draft("Hi"));
 
     desk.send().await;

@@ -11,6 +11,7 @@ mod file_size;
 mod folders;
 mod message;
 mod preset;
+mod send_settings;
 
 pub use account::{
     Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, Tls,
@@ -26,3 +27,4 @@ pub use message::{
     MessageKey, ReplyHeaders, inbox_order,
 };
 pub use preset::{Preset, Provider, preset_for, sending_server};
+pub use send_settings::{SendSettings, parse_aliases};
