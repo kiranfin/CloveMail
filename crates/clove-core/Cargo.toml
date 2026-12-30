@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 html5ever.workspace = true
+jiff.workspace = true
 markup5ever_rcdom.workspace = true
 pulldown-cmark.workspace = true
 serde.workspace = true

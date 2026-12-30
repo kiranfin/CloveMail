@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+Not released yet.
+
+- Rules for what matters, not yet in the app: each mail gets points for what it shows, such as an
+  answer to yours, a known sender, a deadline or a question to you, and keeps the reasons.
+- Dates and deadlines are read in German and English, from the day the mail was sent.
+- Codes to sign in are found, and mails that can wait are sorted by kind.
+
 ## 0.5.0
 
 Folders, rules, search and spam. A database of 0.4.0 is upgraded, with a copy of before kept

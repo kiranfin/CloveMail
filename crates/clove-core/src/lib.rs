@@ -3,6 +3,9 @@
 mod accent;
 mod appearance;
 pub mod compose;
+pub mod dates;
+pub mod importance;
+pub mod kinds;
 pub mod mail;
 pub mod mail_html;
 pub mod rules;
