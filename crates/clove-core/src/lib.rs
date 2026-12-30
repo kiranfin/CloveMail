@@ -26,7 +26,7 @@ mod window_place;
 
 pub use accent::{AccentColor, Hsv, READABLE};
 pub use appearance::{Accent, Appearance, ColorScheme, Corners, IconStyle, Mood, Scene, Typeface};
-pub use settings::{Motion, Settings, UndoWindow};
+pub use settings::{Glance, Motion, Settings, UndoWindow};
 pub use shown::{shown_line, shown_text};
 pub use store::{Store, StoreError};
 pub use ui_language::{LanguageChoice, UiLanguage};

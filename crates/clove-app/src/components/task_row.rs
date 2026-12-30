@@ -1,6 +1,6 @@
 //! A line of the start page: a box to tick off, the sign of the address, sender and subject,
-//! and the day at the right. The open line also shows its first words, why it is there and
-//! what can be done with it.
+//! and the day at the right. The open line also shows what the mail says, why it is there
+//! and what can be done with it.
 
 use gpui_kit::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
@@ -26,7 +26,7 @@ type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// What the open line says below its first one.
 pub struct TaskMore {
-    /// The first words of the mail.
+    /// Its sentence that matters most in quotation marks, else its first words.
     pub opening: SharedString,
     /// Why it is important.
     pub reason: Option<SharedString>,
@@ -130,6 +130,9 @@ fn head(box_: Button, sign: Svg, title: SharedString, date: SharedString, c: &Pa
 fn below(more: TaskMore, c: &Palette) -> Div {
     let opening = (!more.opening.is_empty()).then(|| {
         div()
+            .id("task-opening")
+            .test_support()
+            .aria_label(more.opening.clone())
             .line_clamp(2)
             .text_color(c.muted)
             .child(shown_lines(more.opening))

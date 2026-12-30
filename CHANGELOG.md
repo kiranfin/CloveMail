@@ -2,11 +2,16 @@
 
 ## 0.7.0
 
-Not released yet.
+Not released yet. A database of 0.6.0 is upgraded, with a copy of before kept beside it (database
+version 19).
 
 - "Auf einen Blick": above a longer mail stand up to three of its sentences that matter, word for
   word and chosen by fixed rules. A click on one scrolls to it and marks it for a moment. None are
   shown for spam, forged senders, mails with a code to sign in and own mails.
+- The open line of the start page shows the strongest of these sentences in quotation marks, and
+  the first words of the mail only where there is none.
+- A new section "Lesen" in the settings switches "Auf einen Blick" off, above mails and on the
+  start page. It is on by default.
 - Sentences are told apart better: "Dr. Seidel" or "z. B." no longer cut one in two, and a new one
   can start behind a date such as "31.01.". This also changes which questions count for
   importance, so stored mails are judged again once.

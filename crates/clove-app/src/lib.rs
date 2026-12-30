@@ -6,6 +6,7 @@ pub mod assets;
 mod clock;
 pub mod components;
 pub mod data;
+mod glancing;
 mod notifications;
 pub mod services;
 pub mod strings;

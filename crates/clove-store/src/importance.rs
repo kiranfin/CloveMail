@@ -74,6 +74,9 @@ pub(crate) fn day_of(second: i64, zone: &TimeZone) -> Date {
     zone.to_datetime(time).date()
 }
 
+/// The plain text and the HTML of a mail, as far as it has them.
+type Written = (Option<String>, Option<String>);
+
 impl MailStore {
     /// Judges mails that wait for it, the newest first, until `within` has passed. At least
     /// one is judged, so that it always gets on. Returns how many, 0 when none wait.
@@ -133,7 +136,9 @@ impl MailStore {
             return Ok(());
         };
         let verdict = self.verdict_on(&mail, zone, mine)?;
-        self.keep(key, &verdict, kind_of(&mail.envelope, mail.envelope.bulk))
+        let sentence = self.sentence_of(&mail, verdict.code.is_some())?;
+        let kind = kind_of(&mail.envelope, mail.envelope.bulk);
+        self.keep(key, &verdict, kind, sentence.as_deref())
     }
 
     fn verdict_on(&self, mail: &Message, zone: &TimeZone, mine: &[String]) -> Result<Verdict> {
@@ -167,13 +172,18 @@ impl MailStore {
 
     /// What a reader would see, `None` while the content is not loaded.
     pub(crate) fn readable_text(&self, key: MessageKey) -> Result<Option<String>> {
+        let body = self.written(key)?;
+        Ok(body.map(|(text, html)| mail_html::readable(text.as_deref(), html.as_deref())))
+    }
+
+    /// The plain text and the HTML of a mail without its pictures, `None` while the content
+    /// is not loaded.
+    pub(crate) fn written(&self, key: MessageKey) -> Result<Option<Written>> {
         let mut query = self
             .db
             .prepare_cached("SELECT text, html FROM bodies WHERE message = ?1")?;
-        let body: Option<(Option<String>, Option<String>)> = query
-            .query_row([key.0], |row| Ok((row.get(0)?, row.get(1)?)))
-            .optional()?;
-        Ok(body.map(|(text, html)| mail_html::readable(text.as_deref(), html.as_deref())))
+        let body = query.query_row([key.0], |row| Ok((row.get(0)?, row.get(1)?)));
+        Ok(body.optional()?)
     }
 
     fn answers_mine(&self, replied_to: Option<&str>) -> Result<bool> {
@@ -191,21 +201,33 @@ impl MailStore {
     }
 
     /// Whether it lies in the spam folder or the filter marks it.
-    fn counts_as_spam(&self, mail: &Message) -> Result<bool> {
-        let filed = self
-            .db
-            .prepare_cached("SELECT 1 FROM folders WHERE id = ?1 AND role = ?2")?
-            .exists(params![mail.folder.0, role_number(FolderRole::Spam)])?;
+    pub(crate) fn counts_as_spam(&self, mail: &Message) -> Result<bool> {
+        let filed = self.lies_in(mail, FolderRole::Spam)?;
         let score = self.spam_score(mail.key)?;
         Ok(filed || score.is_some_and(|score| spam::Verdict::of(score) != spam::Verdict::Good))
     }
 
-    fn keep(&self, key: MessageKey, verdict: &Verdict, kind: Kind) -> Result<()> {
+    /// Whether the folder of the mail has this use.
+    pub(crate) fn lies_in(&self, mail: &Message, role: FolderRole) -> Result<bool> {
+        let found = self
+            .db
+            .prepare_cached("SELECT 1 FROM folders WHERE id = ?1 AND role = ?2")?
+            .exists(params![mail.folder.0, role_number(role)])?;
+        Ok(found)
+    }
+
+    fn keep(
+        &self,
+        key: MessageKey,
+        verdict: &Verdict,
+        kind: Kind,
+        sentence: Option<&str>,
+    ) -> Result<()> {
         let reasons: Vec<String> = verdict.reasons.iter().copied().map(reason_name).collect();
         self.db
             .prepare_cached(
                 "UPDATE messages SET judged = ?2, important = ?3, points = ?4, reasons = ?5,
-                 code = ?6, kind = ?7 WHERE id = ?1",
+                 code = ?6, kind = ?7, sentence = ?8 WHERE id = ?1",
             )?
             .execute(params![
                 key.0,
@@ -215,6 +237,7 @@ impl MailStore {
                 reasons.join(","),
                 verdict.code.as_ref().map(LoginCode::as_str),
                 kind_number(kind),
+                sentence,
             ])?;
         Ok(())
     }

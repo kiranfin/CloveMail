@@ -27,6 +27,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
     Addresses,
+    Reading,
     Writing,
     Rules,
     Notifications,
@@ -42,6 +43,7 @@ pub(crate) enum SettingsAsk {
     Undo(UndoWindow),
     Language(LanguageChoice),
     Motion,
+    Glance,
     Notify(Notifications),
     /// Marks or mails may look different now.
     SpamChanged,
@@ -120,7 +122,11 @@ impl SettingsPage {
         match section {
             Section::Rules => self.spam.update(cx, SpamSettings::look_again),
             Section::Start => self.read_senders(),
-            Section::Addresses | Section::Writing | Section::Notifications | Section::Language => {}
+            Section::Addresses
+            | Section::Reading
+            | Section::Writing
+            | Section::Notifications
+            | Section::Language => {}
         }
         cx.notify();
     }

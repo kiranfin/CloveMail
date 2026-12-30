@@ -5,7 +5,7 @@ use std::path::Path;
 
 use clove_core::{
     glance::{Sentence, Situation, glance},
-    mail::{Attachment, Body, Checks, Envelope, InlinePicture, Mailbox, Message, MessageKey},
+    mail::{Attachment, Body, Envelope, InlinePicture, Mailbox, Message, MessageKey},
     mail_html::{self, Document},
 };
 use clove_store::MailStore;
@@ -44,20 +44,12 @@ fn sentences(document: &Document, envelope: &Envelope, silent: bool) -> Vec<Sent
     if silent {
         return Vec::new();
     }
-    let situation = Situation {
-        newsletter: envelope.list.is_some() || envelope.bulk,
-        forged: envelope.checks == Checks::Forged,
-        ..Situation::default()
-    };
-    glance(document, situation)
+    glance(document, Situation::of(envelope))
 }
 
 fn letter(mail: Message, body: Body, files: Vec<Attachment>, silent: bool) -> Letter {
     let html = body.html.filter(|html| !html.trim().is_empty());
-    let document = match &html {
-        Some(html) => mail_html::parse(html),
-        None => mail_html::from_plain(body.text.as_deref().unwrap_or_default()),
-    };
+    let document = mail_html::document(body.text.as_deref(), html.as_deref());
     let attached = body.pictures.iter();
     let attached = attached
         .filter_map(|picture| Some((picture.id.clone(), picture_of(&picture.data)?)))

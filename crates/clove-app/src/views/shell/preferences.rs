@@ -1,7 +1,7 @@
 //! Reading and changing the settings, and what follows from a change.
 
 use clove_core::{
-    Appearance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
+    Appearance, Glance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
     notify::Notifications,
 };
 use gpui_kit::{Context, Window};
@@ -9,6 +9,7 @@ use gpui_kit::{Context, Window};
 use super::{Shell, ToggleSidebar};
 use crate::{
     data::SETTINGS,
+    glancing,
     strings::{self, Spoken, Text},
     theme, window_place,
 };
@@ -62,6 +63,7 @@ impl Shell {
     pub(super) fn follow_settings(&mut self, cx: &mut Context<Self>) {
         strings::speak(self.settings.language.language(self.system));
         cx.set_global(Spoken);
+        glancing::set(self.settings.glance, cx);
         theme::apply(self.settings.appearance, cx);
         cx.set_reduce_motion(self.settings.motion == Motion::Reduced);
         self.inform_settings(cx);
@@ -110,6 +112,18 @@ impl Shell {
                 settings.motion = match settings.motion {
                     Motion::Full => Motion::Reduced,
                     Motion::Reduced => Motion::Full,
+                };
+            },
+            cx,
+        );
+    }
+
+    pub(super) fn toggle_glance(&mut self, cx: &mut Context<Self>) {
+        self.change_settings(
+            |settings| {
+                settings.glance = match settings.glance {
+                    Glance::Shown => Glance::Hidden,
+                    Glance::Hidden => Glance::Shown,
                 };
             },
             cx,

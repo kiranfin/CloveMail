@@ -14,6 +14,16 @@ pub enum Motion {
     Reduced,
 }
 
+/// Whether the sentences of a mail that matter are shown, above it and on the start page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Glance {
+    /// They are shown.
+    #[default]
+    Shown,
+    /// Neither place shows them.
+    Hidden,
+}
+
 /// How long a sent mail can be taken back before it goes out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UndoWindow {
@@ -58,6 +68,8 @@ pub struct Settings {
     pub sidebar_narrow: bool,
     /// Whether lists glide with the wheel.
     pub motion: Motion,
+    /// Whether mails are shown "at a glance".
+    pub glance: Glance,
     /// Where the main window was; without it the window opens in the middle.
     pub window: Option<WindowPlace>,
     /// The number of the account the last new mail was written from.
@@ -81,6 +93,7 @@ mod tests {
         assert_eq!(settings.own_mood, None);
         assert_eq!(settings.language, LanguageChoice::System);
         assert_eq!(settings.motion, Motion::Full);
+        assert_eq!(settings.glance, Glance::Shown);
         assert_eq!(settings.window, None);
         assert_eq!(settings.undo.seconds(), 10);
         assert_eq!(settings.notifications, Notifications::default());

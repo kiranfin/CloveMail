@@ -10,6 +10,8 @@ pub const SETTINGS_MENU: Text = Text::new("Einstellungen …", "Settings …");
 pub const SETTINGS_KEYS: Text = Text::new("Strg+,", "Ctrl+,");
 
 /// Section of the settings.
+pub const SECTION_READING: Text = Text::new("Lesen", "Reading");
+/// Section of the settings.
 pub const SECTION_WRITING: Text = Text::new("Schreiben", "Writing");
 /// Section of the settings.
 pub const SECTION_RULES: Text = Text::new("Regeln und Spam", "Rules and spam");
@@ -26,6 +28,15 @@ pub const ADDRESSES_NOTE: Text = Text::new(
 /// Button of an address.
 pub const EDIT: Text = Text::new("Bearbeiten", "Edit");
 
+/// Below the heading of reading.
+pub const READING_NOTE: Text = Text::new("Was über einer Mail steht.", "What stands above a mail.");
+/// What the switch of "at a glance" does.
+pub const GLANCE_NOTE: Text = Text::new(
+    "Zeigt über längeren Mails bis zu drei wichtige Sätze daraus, Wort für Wort, und auf der \
+     Startseite den wichtigsten. Feste Regeln auf diesem PC wählen sie aus, ohne KI.",
+    "Shows up to three sentences of a longer mail above it, word for word, and the most \
+     important one on the start page. Fixed rules on this PC choose them, without AI.",
+);
 /// Below the heading of writing.
 pub const WRITING_NOTE: Text = Text::new("Gilt für alle Adressen.", "Applies to every address.");
 /// Note of the time to take a mail back.

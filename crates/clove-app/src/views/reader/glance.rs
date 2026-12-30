@@ -2,10 +2,14 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+use clove_core::Glance;
 use gpui_kit::{AnyElement, Context, IntoElement as _, SharedString};
 
 use super::{Opened, Reader, SpamState, State};
-use crate::components::{GlanceCard, Spot};
+use crate::{
+    components::{GlanceCard, Spot},
+    glancing,
+};
 
 /// How long the sentence that was jumped to stays marked.
 const MARKED: Duration = Duration::from_secs(2);
@@ -58,9 +62,10 @@ impl Reader {
         Some((jump.spot.clone(), Rc::clone(&jump.pending)))
     }
 
-    /// The card, if the mail has sentences and is not taken for spam.
+    /// The card, if it is wanted, the mail has sentences and it is not taken for spam.
     pub(super) fn glance_card(&self, opened: &Opened, cx: &Context<Self>) -> Option<AnyElement> {
-        if self.spam != SpamState::Clean || opened.letter.glance.is_empty() {
+        let silent = self.spam != SpamState::Clean || glancing::get(cx) == Glance::Hidden;
+        if silent || opened.letter.glance.is_empty() {
             return None;
         }
         let sentences = opened.letter.glance.iter();

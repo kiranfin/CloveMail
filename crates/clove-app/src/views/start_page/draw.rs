@@ -1,7 +1,10 @@
 //! The page with its lines: greeting, what the sync says, the codes, the important mails and
 //! the picture at the foot.
 
-use clove_core::mail::{Account, MessageKey};
+use clove_core::{
+    Glance,
+    mail::{Account, MessageKey},
+};
 use clove_store::{LoginLine, Task, Today};
 use gpui_kit::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement as _, IntoElement as _,
@@ -17,7 +20,7 @@ use crate::{
         ActionButton, ButtonKind, CodeLine, GUTTER, Link, Scrolled, TaskMore, TaskRow,
         address_mark, said,
     },
-    strings, theme,
+    glancing, strings, theme,
 };
 
 /// Height of the picture at the foot of the page.
@@ -203,8 +206,16 @@ impl StartPage {
         ];
         buttons.extend(self.later_buttons(key, cx));
         buttons.push(Self::why_link(key, cx));
+        let wanted = glancing::get(cx) == Glance::Shown;
+        let opening = match task.sentence.as_ref().filter(|_| wanted) {
+            Some(sentence) => {
+                let (open, close) = (strings::QUOTE_OPEN.get(), strings::QUOTE_CLOSE.get());
+                format!("{open}{sentence}{close}")
+            }
+            None => task.opening.clone(),
+        };
         TaskMore {
-            opening: task.opening.clone().into(),
+            opening: opening.into(),
             reason: reason.map(SharedString::from),
             buttons,
         }

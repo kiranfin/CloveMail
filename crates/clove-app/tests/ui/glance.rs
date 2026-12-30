@@ -1,14 +1,19 @@
-//! "At a glance" above a mail: when it stands there and where a click on a sentence leads.
+//! "At a glance": when the sentences stand above a mail and on the start page, where a click
+//! on one leads and how they are switched off.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use clove_core::mail::{AccountId, Body, Checks, Envelope, Flags, FolderRole, Mailbox, MessageKey};
+use clove_core::{
+    Glance,
+    mail::{AccountId, Body, Checks, Envelope, Flags, FolderRole, Mailbox, MessageKey},
+};
 use clove_store::{ListedFolder, NewMessage};
 use clove_sync::SyncState;
 use gpui_kit::{
     ElementId, KeyDownEvent, KeyUpEvent, Keystroke, TestAppContext, px, size,
     test::TestWindowExt as _,
 };
+use jiff::{Timestamp, tz::TimeZone};
 
 use crate::{
     common::{App, World},
@@ -213,4 +218,74 @@ fn another_mail_has_its_own_card_or_none(cx: &mut TestAppContext) {
     assert!(!app.shows("glance-card"));
     pick(&mut app, with);
     assert!(app.shows("glance-card"));
+}
+
+/// The start page with one starred mail of this text, which makes it important.
+fn start_with<'a>(world: &World, cx: &'a mut TestAppContext, text: &str) -> App<'a> {
+    let mut app = started(world, cx);
+    let mut store = world.mail_store();
+    let folder = store.folder(AccountId(1), FolderRole::Inbox, "INBOX");
+    let new = NewMessage {
+        uid: 1,
+        envelope: Envelope {
+            from: Mailbox::new("Stadtwerke", "post@example.org"),
+            subject: "Abrechnung".to_owned(),
+            received: Timestamp::now().as_second() - 60,
+            ..Envelope::default()
+        },
+        flags: Flags {
+            flagged: true,
+            ..Flags::default()
+        },
+        preview: String::new(),
+    };
+    let key = store.save_messages(folder.unwrap().id, &[new]).unwrap()[0].unwrap();
+    let body = Body {
+        text: Some(text.to_owned()),
+        ..Body::default()
+    };
+    store.save_body(key, &body, &[], "").unwrap();
+    store
+        .judge_waiting(&TimeZone::system(), Duration::from_secs(10))
+        .unwrap();
+    world.servers.tell(1, SyncState::UpToDate { mails: 1 });
+    app.settle();
+    app
+}
+
+#[gpui_kit::test]
+fn the_start_page_shows_the_sentence_in_place_of_the_first_words(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = start_with(&world, cx, &long());
+
+    assert_eq!(app.label("task-opening"), format!("„{DUE}“"));
+}
+
+#[gpui_kit::test]
+fn a_mail_without_a_sentence_keeps_its_first_words_on_the_start_page(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = start_with(&world, cx, &filler(3));
+
+    assert!(app.label("task-opening").starts_with("Seit vielen Jahren"));
+}
+
+#[gpui_kit::test]
+fn the_switch_takes_the_sentences_from_both_places_and_brings_them_back(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = start_with(&world, cx, &long());
+
+    app.press("ctrl-,");
+    app.click("section-reading");
+    app.click("settings-glance");
+
+    assert_eq!(world.saved_settings().glance, Glance::Hidden);
+    app.click("nav-start");
+    assert!(app.label("task-opening").starts_with("Seit vielen Jahren"));
+    app.click("task-read");
+    assert!(app.shows("reader-mail") && !app.shows("glance-card"));
+
+    app.press("ctrl-,");
+    app.click("settings-glance");
+    app.click("nav-start");
+    assert_eq!(app.label("task-opening"), format!("„{DUE}“"));
 }

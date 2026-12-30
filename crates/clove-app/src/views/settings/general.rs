@@ -1,7 +1,7 @@
-//! The sections whose rows come from the settings and the addresses: addresses, writing,
-//! rules and spam, language and motion.
+//! The sections whose rows come from the settings and the addresses: addresses, reading,
+//! writing, rules and spam, language and motion.
 
-use clove_core::{LanguageChoice, Motion, UndoWindow, mail::Account};
+use clove_core::{Glance, LanguageChoice, Motion, UndoWindow, mail::Account};
 use gpui_kit::{
     AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, div, px,
 };
@@ -58,6 +58,16 @@ impl SettingsPage {
             .on_click(add);
         rows.push(div().flex().pt(px(12.)).child(add).into_any_element());
         rows
+    }
+
+    pub(super) fn glance_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let toggle = cx.listener(|_, _, _, cx| cx.emit(SettingsAsk::Glance));
+        let shown = self.settings.glance == Glance::Shown;
+        let switch = Switch::new("settings-glance", strings::GLANCE, shown, toggle);
+        SettingRow::new(strings::GLANCE)
+            .note(strings::GLANCE_NOTE)
+            .control(switch)
+            .into_any_element()
     }
 
     pub(super) fn undo_row(&self, cx: &mut Context<Self>) -> AnyElement {

@@ -173,6 +173,16 @@ pub struct Button {
     pub align: Align,
 }
 
+/// What is drawn of a mail: its HTML if it has any, else its plain text. Everything that
+/// speaks of what stands on screen has to start from here.
+#[must_use]
+pub fn document(text: Option<&str>, html: Option<&str>) -> Document {
+    match html.filter(|html| !html.trim().is_empty()) {
+        Some(html) => parse(html),
+        None => from_plain(text.unwrap_or_default()),
+    }
+}
+
 /// Reads the HTML of a mail. Never fails: input that is too deep to read safely comes out as
 /// its bare text.
 #[must_use]

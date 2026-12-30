@@ -41,6 +41,8 @@ pub struct Task {
     pub deadline: Option<Date>,
     /// Its first words.
     pub opening: String,
+    /// The sentence of it that matters most, stored with its verdict.
+    pub sentence: Option<String>,
     /// It was put aside and its time has come.
     pub returned: bool,
 }
@@ -114,6 +116,7 @@ fn candidate(row: &Row) -> rusqlite::Result<Candidate> {
         choice: None,
         deadline,
         opening: row.get("preview")?,
+        sentence: row.get("sentence")?,
         returned: row.get::<_, Option<i64>>("snoozed_until")?.is_some(),
     };
     Ok(Candidate {

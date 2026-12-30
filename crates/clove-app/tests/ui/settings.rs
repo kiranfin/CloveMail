@@ -90,7 +90,8 @@ fn tab_and_enter_reach_the_sections_and_their_controls(cx: &mut TestAppContext) 
     let mut app = world.start(cx);
     app.press("ctrl-,");
 
-    // The second entry of the list of sections.
+    // The third entry of the list of sections.
+    app.press("tab");
     app.press("tab");
     app.press("tab");
     key(&mut app, "enter");

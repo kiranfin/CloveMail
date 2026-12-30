@@ -8,9 +8,12 @@ mod read;
 mod signs;
 mod words;
 
-use std::ops::Range;
+use std::{cmp::Reverse, ops::Range};
 
-use crate::mail_html::Document;
+use crate::{
+    mail::{Checks, Envelope},
+    mail_html::Document,
+};
 
 /// From this many words on a mail gets sentences. A shorter one is read just as fast.
 const LONG_ENOUGH: usize = 70;
@@ -27,6 +30,18 @@ pub struct Situation {
     pub forged: bool,
     /// It brings a code to sign in, which has a line of its own.
     pub code: bool,
+}
+
+impl Situation {
+    /// What the header of a mail says. Spam and codes are known elsewhere.
+    #[must_use]
+    pub fn of(envelope: &Envelope) -> Self {
+        Self {
+            newsletter: envelope.list.is_some() || envelope.bulk,
+            forged: envelope.checks == Checks::Forged,
+            ..Self::default()
+        }
+    }
 }
 
 /// One sentence to show above a mail.
@@ -55,6 +70,12 @@ pub fn glance(document: &Document, situation: Situation) -> Vec<Sentence> {
         return Vec::new();
     }
     choose::choose(&text.candidates, situation.newsletter)
+}
+
+/// The one sentence for a place with room for a single one, the earlier of equals.
+#[must_use]
+pub fn strongest(sentences: Vec<Sentence>) -> Option<Sentence> {
+    sentences.into_iter().min_by_key(|one| Reverse(one.points))
 }
 
 #[cfg(test)]

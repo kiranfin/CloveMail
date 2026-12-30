@@ -31,8 +31,9 @@ pub(super) fn quiet(id: &'static str, text: Text, cx: &App) -> AnyElement {
 
 impl Section {
     /// Every section, in the order of the list.
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Addresses,
+        Self::Reading,
         Self::Writing,
         Self::Rules,
         Self::Notifications,
@@ -43,6 +44,7 @@ impl Section {
     const fn name(self) -> Text {
         match self {
             Self::Addresses => strings::ADDRESSES,
+            Self::Reading => strings::SECTION_READING,
             Self::Writing => strings::SECTION_WRITING,
             Self::Rules => strings::SECTION_RULES,
             Self::Notifications => strings::SECTION_NOTIFY,
@@ -54,6 +56,7 @@ impl Section {
     const fn note(self) -> Text {
         match self {
             Self::Addresses => strings::ADDRESSES_NOTE,
+            Self::Reading => strings::READING_NOTE,
             Self::Writing => strings::WRITING_NOTE,
             Self::Rules => strings::RULES_SECTION_NOTE,
             Self::Notifications => strings::NOTIFY_NOTE,
@@ -65,6 +68,7 @@ impl Section {
     const fn id(self) -> (&'static str, &'static str) {
         match self {
             Self::Addresses => ("section-addresses", "mail"),
+            Self::Reading => ("section-reading", "book"),
             Self::Writing => ("section-writing", "compose"),
             Self::Rules => ("section-rules", "spam"),
             Self::Notifications => ("section-notify", "bell"),
@@ -109,6 +113,7 @@ impl SettingsPage {
         let muted = theme::current(cx).colors.muted;
         let content = match self.section {
             Section::Addresses => self.address_rows(cx),
+            Section::Reading => vec![self.glance_row(cx)],
             Section::Writing => vec![self.undo_row(cx)],
             Section::Rules => self.rule_rows(cx),
             Section::Notifications => self.notify_rows(cx),
