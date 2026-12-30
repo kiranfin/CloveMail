@@ -6,7 +6,7 @@ use clove_app::{
     components::{
         ActionButton, Attached, ButtonKind, Dialog, Link, MailView, MenuItem, MenuLine,
         MessageKind, OpenMenu, avatar, banner, floating, message, notice, said, state_screen,
-        toast,
+        toast, toasts,
     },
     strings,
 };
@@ -180,7 +180,7 @@ fn short_word(cx: &App) -> AnyElement {
         .relative()
         .h(px(90.))
         .child(floating(cx).p(px(10.)).child(t("Darunter", "Below")))
-        .child(word)
+        .child(toasts([word]))
         .into_any_element()
 }
 

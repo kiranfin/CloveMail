@@ -91,7 +91,11 @@ impl Shell {
 
     /// Whether a question or a dialog has the keyboard.
     pub(super) fn busy(&self) -> bool {
-        self.dialog.is_some() || self.writing.asking.is_some() || self.writing.taking.is_some()
+        self.dialog.is_some()
+            || self.writing.asking.is_some()
+            || self.writing.taking.is_some()
+            || self.sending.is_some()
+            || self.quit.is_some()
     }
 
     /// Brings a saved draft to the front, opening it first if it has no tab.
@@ -272,9 +276,10 @@ impl Shell {
                 .update(cx, |composer, cx| composer.follow(&senders, window, cx));
         }
         self.reload_drafts(cx);
+        self.look_at_outbox(window, cx);
     }
 
-    fn remember_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {
+    pub(super) fn remember_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {
         if self.settings.last_sender != Some(account.0) {
             self.set_last_sender(account, cx);
         }

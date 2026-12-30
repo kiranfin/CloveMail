@@ -109,6 +109,23 @@ impl Composer {
         cx.notify();
     }
 
+    /// Writes the mail as it is now, also one that would not be kept yet. Returns what was
+    /// written, to be sent.
+    pub(crate) fn save_to_send(&mut self, cx: &mut Context<Self>) -> Option<(DraftId, Draft)> {
+        let draft = self.gather(cx);
+        if self.id.is_none() || draft != self.written {
+            let now = jiff::Timestamp::now().as_second();
+            let written = MailStore::open(&self.database)
+                .and_then(|mut store| store.save_draft(self.id, &draft, now));
+            let written = written.inspect_err(|error| {
+                tracing::warn!(%error, "a draft was not saved");
+            });
+            self.id = Some(written.ok().flatten()?);
+            self.written = draft;
+        }
+        Some((self.id?, self.written.clone()))
+    }
+
     /// Whether there is nothing in it but what the app put there itself.
     fn blank(&self, draft: &Draft) -> bool {
         let mut draft = draft.clone();

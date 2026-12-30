@@ -175,12 +175,12 @@ impl MailStore {
     }
 
     /// Once at the start of the program: nothing goes out by surprise, and a mail that was
-    /// being sent may have arrived.
+    /// being sent may have arrived. Returns how many waiting mails became drafts again.
     ///
     /// # Errors
     ///
     /// If the database fails.
-    pub fn recover_outbox(&mut self) -> Result<()> {
+    pub fn recover_outbox(&mut self) -> Result<usize> {
         let change = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -189,14 +189,16 @@ impl MailStore {
             let found = query.query_map([], |row| Ok((DraftId(row.get("draft")?), state(row)?)))?;
             found.collect::<rusqlite::Result<_>>()?
         };
+        let mut drafts = 0;
         for (id, found) in entries {
             let now = after_restart(found);
             if now != found {
                 set_state(&change, id, now)?;
+                drafts += usize::from(now == State::Draft);
             }
         }
         change.commit()?;
-        Ok(())
+        Ok(drafts)
     }
 
     /// The server an account sends through, if one was saved for it.

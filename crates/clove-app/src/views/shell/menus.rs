@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion};
+use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
 use super::{Shell, ToggleSidebar};
@@ -121,7 +121,8 @@ impl Shell {
     }
 
     fn file_lines(&self, shell: &WeakEntity<Shell>, cx: &App) -> Vec<MenuLine> {
-        let quit = MenuLine::Item(MenuItem::new(strings::QUIT, |_, cx| cx.quit()));
+        let quit = on_shell(shell, Shell::quit_from_menu);
+        let quit = MenuLine::Item(MenuItem::new(strings::QUIT, quit));
         if self.book.broken().is_some() {
             return vec![quit];
         }
@@ -180,9 +181,21 @@ impl Shell {
             let item = MenuItem::new(label, pick).checked(self.settings.language == language);
             MenuLine::Item(item)
         });
+        let undo = UndoWindow::ALL.map(|undo| {
+            let label = match undo {
+                UndoWindow::Off => strings::UNDO_OFF,
+                UndoWindow::Five => strings::UNDO_FIVE,
+                UndoWindow::Ten => strings::UNDO_TEN,
+                UndoWindow::Thirty => strings::UNDO_THIRTY,
+            };
+            let pick = on_shell(shell, move |this, _, cx| this.set_undo(undo, cx));
+            let item = MenuItem::new(label.get(), pick).checked(self.settings.undo == undo);
+            MenuLine::Item(item)
+        });
         vec![
             MenuLine::Item(sidebar),
             MenuLine::Item(motion),
+            MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),
             MenuLine::Separator,
             MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
         ]

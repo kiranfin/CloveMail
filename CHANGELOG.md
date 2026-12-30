@@ -6,7 +6,15 @@ Write and send. In progress.
 
 - "New mail" in the toolbar and `Ctrl+N` open a composer in a tab of its own, several at a
   time: sender address, recipients with Cc and Bcc, subject and text in Markdown, with buttons
-  for bold, italic, list, link and quote and a preview. Sending comes with a later step.
+  for bold, italic, list, link and quote and a preview.
+- "Send" (`Ctrl+Enter`) asks at most once, about a missing subject or a file the text speaks of,
+  and does not send without a complete recipient or a server for sending.
+- A sent mail waits 10 seconds with "Undo", which brings the composer back as it was. The time
+  is chosen in the View menu: off, 5, 10 or 30 seconds.
+- Mails that wait, failed or may have arrived are listed under "Outbox" with a plain reason and
+  the choice to send again or to edit. Recipients a server did not take are named.
+- Closing the app while a mail waits asks whether to send it first or keep it as a draft. After
+  a crash, a waiting mail is a draft again and the app says so.
 - What is typed is saved about a second later, so that closing, `Ctrl+W` or a crash lose next
   to nothing. Drafts have their own entry in the side panel, where they are opened again or
   thrown away.
@@ -31,7 +39,7 @@ Write and send. In progress.
   the server, and one that was changed elsewhere is kept beside it.
 - The rules for writing mails in `clove-core`: sender and recipients of replies, subjects,
   quoting, conversation headers, what is asked before sending, Markdown to HTML and the states
-  of a mail on its way out. Nothing of it is visible in the app yet.
+  of a mail on its way out.
 - The database gets tables for drafts, the outbox and recipient suggestions. A database of
   0.2.0 is upgraded with a copy of before kept beside it.
 - Written mails are turned into the bytes that are sent: text and HTML, attached files and the

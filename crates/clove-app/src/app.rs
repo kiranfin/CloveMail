@@ -16,7 +16,10 @@ use crate::{
     data::{SETTINGS, data_folder, database_file, password_service},
     services::{Live, Services},
     strings, theme,
-    views::{CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, Shell, ToggleSidebar},
+    views::{
+        CloseTab, ForgetSuggestion, Forward, NewMail, Reply, ReplyAll, SendMail, Shell,
+        ToggleSidebar,
+    },
     window_place,
 };
 
@@ -103,6 +106,9 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-r", ReplyAll, None),
         KeyBinding::new("ctrl-shift-f", Forward, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
+        KeyBinding::new("ctrl-enter", SendMail, None),
+        // Ahead of the line break the fields of a mail would make of it.
+        KeyBinding::new("ctrl-enter", SendMail, Some("Composer > Input")),
         // Ahead of "cut" in the field, which gets the keys while nothing is offered.
         KeyBinding::new("shift-delete", ForgetSuggestion, Some("Recipients > Input")),
     ]);

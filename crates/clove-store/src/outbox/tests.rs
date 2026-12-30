@@ -76,7 +76,8 @@ fn after_a_restart_a_waiting_mail_is_a_draft_and_a_sending_one_unknown() {
     let sending = queued(&mut store, 0);
     store.move_mail(sending, Event::Start, 0).unwrap();
 
-    store.recover_outbox().unwrap();
+    assert_eq!(store.recover_outbox().unwrap(), 1);
+    assert_eq!(store.recover_outbox().unwrap(), 0);
 
     assert_eq!(state_of(&store, waiting), State::Draft);
     assert_eq!(state_of(&store, sending), State::Unknown);

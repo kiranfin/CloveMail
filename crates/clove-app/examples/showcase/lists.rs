@@ -2,9 +2,9 @@
 
 use clove_app::{
     components::{
-        AttachmentChip, DragChip, GroupHeading, IconButton, Limits, MailLines, MailRow, NavEntry,
-        PanelHeading, Scrolled, Split, TabActions, TabItem, group_divider, icon, panel,
-        progress_bar, spoken, tab_strip, told,
+        ActionButton, AttachmentChip, ButtonKind, DragChip, GroupHeading, IconButton, Limits,
+        MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
+        TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
     },
     theme,
 };
@@ -50,6 +50,7 @@ impl Showcase {
             vec![
                 block(t("Mailzeilen", "Mail rows"), mail_rows(cx), cx),
                 block(t("Anhang", "Attachment"), vec![attachment()], cx),
+                block(t("Ausgang", "Outbox"), vec![outgoing(cx)], cx),
                 block("Tabs", vec![self.tabs(cx)], cx),
                 block(t("Flächen", "Panels"), vec![self.panels(cx)], cx),
             ],
@@ -246,4 +247,24 @@ fn other(cx: &gpui_kit::App) -> AnyElement {
         tools: Vec::new(),
     };
     panel("other-panel", heading, div(), t("Leer", "Empty"), cx)
+}
+
+/// A mail of the outbox that did not go out.
+fn outgoing(cx: &gpui_kit::App) -> AnyElement {
+    let button = |id, label| ActionButton::new(id, label, ButtonKind::Secondary).small();
+    let why = t(
+        "Der Server lehnt die Mail ab.",
+        "The server refuses the mail.",
+    );
+    OutboxRow::new(
+        "outgoing",
+        icon("mail", theme::current(cx).colors.accent),
+        "max@example.org",
+        t("Urlaub", "Holiday"),
+        why,
+    )
+    .bad(true)
+    .action(button("again", t("Noch einmal", "Try again")))
+    .action(button("edit", t("Bearbeiten", "Edit")))
+    .into_any_element()
 }

@@ -1,6 +1,8 @@
 //! Reading and changing the settings, and what follows from a change.
 
-use clove_core::{Appearance, LanguageChoice, Motion, Settings, Store, mail::AccountId};
+use clove_core::{
+    Appearance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
+};
 use gpui_kit::{Context, Window};
 
 use super::{Shell, ToggleSidebar};
@@ -26,11 +28,14 @@ pub(super) fn remember_window_on_close(window: &mut Window, cx: &mut Context<She
     let view = cx.entity().downgrade();
     window.on_window_should_close(cx, move |window, cx| {
         // The shell is gone when the window closes; then nothing is left to save.
-        let _ = view.update(cx, |this, cx| {
-            this.save_drafts(cx);
-            this.remember_window(window, cx);
-        });
-        true
+        view.update(cx, |this, cx| {
+            let may = this.may_quit(window, cx);
+            if may {
+                this.remember_window(window, cx);
+            }
+            may
+        })
+        .unwrap_or(true)
     });
 }
 
@@ -78,6 +83,10 @@ impl Shell {
         self.change_settings(move |settings| settings.language = language, cx);
     }
 
+    pub(super) fn set_undo(&mut self, undo: UndoWindow, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.undo = undo, cx);
+    }
+
     pub(super) fn set_last_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {
         self.change_settings(move |settings| settings.last_sender = Some(account.0), cx);
     }
@@ -94,7 +103,7 @@ impl Shell {
         );
     }
 
-    fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         let place = window_place::of(window, cx);
         self.change_settings(move |settings| settings.window = Some(place), cx);
     }

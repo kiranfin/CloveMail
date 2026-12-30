@@ -6,7 +6,10 @@ mod compose;
 mod discard;
 mod forward;
 mod menus;
+mod outgoing;
 mod preferences;
+mod quit;
+mod send;
 mod server_draft;
 mod tabs;
 mod toolbar;
@@ -23,12 +26,12 @@ use gpui_kit::{
 };
 
 use super::{
-    account::AccountDialog, drafts::drafts_page, inbox::Inbox, reader::forget_opened, side_panel,
-    start_page,
+    account::AccountDialog, drafts::drafts_page, inbox::Inbox, outbox::outbox_page,
+    reader::forget_opened, side_panel, start_page,
 };
 use crate::{
     accounts::AccountBook,
-    components::{OpenMenu, SmoothScroll, title_bar, toast},
+    components::{OpenMenu, SmoothScroll, title_bar, toast, toasts},
     services::Services,
     strings, theme,
 };
@@ -51,7 +54,9 @@ actions!(
         /// Closes the draft on screen.
         CloseTab,
         /// Never offers the marked recipient suggestion again.
-        ForgetSuggestion
+        ForgetSuggestion,
+        /// Sends the mail on screen.
+        SendMail
     ]
 );
 
@@ -63,6 +68,7 @@ pub(crate) enum Page {
     Start,
     Inbox,
     Drafts,
+    Outbox,
 }
 
 /// The main window.
@@ -85,6 +91,11 @@ pub struct Shell {
     trouble: Option<strings::Text>,
     database: PathBuf,
     writing: Writing,
+    outbox: outgoing::Outbox,
+    /// The question before a mail goes out, while it is asked.
+    sending: Option<send::SendAnyway>,
+    /// A quit that waits for an answer or for the server.
+    quit: Option<(quit::Quit, FocusHandle)>,
     _quitting: Subscription,
 }
 
@@ -111,6 +122,7 @@ impl Shell {
         if let Err(error) = MailStore::open(&database).and_then(|store| store.sweep_files()) {
             tracing::warn!(%error, "old files of drafts stay");
         }
+        let recovered = services.servers.held_back() > 0;
         let servers = Arc::clone(&services.servers);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
         // "Exit" in the menu closes no window first.
@@ -136,11 +148,15 @@ impl Shell {
             trouble,
             database: services.database,
             writing: Writing::default(),
+            outbox: outgoing::Outbox::new(recovered, cx),
+            sending: None,
+            quit: None,
             _quitting: quitting,
         };
         this.follow_settings(cx);
         this.inform_inbox(cx);
         this.reload_drafts(cx);
+        this.look_at_outbox(window, cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this
@@ -209,6 +225,7 @@ impl Shell {
             only,
             unread,
             drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
+            outgoing: self.outbox.pending().count(),
             composing: self.writing.composer().is_some(),
         };
         side_panel::side_panel(&shown, cx)
@@ -224,6 +241,12 @@ impl Shell {
             Page::Drafts => {
                 let drafts = self.writing.drafts.as_deref();
                 drafts_page(drafts, &self.writing.elsewhere, self.book.accounts(), cx)
+            }
+            Page::Outbox => {
+                let known = self.outbox.mails.is_some();
+                let mails = known.then(|| self.outbox.pending().collect());
+                let now = self.outbox.clock.now(cx);
+                outbox_page(mails, self.book.accounts(), now, cx)
             }
         }
     }
@@ -261,6 +284,9 @@ impl Shell {
             .on_action(cx.listener(|this, _: &Forward, window, cx| {
                 this.answer_picked(Answer::Forward, window, cx);
             }))
+            .on_action(cx.listener(|this, _: &SendMail, window, cx| {
+                this.send_front(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
                 this.close_front(window, cx);
             }))
@@ -273,6 +299,9 @@ impl Render for Shell {
         let bar = title_bar(self.menu_titles(cx), tabs, cx);
         let question = self.discard_question(cx);
         let as_text = self.take_over_question(cx);
+        let send_anyway = self.send_question(cx);
+        let quit = self.quit_question(cx);
+        let leaving = self.outbox_toast(cx);
         let tools = self.toolbar(cx);
         let body = div()
             .flex_1()
@@ -306,10 +335,11 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .children(notice)
-            .children(note)
+            .child(toasts([notice, note, leaving].into_iter().flatten()))
             .children(question)
             .children(as_text)
+            .children(send_anyway)
+            .children(quit)
             .children(self.address_menu.as_ref().map(OpenMenu::element))
             .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
         SmoothScroll::new(content)

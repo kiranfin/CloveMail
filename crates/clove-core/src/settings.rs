@@ -14,6 +14,36 @@ pub enum Motion {
     Reduced,
 }
 
+/// How long a sent mail can be taken back before it goes out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UndoWindow {
+    /// It goes out at once.
+    Off,
+    /// Five seconds.
+    Five,
+    /// Ten seconds.
+    #[default]
+    Ten,
+    /// Thirty seconds.
+    Thirty,
+}
+
+impl UndoWindow {
+    /// Every choice, the shortest first.
+    pub const ALL: [Self; 4] = [Self::Off, Self::Five, Self::Ten, Self::Thirty];
+
+    /// How long the mail waits.
+    #[must_use]
+    pub const fn seconds(self) -> i64 {
+        match self {
+            Self::Off => 0,
+            Self::Five => 5,
+            Self::Ten => 10,
+            Self::Thirty => 30,
+        }
+    }
+}
+
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -30,6 +60,8 @@ pub struct Settings {
     pub window: Option<WindowPlace>,
     /// The number of the account the last new mail was written from.
     pub last_sender: Option<i64>,
+    /// How long a sent mail can be taken back.
+    pub undo: UndoWindow,
 }
 
 #[cfg(test)]
@@ -45,6 +77,7 @@ mod tests {
         assert_eq!(settings.language, LanguageChoice::System);
         assert_eq!(settings.motion, Motion::Full);
         assert_eq!(settings.window, None);
+        assert_eq!(settings.undo.seconds(), 10);
     }
 
     #[test]

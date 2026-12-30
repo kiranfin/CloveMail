@@ -9,8 +9,7 @@ use gpui_kit::{
 use super::shown::shown_lines;
 use crate::theme;
 
-/// `text` above the lower edge of its parent, and a button if there is something to do about
-/// it.
+/// A card with `text`, and a button if there is something to do about it.
 pub fn toast(
     id: &'static str,
     text: impl Into<SharedString>,
@@ -27,7 +26,7 @@ pub fn toast(
         inset: false,
     };
     let text = shown_lines(text.into());
-    let card = div()
+    div()
         .id(id)
         .test_support()
         .role(Role::Status)
@@ -47,14 +46,22 @@ pub fn toast(
         .border_color(c.line)
         .shadow(vec![shadow])
         .child(div().min_w_0().child(text))
-        .children(action.map(|action| div().flex_shrink_0().ml(px(6.)).child(action)));
+        .children(action.map(|action| div().flex_shrink_0().ml(px(6.)).child(action)))
+        .into_any_element()
+}
+
+/// The toasts above the lower edge of the parent, the last one lowest, so that none hides
+/// another.
+pub fn toasts(cards: impl IntoIterator<Item = AnyElement>) -> AnyElement {
     div()
         .absolute()
         .left_0()
         .right_0()
         .bottom(px(36.))
         .flex()
-        .justify_center()
-        .child(card)
+        .flex_col()
+        .items_center()
+        .gap(px(8.))
+        .children(cards)
         .into_any_element()
 }

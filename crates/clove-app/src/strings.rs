@@ -5,6 +5,7 @@ mod actions;
 mod compose;
 mod inbox;
 mod reader;
+mod send;
 mod sync;
 mod text;
 
@@ -13,6 +14,7 @@ pub use actions::*;
 pub use compose::*;
 pub use inbox::*;
 pub use reader::*;
+pub use send::*;
 pub use sync::*;
 pub use text::*;
 

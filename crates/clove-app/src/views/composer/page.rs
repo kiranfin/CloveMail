@@ -182,6 +182,7 @@ impl Render for Composer {
         div()
             .id("composer")
             .test_support()
+            .key_context("Composer")
             .flex_1()
             .min_w_0()
             .h_full()

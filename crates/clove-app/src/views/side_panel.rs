@@ -32,6 +32,8 @@ pub(super) struct Shown<'a> {
     pub(super) unread: Vec<usize>,
     /// How many drafts there are.
     pub(super) drafts: usize,
+    /// How many mails have not gone out.
+    pub(super) outgoing: usize,
     /// Whether a mail is written where the page would be.
     pub(super) composing: bool,
 }
@@ -108,6 +110,18 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
         .count(shown.drafts)
         .current(shows(shown, Page::Drafts));
         pages.push(drafts);
+    }
+    if shown.outgoing > 0 || shown.page == Page::Outbox {
+        let outbox = NavEntry::new(
+            "nav-outbox",
+            icon("send", text),
+            strings::OUTBOX,
+            cx.listener(|this: &mut Shell, _, window, cx| this.show_outbox(window, cx)),
+        )
+        .icon_only(shown.narrow)
+        .count(shown.outgoing)
+        .current(shows(shown, Page::Outbox));
+        pages.push(outbox);
     }
     pages
 }

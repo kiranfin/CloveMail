@@ -58,6 +58,10 @@ pub struct FakeServers {
     pub uploads: Mutex<Vec<i64>>,
     /// How an upload goes, `None` for well.
     pub upload_outcome: Mutex<Option<Result<DraftUpload, SyncError>>>,
+    /// How often the outbox was said to have something to send.
+    pub sends: Mutex<usize>,
+    /// How many mails the sync says it held back at the start.
+    pub held_back: Mutex<usize>,
     /// How often server copies were said to wait for removal.
     pub tidied: Mutex<usize>,
     /// Where the window that runs listens.
@@ -188,6 +192,14 @@ impl Servers for FakeServers {
         let mail = self.mail.lock().unwrap().clone();
         done.send(outcome.map_or(Ok(mail), Err)).unwrap();
         answer
+    }
+
+    fn held_back(&self) -> usize {
+        *self.held_back.lock().unwrap()
+    }
+
+    fn send(&self) {
+        *self.sends.lock().unwrap() += 1;
     }
 
     fn upload_draft(&self, draft: DraftId) -> Uploading {

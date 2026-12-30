@@ -142,6 +142,7 @@ pub(crate) struct Watched {
 /// Sends orders to the sync thread, which ends when this is dropped.
 pub struct Syncer {
     orders: UnboundedSender<Order>,
+    held_back: usize,
 }
 
 /// What every account's task works with.
@@ -167,13 +168,30 @@ impl Syncer {
 
     pub(crate) fn with(surroundings: Surroundings) -> Self {
         let (orders, taken) = unbounded_channel();
+        // Here and not on the thread: what an earlier run left in the outbox has to be seen
+        // to before the window can put anything new into it.
+        let recovered =
+            MailStore::open(surroundings.database()).and_then(|mut s| s.recover_outbox());
+        let held_back = recovered
+            .inspect_err(|error| tracing::warn!(%error, "nothing is sent: no outbox"))
+            .ok();
+        let sends = held_back.is_some();
         let started = thread::Builder::new()
             .name("sync".to_owned())
-            .spawn(move || run(surroundings, taken));
+            .spawn(move || run(surroundings, taken, sends));
         if let Err(error) = started {
             tracing::warn!(%error, "no thread for the sync");
         }
-        Self { orders }
+        Self {
+            orders,
+            held_back: held_back.unwrap_or(0),
+        }
+    }
+
+    /// How many mails waited when the app was closed, and are drafts again.
+    #[must_use]
+    pub fn held_back(&self) -> usize {
+        self.held_back
     }
 
     /// Keeps the inbox of an account up to date from now on, replacing what was watched
@@ -242,26 +260,23 @@ impl Syncer {
     }
 }
 
-fn run(surroundings: Surroundings, orders: UnboundedReceiver<Order>) {
+fn run(surroundings: Surroundings, orders: UnboundedReceiver<Order>, sends: bool) {
     let runtime = runtime::Builder::new_current_thread().enable_all().build();
     match runtime {
         // One thread for all accounts: they mostly wait, and the database needs no sharing.
-        Ok(runtime) => LocalSet::new().block_on(&runtime, obey(Rc::new(surroundings), orders)),
+        Ok(runtime) => {
+            LocalSet::new().block_on(&runtime, obey(Rc::new(surroundings), orders, sends));
+        }
         Err(error) => tracing::warn!(%error, "no runtime for the sync"),
     }
 }
 
-async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Order>) {
+async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Order>, sends: bool) {
     let mut watched: HashMap<AccountId, Watched> = HashMap::new();
-    // Before anything is sent: what an earlier run left in the outbox.
-    let recovered = MailStore::open(surroundings.database()).and_then(|mut s| s.recover_outbox());
     let senders = Rc::new(Senders::default());
-    match recovered {
-        Ok(()) => {
-            spawn_local(post(Rc::clone(&surroundings), Rc::clone(&senders)));
-            spawn_local(file(Rc::clone(&surroundings), Rc::clone(&senders)));
-        }
-        Err(error) => tracing::warn!(%error, "nothing is sent: the outbox cannot be read"),
+    if sends {
+        spawn_local(post(Rc::clone(&surroundings), Rc::clone(&senders)));
+        spawn_local(file(Rc::clone(&surroundings), Rc::clone(&senders)));
     }
     while let Some(order) = orders.recv().await {
         match order {

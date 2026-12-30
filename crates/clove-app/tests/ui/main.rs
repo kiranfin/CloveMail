@@ -14,6 +14,7 @@ mod inbox;
 mod mail;
 mod reader;
 mod recipients;
+mod send;
 mod sender;
 mod shell;
 mod sync;

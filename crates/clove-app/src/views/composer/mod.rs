@@ -161,7 +161,7 @@ impl Composer {
     }
 
     /// What is in the fields now.
-    fn gather(&self, cx: &Context<Self>) -> Draft {
+    pub(crate) fn gather(&self, cx: &Context<Self>) -> Draft {
         let value = |field: &Entity<FieldState>| field.read(cx).value().to_string();
         let text = self.text.read(cx);
         let mut draft = Draft::new(self.account, self.from.clone());

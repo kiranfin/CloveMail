@@ -84,6 +84,12 @@ pub trait Servers: Send + Sync {
     /// Fetches a mail as the server has it.
     fn whole(&self, account: AccountId, key: MessageKey) -> Fetched;
 
+    /// How many mails waited when the app was closed last, and are drafts again.
+    fn held_back(&self) -> usize;
+
+    /// Says that a mail was put into the outbox, or is due again.
+    fn send(&self);
+
     /// Puts a saved draft into the drafts folder of its account.
     fn upload_draft(&self, draft: DraftId) -> Uploading;
 
@@ -176,6 +182,14 @@ impl Servers for Live {
 
     fn whole(&self, account: AccountId, key: MessageKey) -> Fetched {
         self.syncer.whole(account, key)
+    }
+
+    fn held_back(&self) -> usize {
+        self.syncer.held_back()
+    }
+
+    fn send(&self) {
+        self.syncer.send();
     }
 
     fn upload_draft(&self, draft: DraftId) -> Uploading {

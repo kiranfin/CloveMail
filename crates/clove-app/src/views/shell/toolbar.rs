@@ -26,7 +26,17 @@ impl Shell {
                     // The window is closing if the composer is gone.
                     let _ = composer.update(cx, |_, cx| Composer::pick_files(cx));
                 });
-            return vec![attach.into_any_element(), Self::discard_tool(cx)];
+            let shell = cx.entity().downgrade();
+            let act = on_shell(&shell, Shell::send_front);
+            let send = ToolButton::new("tool-send", "send", strings::SEND, move |_, w, cx| {
+                act(w, cx);
+            })
+            .keys(Some(strings::SEND_KEYS.into()));
+            return vec![
+                send.into_any_element(),
+                attach.into_any_element(),
+                Self::discard_tool(cx),
+            ];
         }
         if self.page != Page::Inbox {
             return Vec::new();
