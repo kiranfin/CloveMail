@@ -6,8 +6,9 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.4.0 receives, reads, writes and sends mail for addresses that log in with
-a password or through Microsoft.
+**Early days.** Version 0.5.0 receives, reads, writes and sends mail for addresses that log in with
+a password or through Microsoft, and keeps it in order with folders, rules, search and a spam
+filter.
 
 ## What works
 
@@ -16,6 +17,12 @@ a password or through Microsoft.
   password is never typed into Clove Mail. Universities and companies can block this.
 - Where Microsoft's server for sending refuses an address, it sends through Microsoft Graph.
 - One inbox for all of them, kept up to date in the background.
+- Every folder of every address. Move mails by dragging or with a search over the folders, pick
+  several at once, and make, rename and delete folders.
+- Search over all addresses while you type, with filters, and inside the open mail.
+- Rules per address that sort new mails on this PC while Clove Mail is open, with a preview of
+  what they fit and a log of what they did.
+- A spam filter that learns only on this PC.
 - A reader for HTML and plain text mails. Pictures from the web stay blocked until you click.
 - Mark as read or unread, archive, delete into the server's trash.
 - Write, reply and forward from any address, in Markdown with a preview, with sender names,
@@ -28,7 +35,6 @@ a password or through Microsoft.
 ## Planned
 
 - A start page that shows what matters today, decided by rules on your PC.
-- Folders, rules per address and search.
 
 ## Outlook.com
 

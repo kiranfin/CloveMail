@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
-a copy of before kept beside it (database version 13).
+Folders, rules, search and spam. A database of 0.4.0 is upgraded, with a copy of before kept
+beside it (database version 13).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other

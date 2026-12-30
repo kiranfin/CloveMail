@@ -151,12 +151,12 @@ pub const PREVIEW_MANY_AFTER: Text =
 /// After the count of mails a rule above moves.
 pub const TAKEN: Text = Text::new(
     "davon verschiebt oder stoppt schon eine Regel weiter oben.",
-    "of them are moved or stopped by a rule above already.",
+    "already moved or stopped by a rule above.",
 );
 /// After the count of mails that could not be checked.
 pub const NOT_LOADED: Text = Text::new(
-    "Mails konnten nicht geprüft werden, weil ihr Inhalt nicht auf diesem PC ist.",
-    "mails could not be checked, as their content is not on this PC.",
+    "nicht geprüft, weil der Inhalt nicht auf diesem PC ist.",
+    "not checked, as the content is not on this PC.",
 );
 /// Where the listed mails are.
 pub const IN_INBOX: Text = Text::new("Eingang", "Inbox");

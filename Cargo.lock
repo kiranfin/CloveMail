@@ -1165,7 +1165,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "clove-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clove-core",
  "clove-store",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "clove-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "html5ever",
  "markup5ever_rcdom",
@@ -1197,7 +1197,7 @@ dependencies = [
 
 [[package]]
 name = "clove-store"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clove-core",
  "rusqlite",
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "clove-sync"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-imap",
  "clove-core",
