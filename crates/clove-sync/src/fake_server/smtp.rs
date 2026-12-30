@@ -8,7 +8,7 @@ use tokio::{
     net::{TcpListener, TcpStream},
 };
 
-use super::{Mood, acceptor, say};
+use super::{BEARER, Mood, REASON, acceptor, say};
 
 /// `AUTH PLAIN` of `jo@example.org` with [`PASSWORD`](super::PASSWORD).
 const ACCEPTED: &str = "AUTH PLAIN AGpvQGV4YW1wbGUub3JnAHNlImNyXGV0";
@@ -118,9 +118,13 @@ async fn talk<S: AsyncRead + AsyncWrite + Unpin>(
                     Fault::SizeLimit(limit) => limit,
                     _ => 0,
                 };
-                format!("250-local\r\n250-SIZE {size}\r\n250-8BITMIME\r\n250 AUTH PLAIN")
+                format!("250-local\r\n250-SIZE {size}\r\n250-8BITMIME\r\n250 AUTH PLAIN XOAUTH2")
             }
             "AUTH" if command == ACCEPTED => "235 welcome".to_owned(),
+            "AUTH" if command == format!("AUTH XOAUTH2 {BEARER}") => "235 welcome".to_owned(),
+            // As Google and Microsoft do: first the reason, the no after an empty line.
+            "AUTH" if command.starts_with("AUTH XOAUTH2 ") => format!("334 {REASON}"),
+            "" => "535 wrong".to_owned(),
             "AUTH" => "535 wrong for jo@example.org".to_owned(),
             "MAIL" if fault == Fault::Busy => "451 later".to_owned(),
             "RCPT" if matches!(fault, Fault::NoSuchUser(who) if command.contains(who)) => {

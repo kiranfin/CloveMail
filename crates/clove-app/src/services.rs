@@ -127,7 +127,7 @@ impl Servers for Live {
         account: &AccountSettings,
         password: &SecretString,
     ) -> Result<(), ConnectError> {
-        Connector::new()?.check(account, password)
+        Connector::new()?.check(account, &password.clone().into())
     }
 
     fn check_sending(
@@ -136,7 +136,7 @@ impl Servers for Live {
         server: &Server,
         password: &SecretString,
     ) -> Result<(), ConnectError> {
-        Connector::new()?.check_sending(account, server, password)
+        Connector::new()?.check_sending(account, server, &password.clone().into())
     }
 
     fn save_password(

@@ -8,14 +8,13 @@ use clove_core::{
     mail::{Account, sending_server},
 };
 use clove_store::{MailStore, StoreError, WaitingMail};
-use secrecy::SecretString;
 
 use super::{
     deliver::{Delivery, Parcel, deliver},
     message::envelope,
     senders::Senders,
 };
-use crate::{Surroundings, SyncError};
+use crate::{Proof, Surroundings, SyncError};
 
 /// The longest to sleep, so that a clock that jumps does not hold a mail back.
 const NAP: Duration = Duration::from_mins(1);
@@ -45,7 +44,7 @@ async fn send_due(around: &Surroundings, senders: &Senders) -> Result<Option<Dur
         let mut known = waiting
             .into_iter()
             .filter_map(|mail| Some((mail, senders.of(mail.account)?)));
-        let Some((WaitingMail { draft, due, .. }, (account, password))) = known.next() else {
+        let Some((WaitingMail { draft, due, .. }, (account, proof))) = known.next() else {
             return Ok(None);
         };
         let ahead = due.saturating_sub(now());
@@ -53,7 +52,7 @@ async fn send_due(around: &Surroundings, senders: &Senders) -> Result<Option<Dur
             let ahead = u64::try_from(ahead).unwrap_or_default();
             return Ok(Some(Duration::from_secs(ahead)));
         }
-        send(around, draft, &account, &password).await?;
+        send(around, draft, &account, &proof).await?;
         // Whatever became of it, the sent folder may have to be looked at.
         senders.file();
     }
@@ -64,13 +63,13 @@ async fn send(
     around: &Surroundings,
     id: DraftId,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(around.database())?;
     if store.move_mail(id, Event::Start, now())?.is_none() {
         return Ok(());
     }
-    let delivery = attempt(around, &store, id, account, password).await?;
+    let delivery = attempt(around, &store, id, account, proof).await?;
     store.note_refused(id, &delivery.refused)?;
     if let Some(limit) = delivery.limit {
         store.set_size_limit(account.id, (limit > 0).then_some(limit))?;
@@ -84,7 +83,7 @@ async fn attempt(
     store: &MailStore,
     id: DraftId,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
 ) -> Result<Delivery, StoreError> {
     let (Some(draft), Some(mail)) = (store.draft(id)?, store.outbox_mail(id)?) else {
         return Ok(Event::NotTaken.into());
@@ -104,7 +103,7 @@ async fn attempt(
     let Ok(connector) = around.connector() else {
         return Ok(Event::Refused(Failure::Insecure).into());
     };
-    Ok(deliver(&connector, &account.settings, &server, password, &parcel).await)
+    Ok(deliver(&connector, &account.settings, &server, proof, &parcel).await)
 }
 
 #[cfg(test)]

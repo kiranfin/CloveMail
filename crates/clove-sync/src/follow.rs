@@ -8,11 +8,10 @@ use std::{
 
 use clove_core::mail::{Account, AccountId};
 use clove_store::MailStore;
-use secrecy::SecretString;
 use tokio::{sync::Notify, time};
 
 use crate::{
-    ConnectError, Session, SyncError, SyncState,
+    ConnectError, Proof, Session, SyncError, SyncState,
     pass::{others, pass},
     worker::Surroundings,
 };
@@ -24,17 +23,17 @@ const DOUBLINGS: u32 = 4;
 pub(crate) async fn follow(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
     wake: Rc<Notify>,
 ) {
     let id = account.id;
     let mut failures = 0;
     loop {
-        let looking = watch(&surroundings, &account, &password, &wake, &mut failures);
+        let looking = watch(&surroundings, &account, &proof, &wake, &mut failures);
         let Err(error) = looking.await;
         tracing::warn!(account = id.0, %error, "the sync stopped");
         surroundings.report(id, SyncState::Failed(error));
-        // Trying a wrong password again and again can lock the account.
+        // Trying a wrong proof again and again can lock the account.
         if error == SyncError::Connect(ConnectError::Rejected) {
             return;
         }
@@ -79,14 +78,14 @@ async fn look(
 async fn watch(
     surroundings: &Surroundings,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
     wake: &Notify,
     failures: &mut u32,
 ) -> Result<Infallible, SyncError> {
     let id = account.id;
     surroundings.report(id, SyncState::Connecting);
     let mut store = MailStore::open(surroundings.database())?;
-    let mut session = surroundings.session(account, password).await?;
+    let mut session = surroundings.session(account, proof).await?;
     let idles = session.abilities().await?.idle;
     // The inbox first, so that it does not wait for the other folders.
     look(surroundings, &mut session, &mut store, id, 0).await?;

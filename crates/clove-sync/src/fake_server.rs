@@ -26,6 +26,12 @@ const ACCEPTED: &str = r#""jo@example.org" "se\"cr\\et""#;
 /// The same password as the user types it.
 pub(crate) const PASSWORD: &str = r#"se"cr\et"#;
 
+/// The only access token the servers take, and its XOAUTH2 message as it arrives.
+pub(crate) const TOKEN: &str = "access-1";
+pub(crate) const BEARER: &str = "dXNlcj1qb0BleGFtcGxlLm9yZwFhdXRoPUJlYXJlciBhY2Nlc3MtMQEB";
+/// The reason a server gives before its no.
+pub(crate) const REASON: &str = "eyJzdGF0dXMiOiI0MDAifQ==";
+
 /// How the server behaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mood {
@@ -137,6 +143,10 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
                 format!("{tag} NO [AUTHENTICATIONFAILED] wrong for jo@example.org")
             };
             say(&mut stream, &answer).await;
+        } else if command == "AUTHENTICATE XOAUTH2" {
+            if xoauth2(&mut stream, &tag, heard).await.is_none() {
+                return;
+            }
         } else if command == "LOGOUT" {
             say(&mut stream, &format!("* BYE\r\n{tag} OK done")).await;
         } else if command == "IDLE" {
@@ -154,6 +164,37 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
             }
         }
     }
+}
+
+/// Takes the token, or says why not and waits for the empty line before the no.
+async fn xoauth2<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    tag: &str,
+    heard: &Heard,
+) -> Option<()> {
+    say(stream, "+ ").await;
+    if raw(stream, heard).await? == BEARER {
+        say(stream, &format!("{tag} OK welcome")).await;
+    } else {
+        say(stream, &format!("+ {REASON}")).await;
+        raw(stream, heard).await?;
+        say(stream, &format!("{tag} NO [AUTHENTICATIONFAILED] wrong")).await;
+    }
+    Some(())
+}
+
+/// A line that is no command, `None` once the client is gone.
+async fn raw<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    heard: &Heard,
+) -> Option<String> {
+    let mut line = String::new();
+    if stream.read_line(&mut line).await.ok()? == 0 {
+        return None;
+    }
+    let line = line.trim_end().to_owned();
+    heard.lock().unwrap().push((true, line.clone()));
+    Some(line)
 }
 
 /// Takes the mail of an `APPEND`, whose length the command ends with.

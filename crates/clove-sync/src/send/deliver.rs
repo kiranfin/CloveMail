@@ -16,11 +16,10 @@ use lettre::{
         response::{Response, Severity},
     },
 };
-use secrecy::SecretString;
 use tokio::time;
 
 use super::smtp::{self, connect};
-use crate::{ConnectError, Connector};
+use crate::{ConnectError, Connector, Proof};
 
 /// How much of the text goes out in one write.
 const CHUNK: usize = 64 * 1024;
@@ -64,10 +63,10 @@ pub(super) async fn deliver(
     connector: &Connector,
     account: &AccountSettings,
     server: &Server,
-    password: &SecretString,
+    proof: &Proof,
     parcel: &Parcel<'_>,
 ) -> Delivery {
-    let mut line = match connect(connector, account, server, password).await {
+    let mut line = match connect(connector, account, server, proof).await {
         Ok(line) => line,
         Err(error) => {
             tracing::info!(%error, "no connection for sending");

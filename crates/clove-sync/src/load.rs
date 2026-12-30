@@ -5,11 +5,10 @@ use std::rc::Rc;
 
 use clove_core::mail::{Account, MessageKey};
 use clove_store::MailStore;
-use secrecy::SecretString;
 use tokio::{sync::oneshot, task::spawn_local};
 
 use crate::{
-    ConnectError, SyncError, read,
+    ConnectError, Proof, SyncError, read,
     worker::{Surroundings, Watched},
 };
 
@@ -17,7 +16,7 @@ use crate::{
 async fn fetch(
     surroundings: &Surroundings,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
     key: MessageKey,
 ) -> Result<Option<Vec<u8>>, SyncError> {
     let store = MailStore::open(surroundings.database())?;
@@ -27,7 +26,7 @@ async fn fetch(
     let Some(folder) = store.folder_by_id(account.id, mail.folder)? else {
         return Ok(None);
     };
-    let mut session = surroundings.session(account, password).await?;
+    let mut session = surroundings.session(account, proof).await?;
     // With another numbering the number would name another mail.
     let raw = if session.open(&folder.name, false).await? == folder.uidvalidity {
         session.whole(mail.uid).await?
@@ -45,14 +44,14 @@ async fn fetch(
 pub(crate) async fn content(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
     key: MessageKey,
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(surroundings.database())?;
     if store.body(key)?.is_some_and(|body| body.headers.is_some()) {
         return Ok(());
     }
-    if let Some(raw) = fetch(&surroundings, &account, &password, key).await? {
+    if let Some(raw) = fetch(&surroundings, &account, &proof, key).await? {
         let content = read::content(&raw);
         store.save_body(key, &content.body, &content.attachments, &content.preview)?;
     }
@@ -63,10 +62,10 @@ pub(crate) async fn content(
 pub(crate) async fn files(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
     (key, parts): (MessageKey, Vec<u32>),
 ) -> Result<Vec<Vec<u8>>, SyncError> {
-    let raw = fetch(&surroundings, &account, &password, key).await?;
+    let raw = fetch(&surroundings, &account, &proof, key).await?;
     let raw = raw.ok_or(SyncError::Gone)?;
     let files = parts.into_iter().map(|part| read::file(&raw, part));
     files.collect::<Option<_>>().ok_or(SyncError::Gone)
@@ -76,10 +75,10 @@ pub(crate) async fn files(
 pub(crate) async fn whole(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
     key: MessageKey,
 ) -> Result<Vec<u8>, SyncError> {
-    let raw = fetch(&surroundings, &account, &password, key).await?;
+    let raw = fetch(&surroundings, &account, &proof, key).await?;
     raw.ok_or(SyncError::Gone)
 }
 
@@ -87,7 +86,7 @@ pub(crate) async fn whole(
 pub(crate) fn beside<T, F>(
     watched: Option<&Watched>,
     done: oneshot::Sender<Result<T, SyncError>>,
-    job: impl FnOnce(Account, SecretString) -> F,
+    job: impl FnOnce(Account, Proof) -> F,
 ) where
     T: 'static,
     F: Future<Output = Result<T, SyncError>> + 'static,
@@ -98,7 +97,7 @@ pub(crate) fn beside<T, F>(
         Some(watched) if watched.task.is_finished() => ConnectError::Rejected.into(),
         Some(watched) => {
             let id = watched.account.id;
-            let job = job(watched.account.clone(), watched.password.clone());
+            let job = job(watched.account.clone(), watched.proof.clone());
             spawn_local(async move {
                 let answer = job.await;
                 if let Err(error) = &answer {

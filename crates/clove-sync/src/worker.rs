@@ -15,7 +15,6 @@ use clove_core::{
     mail::{Account, AccountId, MessageKey},
 };
 use clove_store::MailStore;
-use secrecy::SecretString;
 use tokio::{
     runtime,
     sync::{
@@ -27,7 +26,7 @@ use tokio::{
 };
 
 use crate::{
-    ConnectError, Connector, Session, SyncError,
+    ConnectError, Connector, Proof, Session, SyncError,
     follow::follow,
     load,
     send::{DraftUpload, Senders, file, post},
@@ -107,7 +106,7 @@ pub type FetchedFiles = oneshot::Receiver<Result<Vec<Vec<u8>>, SyncError>>;
 pub type Uploading = oneshot::Receiver<Result<DraftUpload, SyncError>>;
 
 enum Order {
-    Watch(Box<Account>, SecretString),
+    Watch(Box<Account>, Proof),
     Load(
         AccountId,
         MessageKey,
@@ -133,7 +132,7 @@ enum Order {
 /// An account that is watched.
 pub(crate) struct Watched {
     pub(crate) account: Account,
-    pub(crate) password: SecretString,
+    pub(crate) proof: Proof,
     pub(crate) task: JoinHandle<()>,
     /// Ends its waiting, so that what the user did is sent at once.
     wake: Rc<Notify>,
@@ -196,8 +195,8 @@ impl Syncer {
 
     /// Keeps the inbox of an account up to date from now on, replacing what was watched
     /// for it before.
-    pub fn watch(&self, account: Account, password: SecretString) {
-        self.order(Order::Watch(Box::new(account), password));
+    pub fn watch(&self, account: Account, proof: impl Into<Proof>) {
+        self.order(Order::Watch(Box::new(account), proof.into()));
     }
 
     /// Fetches the content of one mail that was not loaded with the others, such as an old
@@ -280,25 +279,25 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
     }
     while let Some(order) = orders.recv().await {
         match order {
-            Order::Watch(account, password) => {
-                watch(&surroundings, &senders, &mut watched, *account, password);
+            Order::Watch(account, proof) => {
+                watch(&surroundings, &senders, &mut watched, *account, proof);
             }
             Order::Load(id, key, done) => {
                 let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, password| {
-                    load::content(around, account, password, key)
+                load::beside(watched.get(&id), done, |account, proof| {
+                    load::content(around, account, proof, key)
                 });
             }
             Order::Files(id, which, done) => {
                 let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, password| {
-                    load::files(around, account, password, which)
+                load::beside(watched.get(&id), done, |account, proof| {
+                    load::files(around, account, proof, which)
                 });
             }
             Order::Whole(id, key, done) => {
                 let around = Rc::clone(&surroundings);
-                load::beside(watched.get(&id), done, |account, password| {
-                    load::whole(around, account, password, key)
+                load::beside(watched.get(&id), done, |account, proof| {
+                    load::whole(around, account, proof, key)
                 });
             }
             // A change made before the watching started is sent by its first look.
@@ -326,20 +325,20 @@ fn watch(
     senders: &Senders,
     watched: &mut HashMap<AccountId, Watched>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
 ) {
-    senders.know(account.clone(), password.clone());
+    senders.know(account.clone(), proof.clone());
     let wake = Rc::default();
     let task = follow(
         Rc::clone(surroundings),
         account.clone(),
-        password.clone(),
+        proof.clone(),
         Rc::clone(&wake),
     );
     let new = Watched {
         task: spawn_local(task),
         account,
-        password,
+        proof,
         wake,
     };
     if let Some(old) = watched.insert(new.account.id, new) {
@@ -352,10 +351,10 @@ impl Surroundings {
     pub(crate) async fn session(
         &self,
         account: &Account,
-        password: &SecretString,
+        proof: &Proof,
     ) -> Result<Session, ConnectError> {
         let connector = self.connector()?;
-        connector.connect(&account.settings, password).await
+        connector.connect(&account.settings, proof).await
     }
 
     /// What connections are made with.

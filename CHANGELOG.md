@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+Microsoft login, in work. Nothing of it shows in the app yet.
+
+- Login through the browser with PKCE and a port on this PC that is open only while it runs.
+- The refresh token lives in the Credential Manager, in pieces where it is too long for one
+  entry, and the access token is renewed five minutes before it ends.
+- IMAP and SMTP log in with such a token (XOAUTH2), tested against the fake servers.
+- A trial program for real accounts: `cargo run -p clove-sync --example trial_login`.
+- The Credential Manager is used by one thread at a time, since writes and removals at the same time
+  can get lost.
+
 ## 0.3.0
 
 Write and send. A database of 0.2.0 is upgraded, with a copy of before kept beside it.

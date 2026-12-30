@@ -18,6 +18,7 @@ jiff.workspace = true
 keyring.workspace = true
 lettre.workspace = true
 mail-parser.workspace = true
+oauth2.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 secrecy.workspace = true
@@ -28,4 +29,4 @@ tracing.workspace = true
 ureq.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["io-util", "macros"] }
+tokio = { workspace = true, features = ["macros"] }

@@ -4,7 +4,10 @@
 use std::{
     fs,
     path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -12,7 +15,7 @@ use clove_core::mail::{AccountSettings, AddressColor, AddressSymbol, EmailAddres
 use clove_store::MailStore;
 use rustls::RootCertStore;
 
-use crate::{Connector, connect, fake_server};
+use crate::{Connector, Proof, TokenKeeper, connect, fake_server};
 
 /// A folder below the system temp folder, removed when dropped.
 pub(crate) struct Scratch(PathBuf);
@@ -69,4 +72,10 @@ pub(crate) fn account(port: u16, tls: Tls) -> AccountSettings {
         },
         user: "jo@example.org".to_owned(),
     }
+}
+
+/// A login through the browser with this access token.
+pub(crate) fn login(token: &str) -> Proof {
+    let account = account(993, Tls::Direct);
+    Proof::Login(Arc::new(TokenKeeper::holding(token, account)))
 }

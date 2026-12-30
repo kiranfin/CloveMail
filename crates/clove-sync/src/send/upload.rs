@@ -94,9 +94,9 @@ pub(super) async fn upload_draft(
     if senders.is_locked(draft.account) {
         return Err(ConnectError::Rejected.into());
     }
-    let (account, password) = senders.of(draft.account).ok_or(SyncError::NoPassword)?;
+    let (account, proof) = senders.of(draft.account).ok_or(SyncError::NoPassword)?;
     let (message_id, bytes) = written(&store, &draft)?;
-    let session = around.session(&account, &password).await;
+    let session = around.session(&account, &proof).await;
     if session.as_ref().err() == Some(&ConnectError::Rejected) {
         senders.lock(draft.account);
     }

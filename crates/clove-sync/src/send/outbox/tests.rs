@@ -320,7 +320,7 @@ async fn the_sync_thread_sends_new_mails_and_keeps_old_ones_back() {
     let (left_over, _) = desk.queue(&desk.draft("From the last run"));
     let around = surroundings(&desk.scratch.database(), connector(PATIENCE));
     let syncer = Syncer::with(around);
-    syncer.watch(desk.account.clone(), PASSWORD.into());
+    syncer.watch(desk.account.clone(), PASSWORD);
     until(&desk, left_over, State::Draft).await;
 
     let (new, _) = desk.queue(&desk.draft("New"));

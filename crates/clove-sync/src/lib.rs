@@ -1,4 +1,4 @@
-//! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the passwords for them,
+//! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the logins for them,
 //! and pictures of mails from the web after a click. Nothing here writes an address, a password or an answer of a server into an error or the log.
 
 mod change;
@@ -8,7 +8,9 @@ mod follow;
 mod foreign;
 mod imap;
 mod load;
+mod oauth;
 mod pass;
+mod proof;
 mod push;
 mod read;
 mod send;
@@ -24,6 +26,8 @@ mod testing;
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
 pub use foreign::{ForeignDraft, ForeignFile, read_draft};
+pub use oauth::{LOGIN_PATIENCE, Login, LoginError, Provider, TokenError, TokenKeeper, Tokens};
+pub use proof::Proof;
 pub use secrecy::SecretString;
 pub use send::{
     BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,

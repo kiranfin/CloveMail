@@ -343,7 +343,7 @@ async fn the_sync_thread_files_and_uploads() {
     // Sent before this start, so it is filed once the account is watched.
     let id = desk.save(&desk.draft());
     let syncer = Syncer::with(desk.around());
-    syncer.watch(desk.account.clone(), PASSWORD.into());
+    syncer.watch(desk.account.clone(), PASSWORD);
 
     let uploaded = syncer.upload_draft(id).await.unwrap();
 

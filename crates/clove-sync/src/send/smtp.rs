@@ -6,14 +6,15 @@ use std::{error::Error as StdError, io, net::Ipv4Addr, time::Duration};
 use clove_core::mail::{AccountError, AccountSettings, Server, Tls};
 use lettre::transport::smtp::{
     Error,
-    authentication::{Credentials, DEFAULT_MECHANISMS},
+    authentication::{Credentials, DEFAULT_MECHANISMS, Mechanism},
     client::AsyncSmtpConnection,
+    commands::Auth,
     extension::ClientId,
 };
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::ExposeSecret;
 use tokio::time;
 
-use crate::{ConnectError, Connector};
+use crate::{ConnectError, Connector, Proof, proof::Secret};
 
 /// The name the app greets servers with. It says nothing about this PC.
 pub(super) const fn hello() -> ClientId {
@@ -29,20 +30,47 @@ pub(super) async fn connect(
     connector: &Connector,
     account: &AccountSettings,
     server: &Server,
-    password: &SecretString,
+    proof: &Proof,
 ) -> Result<AsyncSmtpConnection, ConnectError> {
     checked(account, server)?;
     let patience = connector.patience();
     let attempt = async {
+        let secret = proof.secret().await?;
         let mut line = open(connector, server, patience).await?;
-        let password = password.expose_secret().to_owned();
-        let login = Credentials::new(account.user.clone(), password);
-        let answer = line.auth(DEFAULT_MECHANISMS, &login).await;
-        answer.map_err(|error| login_failure(&error))?;
+        log_in(&mut line, &account.user, secret).await?;
         Ok(line)
     };
     let done = time::timeout(patience, attempt).await;
     done.map_err(|_| ConnectError::Timeout)?
+}
+
+async fn log_in(
+    line: &mut AsyncSmtpConnection,
+    user: &str,
+    secret: Secret,
+) -> Result<(), ConnectError> {
+    let failed = |error: Error| login_failure(&error);
+    let login = |secret: &str| Credentials::new(user.to_owned(), secret.to_owned());
+    match secret {
+        Secret::Password(password) => {
+            let login = login(password.expose_secret());
+            line.auth(DEFAULT_MECHANISMS, &login)
+                .await
+                .map_err(failed)?;
+        }
+        // By hand: lettre gives up with the wrong error when the server says why it refuses.
+        Secret::Token(token) => {
+            let login = login(token.expose_secret());
+            let message = Auth::new(Mechanism::Xoauth2, login, None).map_err(failed)?;
+            let answer = line.command(message).await.map_err(failed)?;
+            if answer.has_code(334) {
+                // The no only comes after an empty line.
+                line.command("\r\n").await.map_err(failed)?;
+                return Err(ConnectError::Rejected);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The same rules about names and ports as for IMAP, before anything is opened.

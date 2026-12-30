@@ -21,7 +21,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
-tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "net", "rt", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 # The date a server received a mail. GPUI Kit builds the same version.
@@ -33,6 +33,10 @@ ureq = { version = "3", default-features = false, features = [
     "platform-verifier",
     "rustls-no-provider",
 ] }
+
+# Logging in through the browser: authorization code flow with PKCE, and renewal. No default
+# features, it gets our `ureq` to send with.
+oauth2 = { version = "5", default-features = false }
 
 # Passwords: in the Windows Credential Manager, and wiped from memory after use.
 keyring = "4"

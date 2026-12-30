@@ -50,7 +50,7 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
         },
         events,
     });
-    syncer.watch(account.clone(), password.into());
+    syncer.watch(account.clone(), password);
     Running {
         inbox,
         syncer,

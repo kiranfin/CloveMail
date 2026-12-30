@@ -11,14 +11,13 @@ use clove_core::{
     compose::DraftId,
     mail::{Account, AccountId},
 };
-use secrecy::SecretString;
 use tokio::{
     sync::{Notify, oneshot},
     time,
 };
 
 use super::DraftUpload;
-use crate::SyncError;
+use crate::{Proof, SyncError};
 
 /// Where the answer about an upload goes.
 pub(super) type Answer = oneshot::Sender<Result<DraftUpload, SyncError>>;
@@ -26,7 +25,7 @@ pub(super) type Answer = oneshot::Sender<Result<DraftUpload, SyncError>>;
 /// What the tasks know about the accounts, and how to wake them.
 #[derive(Default)]
 pub(crate) struct Senders {
-    accounts: RefCell<HashMap<AccountId, (Account, SecretString)>>,
+    accounts: RefCell<HashMap<AccountId, (Account, Proof)>>,
     /// Accounts whose login for the folders was rejected. Trying again could lock them.
     locked: RefCell<HashSet<AccountId>>,
     uploads: RefCell<VecDeque<(DraftId, Answer)>>,
@@ -36,9 +35,9 @@ pub(crate) struct Senders {
 
 impl Senders {
     /// Mails of this account can be sent from now on.
-    pub(crate) fn know(&self, account: Account, password: SecretString) {
+    pub(crate) fn know(&self, account: Account, proof: Proof) {
         let id = account.id;
-        self.accounts.borrow_mut().insert(id, (account, password));
+        self.accounts.borrow_mut().insert(id, (account, proof));
         self.locked.borrow_mut().remove(&id);
         self.wake();
         self.file();
@@ -67,7 +66,7 @@ impl Senders {
         self.uploads.borrow_mut().pop_front()
     }
 
-    pub(super) fn of(&self, account: AccountId) -> Option<(Account, SecretString)> {
+    pub(super) fn of(&self, account: AccountId) -> Option<(Account, Proof)> {
         self.accounts.borrow().get(&account).cloned()
     }
 

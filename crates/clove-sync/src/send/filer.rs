@@ -10,7 +10,6 @@ use clove_core::{
     mail::{Account, AccountId, FolderRole},
 };
 use clove_store::{MailStore, OutboxMail, Unsettled};
-use secrecy::SecretString;
 use tokio::time::{self, Instant};
 
 use super::{
@@ -18,7 +17,7 @@ use super::{
     senders::Senders,
     upload::{remove_copy, upload_draft},
 };
-use crate::{ConnectError, Session, Surroundings, SyncError, push::Targets};
+use crate::{ConnectError, Proof, Session, Surroundings, SyncError, push::Targets};
 
 /// How often the sent folder is looked at while the provider may still file a mail.
 const LOOKS: u32 = 5;
@@ -58,11 +57,11 @@ pub(super) async fn remove_discarded(
         if senders.is_locked(discarded.account) {
             continue;
         }
-        let Some((account, password)) = senders.of(discarded.account) else {
+        let Some((account, proof)) = senders.of(discarded.account) else {
             continue;
         };
         let removed = async {
-            let mut session = around.session(&account, &password).await?;
+            let mut session = around.session(&account, &proof).await?;
             remove_copy(&mut session, discarded.copy).await?;
             if let Err(error) = session.logout().await {
                 tracing::info!(%error, "no goodbye from the server");
@@ -103,10 +102,10 @@ pub(super) async fn file_due(
         if given_up.contains(&mail.draft) || senders.is_locked(mail.account) {
             continue;
         }
-        let Some((account, password)) = senders.of(mail.account) else {
+        let Some((account, proof)) = senders.of(mail.account) else {
             continue;
         };
-        let Err(error) = settle(around, senders, mail, &account, &password).await else {
+        let Err(error) = settle(around, senders, mail, &account, &proof).await else {
             continue;
         };
         tracing::warn!(account = mail.account.0, %error, "the sent folder was not looked at");
@@ -125,14 +124,14 @@ async fn settle(
     senders: &Senders,
     mail: Unsettled,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(around.database())?;
     let id = mail.draft;
     let Some(out) = store.outbox_mail(id)? else {
         return Ok(());
     };
-    let mut session = around.session(account, password).await?;
+    let mut session = around.session(account, proof).await?;
     let sent = Targets::default()
         .name(&mut session, FolderRole::Sent)
         .await?;
