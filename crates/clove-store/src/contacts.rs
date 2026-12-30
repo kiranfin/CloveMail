@@ -84,6 +84,19 @@ impl MailStore {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether the user has written to an address, from any of their own.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn written_to(&self, address: &str) -> Result<bool> {
+        let found = self
+            .db
+            .prepare_cached("SELECT 1 FROM contacts WHERE address = ?1 AND written > 0")?
+            .exists([address])?;
+        Ok(found)
+    }
+
     /// Never suggests an address again. It is only hidden, or the next mail would bring it
     /// back.
     ///
@@ -124,6 +137,8 @@ mod tests {
         assert_eq!((known[0].name.as_str(), known[0].written), ("Kim", 1));
         assert_eq!((known[1].written, known[1].received), (1, 1));
         assert_eq!((known[1].name.as_str(), known[1].last_seen), ("Max", 2));
+        assert!(store.written_to("kim@Example.org").unwrap());
+        assert!(!store.written_to("nobody@example.org").unwrap());
     }
 
     #[test]

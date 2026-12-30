@@ -95,6 +95,7 @@ pub(crate) struct Served {
     pub(crate) store: MailStore,
     pub(crate) account: Account,
     pub(crate) session: Session,
+    port: u16,
     _scratch: Scratch,
 }
 
@@ -122,8 +123,18 @@ impl Served {
             store,
             account: Account { id, settings },
             session,
+            port,
             _scratch: scratch,
         }
+    }
+
+    /// Connects anew, after a connection that was lost.
+    pub(crate) async fn reconnect(&mut self) {
+        let settings = account(self.port, Tls::Direct);
+        self.session = connector(Duration::from_secs(20))
+            .connect(&settings, &PASSWORD.into())
+            .await
+            .unwrap();
     }
 
     /// Takes over the server's folders.

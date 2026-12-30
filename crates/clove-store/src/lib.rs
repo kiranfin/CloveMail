@@ -19,6 +19,7 @@ mod messages;
 mod moves;
 mod outbox;
 mod rows;
+mod rules;
 mod saved_drafts;
 mod schema;
 #[cfg(test)]
@@ -43,6 +44,7 @@ pub use leaving::LeavingMail;
 pub use list::ListedMail;
 pub use messages::NewMessage;
 pub use outbox::{OutboxMail, WaitingMail};
+pub use rules::{Logged, Waiting};
 pub use saved_drafts::{Discarded, SavedDraft};
 pub use search::{Found, FoundMail};
 pub use server_drafts::ListedDraft;

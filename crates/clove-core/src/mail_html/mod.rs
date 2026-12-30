@@ -15,6 +15,8 @@ mod table;
 mod text;
 mod walk;
 
+pub use text::readable;
+
 #[cfg(test)]
 mod tests;
 

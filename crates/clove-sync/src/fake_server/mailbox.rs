@@ -19,6 +19,7 @@ use super::say;
 pub(crate) struct Mail {
     pub(crate) uid: u32,
     pub(crate) seen: bool,
+    pub(crate) flagged: bool,
     /// The mark of its last change, for a server that numbers changes.
     pub(crate) modseq: u64,
     /// Marked as deleted but not expunged yet.
@@ -35,6 +36,7 @@ impl Mail {
         Self {
             uid,
             seen: false,
+            flagged: false,
             modseq: 1,
             deleted: false,
             date: date.to_string(),
@@ -321,6 +323,8 @@ impl Inbox {
                 for mail in self.mails.iter_mut().filter(|m| m.uid.to_string() == *uid) {
                     if change.contains("Seen") {
                         mail.seen = on;
+                    } else if change.contains("Flagged") {
+                        mail.flagged = on;
                     } else {
                         mail.deleted = on;
                     }
@@ -348,7 +352,9 @@ impl Inbox {
             if !wanted(mail.uid) || mail.modseq <= since {
                 continue;
             }
-            let flags = if mail.seen { "\\Seen" } else { "" };
+            let marks = [(mail.seen, "\\Seen"), (mail.flagged, "\\Flagged")];
+            let flags: Vec<_> = marks.iter().filter(|m| m.0).map(|m| m.1).collect();
+            let flags = flags.join(" ");
             let mut line = format!("* {} FETCH (UID {} FLAGS ({flags})", number + 1, mail.uid);
             if items.contains("INTERNALDATE") {
                 let size = mail.raw.len();

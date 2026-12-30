@@ -1,6 +1,16 @@
 //! The words of a mail without any looks, for the preview line and the search index.
 
-use super::{Block, Document, Paragraph};
+use super::{Block, Document, Paragraph, parse};
+
+/// The words of a body as a reader would see them: its plain text, or else those of its HTML.
+#[must_use]
+pub fn readable(text: Option<&str>, html: Option<&str>) -> String {
+    match (text, html) {
+        (Some(text), _) => text.to_owned(),
+        (None, Some(html)) => parse(html).text(),
+        (None, None) => String::new(),
+    }
+}
 
 fn collect(blocks: &[Block], text: &mut String) {
     for block in blocks {

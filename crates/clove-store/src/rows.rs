@@ -80,6 +80,7 @@ pub(crate) const fn action_number(action: Action) -> u8 {
         Action::Archive => 2,
         Action::Trash => 3,
         Action::MoveTo(_) => 4,
+        Action::Star => 5,
     }
 }
 
@@ -89,8 +90,10 @@ pub(crate) fn action_of(number: u8) -> Option<Action> {
         Action::SetSeen(true),
         Action::Archive,
         Action::Trash,
+        Action::Star,
     ];
-    all.get(usize::from(number)).copied()
+    all.into_iter()
+        .find(|&action| action_number(action) == number)
 }
 
 const FAILURES: [Failure; 9] = [

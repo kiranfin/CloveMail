@@ -6,6 +6,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use crate::{
     MailStore, Result, moves,
     rows::{action_number, action_of, unreadable},
+    rules,
 };
 
 /// What became of an action on a mail.
@@ -88,34 +89,43 @@ pub(crate) fn queue(
     Ok(())
 }
 
+/// Does something with a mail and notes it for the server, inside a change that is already
+/// under way.
+pub(crate) fn perform(db: &Connection, key: MessageKey, action: Action) -> Result<Applied> {
+    let found: Option<(i64, i64)> = db
+        .query_row(
+            "SELECT folder, uid FROM messages WHERE id = ?1",
+            [key.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((folder, uid)) = found else {
+        return Ok(Applied::Unchanged);
+    };
+    let at = (FolderId(folder), u32::try_from(uid).ok());
+    Ok(match action {
+        Action::SetSeen(_) | Action::Star => {
+            moves::mark(db, key, at, action)?;
+            Applied::Marked
+        }
+        _ => moves::move_mail(db, key, at, action)?,
+    })
+}
+
 impl MailStore {
     /// Does something with a mail here and notes it for the server. A moved mail changes its
     /// folder at once and keeps its entry. Nothing happens if the mail is gone, or if it
-    /// cannot go to where it shall.
+    /// cannot go to where it shall. The rules leave a mail alone once the user moved it.
     ///
     /// # Errors
     ///
     /// If the database fails.
     pub fn apply(&mut self, key: MessageKey, action: Action) -> Result<Applied> {
         let change = self.db.transaction()?;
-        let found: Option<(i64, i64)> = change
-            .query_row(
-                "SELECT folder, uid FROM messages WHERE id = ?1",
-                [key.0],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-        let Some((folder, uid)) = found else {
-            return Ok(Applied::Unchanged);
-        };
-        let at = (FolderId(folder), u32::try_from(uid).ok());
-        let applied = match action {
-            Action::SetSeen(seen) => {
-                moves::set_seen(&change, key, at, seen)?;
-                Applied::Marked
-            }
-            _ => moves::move_mail(&change, key, at, action)?,
-        };
+        let applied = perform(&change, key, action)?;
+        if action.moves() {
+            rules::done(&change, key)?;
+        }
         change.commit()?;
         Ok(applied)
     }

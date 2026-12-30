@@ -3,7 +3,7 @@
 ## Unreleased
 
 Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
-a copy of before kept beside it (database version 10).
+a copy of before kept beside it (database version 11).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other
@@ -41,6 +41,9 @@ a copy of before kept beside it (database version 10).
   PC. What you search for is neither saved nor logged.
 - `Ctrl+F` looks through the open mail. `Enter` and `Shift+Enter` step through the matches and
   `Esc` closes.
+- Rules of an address look at each mail that newly arrives in its inbox, once, and can move it,
+  mark it as read or with a star, or move it to the trash. They only run while Clove Mail is open,
+  and leave a mail alone that you moved yourself. The page to write them comes with the next step.
 - Fixed: a mail longer than the window could not be scrolled.
 
 ## 0.4.0

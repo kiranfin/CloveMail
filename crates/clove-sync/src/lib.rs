@@ -1,6 +1,7 @@
 //! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the logins for them,
 //! and pictures of mails from the web after a click. Nothing here writes an address, a password or an answer of a server into an error or the log.
 
+mod arrival;
 mod change;
 mod connect;
 mod error;

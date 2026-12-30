@@ -55,8 +55,16 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
         to: mailboxes(message.to()),
         cc: mailboxes(message.cc()),
         subject: clean_subject(message.subject().unwrap_or_default()),
+        list: list_id(&message),
         ..known
     }
+}
+
+/// The name a mailing list gives itself in `List-Id`, without the words around it.
+fn list_id(message: &Message<'_>) -> Option<String> {
+    let named = mailboxes(message.list_id()).into_iter().next()?;
+    let id = named.address().to_lowercase();
+    (!id.is_empty()).then_some(id)
 }
 
 /// The address a mailing list takes mails at, from its `mailto:` link.
@@ -216,6 +224,16 @@ mod tests {
         assert_eq!(envelope.message_id.as_deref(), Some("two@example.org"));
         assert_eq!(envelope.in_reply_to.as_deref(), Some("one@example.org"));
         assert_eq!((envelope.received, envelope.size), (7, 100));
+    }
+
+    #[test]
+    fn a_mailing_list_is_named_by_its_list_id() {
+        let raw = "List-Id: Shop News <News.Shop.Example>\r\n\r\n";
+
+        let list = envelope(raw.as_bytes(), 0, 0).list;
+
+        assert_eq!(list.as_deref(), Some("news.shop.example"));
+        assert_eq!(envelope(b"Subject: x\r\n\r\n", 0, 0).list, None);
     }
 
     #[test]

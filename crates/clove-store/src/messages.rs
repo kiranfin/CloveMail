@@ -12,6 +12,7 @@ use crate::{
     index::reindex,
     moves,
     rows::{joined, role_number, split},
+    rules,
 };
 
 /// A mail as the sync found it on the server.
@@ -42,6 +43,7 @@ fn message(row: &Row) -> rusqlite::Result<Message> {
             to: split(&text("recipients")?),
             cc: split(&text("copies")?),
             subject: row.get("subject")?,
+            list: row.get("list_id")?,
             received: row.get("received")?,
             size: row.get("size")?,
         },
@@ -66,8 +68,8 @@ fn insert(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Message
     let mut statement = db.prepare_cached(
         "INSERT INTO messages (folder, uid, message_id, in_reply_to, sender_name,
              sender_address, recipients, copies, subject, received, size, seen, flagged,
-             answered, preview)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+             answered, preview, list_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
          ON CONFLICT (folder, uid) DO UPDATE SET
              seen = excluded.seen, flagged = excluded.flagged, answered = excluded.answered,
              preview = iif(excluded.preview = '', preview, excluded.preview)
@@ -90,6 +92,7 @@ fn insert(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Message
             new.flags.flagged,
             new.flags.answered,
             new.preview,
+            e.list,
         ],
         |row| row.get(0),
     )?;
@@ -111,6 +114,7 @@ fn save(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Option<Me
     let key = insert(db, folder, &new)?;
     if !known {
         contacts::note(db, folder, &new.envelope)?;
+        rules::await_rules(db, folder, key, new.uid)?;
     }
     reindex(db, key)?;
     Ok(Some(key))

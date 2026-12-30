@@ -130,6 +130,12 @@ impl Session {
         self.ask(&command, self.patience, |_| {}).await
     }
 
+    /// Marks a mail of the open folder with a star.
+    pub(crate) async fn star(&mut self, uid: u32) -> Result<(), ConnectError> {
+        let command = format!("UID STORE {uid} +FLAGS.SILENT (\\Flagged)");
+        self.ask(&command, self.patience, |_| {}).await
+    }
+
     /// Moves a mail of the open folder to `folder` and returns its number there, if the
     /// server says it. A server without `MOVE` gets a copy, and only once that is confirmed
     /// the original is marked as deleted and expunged where it can be done for it alone.

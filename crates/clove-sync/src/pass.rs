@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use clove_core::mail::{AccountId, FolderId, FolderRole, folder_for};
 use clove_store::{Folder, MailStore, NewMessage};
 
-use crate::{ConnectError, Session, SyncError, push::push, read};
+use crate::{ConnectError, Session, SyncError, arrival::arrive, push::push, read};
 
 /// Headers asked for at once. Each batch shows as soon as it is there.
 const BATCH: usize = 200;
@@ -33,7 +33,12 @@ pub(crate) async fn pass(
     progress: Progress<'_>,
 ) -> Result<Look, SyncError> {
     let inbox = store.folder(account, FolderRole::Inbox, "INBOX")?;
-    look(session, store, &inbox, now - RECENT, progress).await
+    let found = look(session, store, &inbox, now - RECENT, progress).await?;
+    let arrived = arrive(session, store, account, &inbox, now).await?;
+    Ok(Look {
+        mails: found.mails - arrived.moved,
+        refused: found.refused + arrived.refused,
+    })
 }
 
 /// Looks at the sent mails and the drafts, where the server has folders for them. Returns

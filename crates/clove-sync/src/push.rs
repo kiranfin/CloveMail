@@ -119,6 +119,12 @@ impl Push<'_> {
                 .await
                 .map(|()| None)
                 .map_err(SyncError::from),
+            Action::Star => self
+                .session
+                .star(pending.uid)
+                .await
+                .map(|()| None)
+                .map_err(SyncError::from),
             _ => self.move_mail(folder, &pending).await,
         };
         match sent {

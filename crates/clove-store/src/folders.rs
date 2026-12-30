@@ -196,7 +196,7 @@ impl MailStore {
     pub fn set_uidvalidity(&mut self, folder: FolderId, uidvalidity: u32) -> Result<()> {
         let change = self.db.transaction()?;
         let changed = change.execute(
-            "UPDATE folders SET uidvalidity = ?2, modseq = 0, total = NULL
+            "UPDATE folders SET uidvalidity = ?2, modseq = 0, total = NULL, rules_after = NULL
              WHERE id = ?1 AND uidvalidity != ?2",
             params![folder.0, uidvalidity],
         )?;

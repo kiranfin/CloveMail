@@ -2,10 +2,12 @@
 
 use std::{cmp::Ordering, fmt};
 
+use serde::{Deserialize, Serialize};
+
 use super::{AccountId, Mailbox};
 
 /// Which folder of which account.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FolderId(pub i64);
 
 /// Which mail in the local store. The server's own number can change.
@@ -45,6 +47,8 @@ pub struct Flags {
 pub enum Action {
     /// Mark as read or as unread.
     SetSeen(bool),
+    /// Mark with a star.
+    Star,
     /// Move to the archive.
     Archive,
     /// Move to the trash.
@@ -57,14 +61,14 @@ impl Action {
     /// Whether the mail leaves its folder.
     #[must_use]
     pub const fn moves(self) -> bool {
-        !matches!(self, Self::SetSeen(_))
+        !matches!(self, Self::SetSeen(_) | Self::Star)
     }
 
     /// The use of the folder it goes to, `None` where the folder itself is named.
     #[must_use]
     pub const fn role(self) -> Option<FolderRole> {
         match self {
-            Self::SetSeen(_) | Self::MoveTo(_) => None,
+            Self::SetSeen(_) | Self::Star | Self::MoveTo(_) => None,
             Self::Archive => Some(FolderRole::Archive),
             Self::Trash => Some(FolderRole::Trash),
         }
@@ -75,6 +79,10 @@ impl Action {
     pub const fn flags_after(self, flags: Flags) -> Flags {
         match self {
             Self::SetSeen(seen) => Flags { seen, ..flags },
+            Self::Star => Flags {
+                flagged: true,
+                ..flags
+            },
             Self::Archive | Self::Trash | Self::MoveTo(_) => flags,
         }
     }
@@ -95,6 +103,8 @@ pub struct Envelope {
     pub cc: Vec<Mailbox>,
     /// The subject, empty if there is none.
     pub subject: String,
+    /// The mailing list it came through, as its `List-Id` names it.
+    pub list: Option<String>,
     /// When the server received it, in seconds since 1970. The date the sender writes can
     /// say anything.
     pub received: i64,
@@ -268,6 +278,7 @@ mod tests {
         );
         assert_eq!(Action::Trash.flags_after(flags), flags);
         assert!(!Action::SetSeen(true).moves() && Action::MoveTo(FolderId(1)).moves());
+        assert!(!Action::Star.moves() && Action::Star.flags_after(Flags::default()).flagged);
         assert_eq!(Action::Archive.role(), Some(FolderRole::Archive));
         assert_eq!(Action::Trash.role(), Some(FolderRole::Trash));
     }

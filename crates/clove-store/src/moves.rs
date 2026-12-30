@@ -22,7 +22,7 @@ pub(crate) fn to_folder(number: u8, target: Option<FolderId>) -> Option<Action> 
 /// A move of this mail that the server has not heard of, with where it starts.
 fn unsent(db: &Connection, key: MessageKey) -> Result<Option<(i64, FolderId, u32)>> {
     let found = db.query_row(
-        "SELECT id, folder, uid FROM pending_actions WHERE message = ?1 AND action >= 2
+        "SELECT id, folder, uid FROM pending_actions WHERE message = ?1 AND action BETWEEN 2 AND 4
          ORDER BY id DESC",
         [key.0],
         |row| Ok((row.get(0)?, FolderId(row.get(1)?), row.get(2)?)),
@@ -55,19 +55,25 @@ fn put_into(db: &Connection, key: MessageKey, folder: FolderId, uid: i64) -> Res
     Ok(())
 }
 
-/// Marks a mail as read or unread and notes it. One that is on its way somewhere is marked
-/// where it still is, before it goes.
-pub(crate) fn set_seen(
+/// Marks a mail as read, unread or starred and notes it. One that is on its way somewhere is
+/// marked where it still is, before it goes.
+pub(crate) fn mark(
     db: &Connection,
     key: MessageKey,
     (folder, uid): (FolderId, Option<u32>),
-    seen: bool,
+    action: Action,
 ) -> Result<()> {
     db.execute(
-        "UPDATE messages SET seen = ?2 WHERE id = ?1",
-        params![key.0, seen],
+        "UPDATE messages SET seen = coalesce(?2, seen), flagged = flagged OR ?3 WHERE id = ?1",
+        params![
+            key.0,
+            match action {
+                Action::SetSeen(seen) => Some(seen),
+                _ => None,
+            },
+            action == Action::Star
+        ],
     )?;
-    let action = Action::SetSeen(seen);
     if let Some(uid) = uid {
         return queue(db, (folder, uid), action, key, None);
     }
@@ -230,7 +236,7 @@ impl MailStore {
     pub fn unnumbered(&self, folder: FolderId) -> Result<Vec<MessageKey>> {
         let mut query = self.db.prepare(
             "SELECT id FROM messages WHERE folder = ?1 AND uid < 0 AND NOT EXISTS
-                 (SELECT 1 FROM pending_actions WHERE message = messages.id AND action >= 2)",
+                 (SELECT 1 FROM pending_actions WHERE message = messages.id AND action BETWEEN 2 AND 4)",
         )?;
         let found = query.query_map([folder.0], |row| row.get(0).map(MessageKey))?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
@@ -265,7 +271,7 @@ pub(crate) fn adopt(
         "UPDATE messages SET uid = ?2 WHERE id =
              (SELECT id FROM messages AS moved
               WHERE folder = ?1 AND uid < 0 AND message_id = ?3 AND NOT EXISTS
-                  (SELECT 1 FROM pending_actions WHERE message = moved.id AND action >= 2)
+                  (SELECT 1 FROM pending_actions WHERE message = moved.id AND action BETWEEN 2 AND 4)
               LIMIT 1)
          AND NOT EXISTS (SELECT 1 FROM messages WHERE folder = ?1 AND uid = ?2)",
     )?
