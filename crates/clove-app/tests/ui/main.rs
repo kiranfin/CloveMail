@@ -18,6 +18,7 @@ mod microsoft;
 mod moving;
 mod reader;
 mod recipients;
+mod rules;
 mod search;
 mod send;
 mod sender;

@@ -30,6 +30,7 @@ impl Shell {
             Page::Inbox => *self.inbox.read(cx).place() != Place::All,
             Page::Drafts => self.drafts_of.is_some(),
             Page::Start | Page::Outbox => false,
+            Page::Rules => true,
         };
         (!narrowed && !self.composing()).then_some(self.page)
     }

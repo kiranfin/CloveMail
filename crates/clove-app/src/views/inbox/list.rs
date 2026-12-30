@@ -74,6 +74,7 @@ impl Inbox {
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
             })
             .unread(!mail.seen, strings::UNREAD)
+            .starred(mail.flagged, strings::STARRED)
             .selected(
                 self.selection.contains(key),
                 cursor && self.selection.cursor == Some(key),

@@ -202,6 +202,19 @@ impl MailStore {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Every mail of a folder as a whole, the newest first, for rules that are tried out.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn whole_folder(&self, folder: FolderId) -> Result<Vec<Message>> {
+        let sql =
+            format!("{SELECT} WHERE messages.folder = ?1 ORDER BY received DESC, messages.id DESC");
+        let mut query = self.db.prepare(&sql)?;
+        let found = query.query_map([folder.0], message)?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// One mail, if it is still there.
     ///
     /// # Errors

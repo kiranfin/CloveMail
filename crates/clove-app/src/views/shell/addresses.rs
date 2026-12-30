@@ -24,10 +24,15 @@ impl Shell {
             // The window is closing if the shell is gone; then there is nothing to do.
             let _ = shell.update(cx, |this, cx| this.open_address(Some(id), window, cx));
         });
+        let shell = cx.entity().downgrade();
+        let rules = MenuItem::new(strings::RULES, move |window, cx| {
+            // The window is closing if the shell is gone.
+            let _ = shell.update(cx, |this, cx| this.show_rules(id, window, cx));
+        });
         // The keyboard goes back to the window first, so that the menu returns it there.
         self.focus.focus(window, cx);
         let menu = OpenMenu::new(
-            vec![MenuLine::Item(edit)],
+            vec![MenuLine::Item(edit), MenuLine::Item(rules)],
             Some(position),
             |this: &mut Self, cx| {
                 this.address_menu = None;

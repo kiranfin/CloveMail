@@ -19,6 +19,7 @@ mod messages;
 mod moves;
 mod outbox;
 mod rows;
+mod rule_edit;
 mod rules;
 mod saved_drafts;
 mod schema;

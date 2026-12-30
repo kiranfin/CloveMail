@@ -77,7 +77,7 @@ fn holds(condition: &Condition, facts: &Facts<'_>) -> bool {
     }
 }
 
-fn matches(rule: &Rule, facts: &Facts<'_>) -> bool {
+pub(super) fn matches(rule: &Rule, facts: &Facts<'_>) -> bool {
     let definition = &rule.definition;
     let mut conditions = definition.conditions.iter();
     match definition.matching {

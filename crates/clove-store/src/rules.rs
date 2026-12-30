@@ -86,7 +86,12 @@ fn ran_before(db: &Connection, key: MessageKey) -> Result<bool> {
     Ok(found)
 }
 
-fn log(db: &Connection, key: MessageKey, (rule, action): (RuleId, Action), at: i64) -> Result<()> {
+pub(crate) fn log(
+    db: &Connection,
+    key: MessageKey,
+    (rule, action): (RuleId, Action),
+    at: i64,
+) -> Result<()> {
     let target = match action {
         Action::MoveTo(folder) => Some(folder.0),
         _ => None,

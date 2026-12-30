@@ -134,6 +134,10 @@ pub struct RuleDefinition {
     pub conditions: Vec<Condition>,
     /// What is done then.
     pub deeds: Vec<Deed>,
+    /// The name of the folder it moves to, as it was when the rule was saved, so that a
+    /// rule whose folder went can still say which one it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -204,6 +208,7 @@ mod tests {
                 value: "@secret.example".to_owned(),
             }],
             deeds: vec![Deed::MoveTo(FolderId(3)), Deed::Stop],
+            folder: Some("Secret".to_owned()),
         }
     }
 

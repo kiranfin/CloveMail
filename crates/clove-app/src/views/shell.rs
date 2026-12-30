@@ -3,6 +3,7 @@
 mod addresses;
 mod answer;
 mod compose;
+mod dialogs;
 mod discard;
 mod expired;
 mod folder_tasks;
@@ -13,6 +14,7 @@ mod outgoing;
 mod panel;
 mod preferences;
 mod quit;
+mod rules;
 mod searching;
 mod send;
 mod server_draft;
@@ -35,7 +37,7 @@ use super::{
     drafts::drafts_page,
     folder_dialog::FolderDialog,
     folders::Tree,
-    inbox::{Inbox, MoveAsked, Place},
+    inbox::{Inbox, MoveAsked, Place, RuleWanted},
     move_picker::MovePicker,
     outbox::outbox_page,
     reader::forget_opened,
@@ -76,7 +78,9 @@ actions!(
         /// Searches every address and folder.
         SearchMails,
         /// Looks through the open mail.
-        FindInMail
+        FindInMail,
+        /// Shows the rules of an address.
+        ShowRules
     ]
 );
 
@@ -90,6 +94,7 @@ pub(crate) enum Page {
     Inbox,
     Drafts,
     Outbox,
+    Rules,
 }
 
 /// The main window.
@@ -107,6 +112,7 @@ pub struct Shell {
     dialog: Option<(Entity<AccountDialog>, Subscription)>,
     /// The dialog of a folder, while it is open.
     folder_dialog: Option<(Entity<FolderDialog>, Subscription)>,
+    rules: rules::Rules,
     /// The search for a folder, while it is open.
     picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
@@ -160,6 +166,10 @@ impl Shell {
         });
         // The side panel shows the numbers of the inbox.
         cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(&inbox, window, |this, _, asked: &RuleWanted, window, cx| {
+            this.rule_from_mail(asked.0, window, cx);
+        })
+        .detach();
         cx.subscribe_in(&inbox, window, |this, _, asked: &MoveAsked, window, cx| {
             this.ask_folder(asked.0.clone(), window, cx);
         })
@@ -177,6 +187,7 @@ impl Shell {
             dialog: None,
             folder_dialog: None,
             picker: None,
+            rules: rules::Rules::default(),
             settings,
             system,
             focus,
@@ -211,6 +222,10 @@ impl Shell {
                     // The drafts folder may hold something new, or something less.
                     if matches!(event.state, SyncState::UpToDate { .. }) {
                         shell.reload_drafts(cx);
+                        // The rules may have run.
+                        if let Some((page, _)) = &shell.rules.page {
+                            page.update(cx, super::rules::RulesPage::reload);
+                        }
                     }
                     cx.notify();
                 });
@@ -286,6 +301,10 @@ impl Shell {
                     cx,
                 )
             }
+            Page::Rules => match &self.rules.page {
+                Some((page, _)) => page.clone().into_any_element(),
+                None => div().into_any_element(),
+            },
             Page::Outbox => {
                 let known = self.outbox.mails.is_some();
                 let mails = known.then(|| self.outbox.pending().collect());
@@ -314,6 +333,7 @@ impl Shell {
         div()
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::move_picked))
+            .on_action(cx.listener(Self::show_rules_of_shown))
             .on_action(cx.listener(|this, _: &SearchMails, window, cx| {
                 this.open_search(window, cx);
             }))
@@ -399,13 +419,7 @@ impl Render for Shell {
             ))
             .children(questions.into_iter().flatten())
             .children(self.address_menu.as_ref().map(OpenMenu::element))
-            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()))
-            .children(self.picker.as_ref().map(|(picker, _)| picker.clone()))
-            .children(
-                self.folder_dialog
-                    .as_ref()
-                    .map(|(dialog, _)| dialog.clone()),
-            );
+            .children(self.dialogs());
         SmoothScroll::new(content)
     }
 }

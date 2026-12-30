@@ -178,6 +178,7 @@ fn rules_come_back_in_their_order_and_the_mail_keeps_its_list() {
         matching: Matching::All,
         conditions: vec![Condition::KnownSender],
         deeds: vec![Deed::Star],
+        folder: None,
     };
     let first = s.store.add_rule(s.account, &definition).unwrap();
     let second = s.store.add_rule(s.account, &definition).unwrap();

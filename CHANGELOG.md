@@ -43,7 +43,16 @@ a copy of before kept beside it (database version 11).
   `Esc` closes.
 - Rules of an address look at each mail that newly arrives in its inbox, once, and can move it,
   mark it as read or with a star, or move it to the trash. They only run while Clove Mail is open,
-  and leave a mail alone that you moved yourself. The page to write them comes with the next step.
+  and leave a mail alone that you moved yourself.
+- "Regeln" of an address (`Ctrl+Shift+E`, the menu of the address or "Datei") lists its rules as
+  sentences in the order they run. They are switched on and off, ordered, edited and deleted
+  there, and copied to other addresses, where they start switched off. A rule whose folder is
+  gone says so and does not run. Below the list stands what the rules did in the last 30 days.
+- While a rule is written, the dialog shows which mails of the inbox it fits and how many a rule
+  above moves already. It can be applied to those mails right away.
+- "Regel aus dieser Mail" below a mail, or in the menu of its row, starts a rule with its mailing
+  list or sender.
+- Starred mails show a star in the list.
 - Fixed: a mail longer than the window could not be scrolled.
 
 ## 0.4.0

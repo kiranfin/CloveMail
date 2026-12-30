@@ -99,6 +99,7 @@ fn rule(id: i64, matching: Matching, conditions: &[Condition], deeds: &[Deed]) -
             matching,
             conditions: conditions.to_vec(),
             deeds: deeds.to_vec(),
+            folder: None,
         },
     }
 }

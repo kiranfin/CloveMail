@@ -133,6 +133,7 @@ impl Shell {
         let mut lines = vec![add];
         if !self.book.accounts().is_empty() {
             lines.push(self.edit_lines(shell));
+            lines.push(self.rule_menu(shell));
         }
         if self.can_forward(cx) {
             let forward = on_shell(shell, Shell::forward_as_file);
@@ -158,6 +159,23 @@ impl Shell {
             })
             .collect();
         MenuLine::Submenu(strings::ADDRESS_SETTINGS_MENU.into(), Rc::from(lines))
+    }
+
+    /// The rules of each address.
+    fn rule_menu(&self, shell: &WeakEntity<Shell>) -> MenuLine {
+        let lines: Vec<_> = self
+            .book
+            .accounts()
+            .iter()
+            .map(|account| {
+                let id = account.id;
+                let show = on_shell(shell, move |this, window, cx| {
+                    this.show_rules(id, window, cx);
+                });
+                MenuLine::Item(MenuItem::new(account.settings.name.clone(), show))
+            })
+            .collect();
+        MenuLine::Submenu(strings::RULES.into(), Rc::from(lines))
     }
 
     fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {

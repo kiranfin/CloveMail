@@ -47,6 +47,8 @@ pub struct MailRow {
     marks: (Finding, Finding),
     /// Said for the sign of a mail with files.
     files: Option<SharedString>,
+    /// Said for the sign of a mail with a star.
+    star: Option<SharedString>,
     /// Whether the keys of the list are on it.
     cursor: bool,
     on_click: ClickHandler,
@@ -71,6 +73,7 @@ impl MailRow {
             cursor: false,
             marks: (Finding::default(), Finding::default()),
             files: None,
+            star: None,
             on_click: Box::new(on_click),
             on_menu: None,
             carry: None,
@@ -105,6 +108,13 @@ impl MailRow {
     #[must_use]
     pub fn files(mut self, files: bool, word: impl Into<SharedString>) -> Self {
         self.files = files.then(|| word.into());
+        self
+    }
+
+    /// Shows the star of a starred mail; `word` is what a screen reader says for it.
+    #[must_use]
+    pub fn starred(mut self, star: bool, word: impl Into<SharedString>) -> Self {
+        self.star = star.then(|| word.into());
         self
     }
 
@@ -151,6 +161,7 @@ struct Extras {
     unread: Option<SharedString>,
     marks: (Finding, Finding),
     files: Option<SharedString>,
+    star: Option<SharedString>,
 }
 
 /// The two lines of a row, and the sentence a screen reader says for them.
@@ -165,6 +176,7 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
         &lines.date,
         &address,
         extras.files.as_deref().unwrap_or_default(),
+        extras.star.as_deref().unwrap_or_default(),
     ]);
     let mark = c.found(false);
     let (name, date) = line(sender, &extras.marks.0, mark, lines.date);
@@ -177,7 +189,11 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
         .is_some()
         .then(|| icon("clip", c.muted).size(px(13.)));
     let first = div().flex().items_center().gap(px(8.)).child(name);
-    let first = first.children(clip);
+    let star = extras
+        .star
+        .is_some()
+        .then(|| icon("star", c.important).size(px(13.)));
+    let first = first.children(star).children(clip);
     let second = div()
         .flex()
         .gap(px(8.))
@@ -224,6 +240,7 @@ impl RenderOnce for MailRow {
             unread: self.unread,
             marks: self.marks,
             files: self.files,
+            star: self.star,
         };
         let (text, said) = text(self.lines, &extras, &c);
         let ring = if self.cursor {

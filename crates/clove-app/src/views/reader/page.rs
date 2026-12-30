@@ -137,6 +137,9 @@ impl Reader {
             let button = TextButton::new("open-original", text, hint, open).icon("external");
             div().child(button)
         });
+        let ask = cx.listener(|this: &mut Self, _, _, cx| this.ask_rule(cx));
+        let text = strings::FROM_MAIL.get();
+        let rule = TextButton::new("rule-from-mail", text, text, ask);
         let trouble = self
             .trouble
             .map(|text| banner("reader-trouble", "warn", text.get(), None, cx));
@@ -160,7 +163,8 @@ impl Reader {
                     .items_center()
                     .gap(px(8.))
                     .children(Self::chips(&opened.letter.files, cx))
-                    .children(original),
+                    .children(original)
+                    .child(div().child(rule)),
             )
             .into_any_element()
     }

@@ -15,6 +15,11 @@ pub(crate) struct MoveAsked(pub(crate) Vec<MessageKey>);
 
 impl EventEmitter<MoveAsked> for Inbox {}
 
+/// The user wants a rule for mails like this one.
+pub(crate) struct RuleWanted(pub(crate) MessageKey);
+
+impl EventEmitter<RuleWanted> for Inbox {}
+
 impl Inbox {
     fn lines(&self, keys: &[MessageKey], cx: &Context<Self>) -> Vec<MenuLine> {
         let inbox = cx.entity().downgrade();
@@ -53,6 +58,14 @@ impl Inbox {
             });
             let choose = choose.shortcut(Some(strings::MOVE_KEYS.into()));
             lines.push(MenuLine::Item(choose));
+        }
+        if let &[key] = keys {
+            let inbox = inbox.clone();
+            let rule = MenuItem::new(strings::FROM_MAIL, move |_, cx| {
+                // The window is closing if the inbox is gone.
+                let _ = inbox.update(cx, |_, cx| cx.emit(RuleWanted(key)));
+            });
+            lines.push(MenuLine::Item(rule));
         }
         lines
     }

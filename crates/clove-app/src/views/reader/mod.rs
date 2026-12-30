@@ -62,6 +62,11 @@ pub(crate) struct Shown(pub(crate) MessageKey);
 
 impl EventEmitter<Shown> for Reader {}
 
+/// The user wants a rule for mails like the shown one.
+pub(crate) struct RuleAsked(pub(crate) MessageKey);
+
+impl EventEmitter<RuleAsked> for Reader {}
+
 /// The place where the picked mail is read.
 pub(crate) struct Reader {
     database: PathBuf,
@@ -194,6 +199,12 @@ impl Reader {
         })
         .detach();
         cx.notify();
+    }
+
+    fn ask_rule(&mut self, cx: &mut Context<Self>) {
+        if let Some((key, _)) = self.shown {
+            cx.emit(RuleAsked(key));
+        }
     }
 
     /// Fetches the pictures from the web, which the user asked for.

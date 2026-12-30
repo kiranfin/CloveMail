@@ -208,7 +208,7 @@ impl MailStore {
         let ids = self.matching(query, also, stop)?;
         let mut row = self.db.prepare_cached(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
-                    received, seen, messages.folder,
+                    received, seen, messages.folder, flagged,
                     EXISTS (SELECT 1 FROM attachments WHERE message = messages.id)
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE messages.id = ?1",

@@ -3,7 +3,7 @@
 //! then importance and notification (0.6.0).
 
 use clove_core::{
-    mail::{AccountId, EmailAddress, FolderId, Message},
+    mail::{AccountId, FolderId, Message},
     mail_html,
     rules::{Condition, Facts, Rule, evaluate},
 };
@@ -32,18 +32,12 @@ impl Rules {
     fn read(store: &MailStore, account: AccountId) -> Result<Self, SyncError> {
         let folders = store.folders(account)?.into_iter();
         let folders = folders.filter(|folder| folder.selectable);
-        let mut mine: Vec<String> = Vec::new();
-        for known in store.accounts()? {
-            mine.push(known.settings.address.as_str().to_owned());
-            let aliases = store.send_settings(known.id)?.aliases;
-            mine.extend(aliases.iter().map(EmailAddress::as_str).map(str::to_owned));
-        }
         let mut running = store.rules(account)?;
         running.retain(|rule| rule.enabled);
         Ok(Self {
             running,
             folders: folders.map(|folder| folder.id).collect(),
-            mine,
+            mine: store.own_addresses()?,
         })
     }
 

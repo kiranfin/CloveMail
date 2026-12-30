@@ -9,6 +9,7 @@ mod inbox;
 mod move_picker;
 mod outbox;
 mod reader;
+mod rules;
 mod search;
 mod shell;
 mod side_panel;
@@ -17,5 +18,5 @@ mod sync_status;
 
 pub use shell::{
     AddAddress, CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply,
-    ReplyAll, SearchMails, SendMail, Shell, ToggleSidebar,
+    ReplyAll, SearchMails, SendMail, Shell, ShowRules, ToggleSidebar,
 };

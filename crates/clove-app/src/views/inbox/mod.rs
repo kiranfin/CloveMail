@@ -28,10 +28,10 @@ use gpui_kit::{
 
 pub(crate) use date::{date_label, full_date, long_date};
 pub(crate) use drag::DraggedMails;
-pub(crate) use menu::MoveAsked;
+pub(crate) use menu::{MoveAsked, RuleWanted};
 pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_title};
 
-use super::reader::{Reader, Shown};
+use super::reader::{Reader, RuleAsked, Shown};
 use crate::{
     accounts::{AccountBook, Broken},
     components::OpenMenu,
@@ -108,6 +108,10 @@ impl Inbox {
         // Opening a mail reads it, once its content is on screen.
         cx.subscribe(&reader, |this, _, &Shown(key), cx| {
             this.act_on(&[key], Action::SetSeen(true), cx);
+        })
+        .detach();
+        cx.subscribe(&reader, |_, _, &RuleAsked(key), cx| {
+            cx.emit(RuleWanted(key));
         })
         .detach();
         Self {

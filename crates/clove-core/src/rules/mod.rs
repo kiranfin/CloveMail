@@ -4,8 +4,10 @@
 
 mod evaluate;
 mod model;
+mod preview;
 
 pub use evaluate::{Facts, evaluate};
 pub use model::{
     Addressed, Compare, Condition, Deed, Matching, Part, Rule, RuleDefinition, RuleError, RuleId,
 };
+pub use preview::{Tried, try_rule};

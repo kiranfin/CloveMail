@@ -23,6 +23,7 @@ async fn setup(condition: Condition, deeds: impl FnOnce(FolderId) -> Vec<Deed>) 
         matching: Matching::All,
         conditions: vec![condition],
         deeds: deeds(shop),
+        folder: None,
     };
     served.store.add_rule(served.account.id, &rule).unwrap();
     served
