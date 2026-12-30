@@ -63,6 +63,7 @@ impl Shell {
         cx.set_global(Spoken);
         theme::apply(self.settings.appearance, cx);
         cx.set_reduce_motion(self.settings.motion == Motion::Reduced);
+        self.inform_settings(cx);
         cx.notify();
     }
 

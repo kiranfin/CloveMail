@@ -5,10 +5,11 @@ use std::rc::Rc;
 use clove_core::{LanguageChoice, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
-use super::{FindInMail, SearchMails, Shell, ToggleSidebar};
+use super::{FindInMail, SearchMails, Shell, ShowSettings, ToggleSidebar};
 use crate::{
     components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
     strings,
+    views::settings::Section,
 };
 
 /// Which menu is open.
@@ -121,8 +122,13 @@ impl Shell {
     fn file_lines(&self, shell: &WeakEntity<Shell>, cx: &App) -> Vec<MenuLine> {
         let quit = on_shell(shell, Shell::quit_from_menu);
         let quit = MenuLine::Item(MenuItem::new(strings::QUIT, quit));
+        let settings = MenuItem::new(strings::SETTINGS_MENU, |window, cx| {
+            window.dispatch_action(Box::new(ShowSettings), cx);
+        })
+        .shortcut(Some(strings::SETTINGS_KEYS.into()));
+        let settings = MenuLine::Item(settings);
         if self.book.broken().is_some() {
-            return vec![quit];
+            return vec![settings, quit];
         }
         let add = on_shell(shell, |this, window, cx| {
             this.open_address(None, window, cx);
@@ -132,7 +138,9 @@ impl Shell {
         if !self.book.accounts().is_empty() {
             lines.push(self.edit_lines(shell));
             lines.push(self.rule_menu(shell));
-            let spam = on_shell(shell, Shell::open_spam_filter);
+            let spam = on_shell(shell, |this, window, cx| {
+                this.open_settings(Some(Section::Rules), window, cx);
+            });
             lines.push(MenuLine::Item(MenuItem::new(
                 strings::SPAM_FILTER_MENU,
                 spam,
@@ -143,7 +151,7 @@ impl Shell {
             let item = MenuItem::new(strings::FORWARD_AS_FILE, forward);
             lines.extend([MenuLine::Separator, MenuLine::Item(item)]);
         }
-        lines.extend([MenuLine::Separator, quit]);
+        lines.extend([MenuLine::Separator, settings, quit]);
         lines
     }
 

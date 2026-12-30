@@ -9,22 +9,20 @@ use clove_core::{
 };
 use clove_store::MailStore;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, EventEmitter, FocusHandle, InteractiveElement as _,
+    AnyElement, AppContext as _, Context, EventEmitter, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div,
     px,
 };
 
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog, said},
+    components::{ActionButton, ButtonKind, CheckRow, said},
     strings, theme,
 };
 
-/// The dialog was closed. `changed` if marks or mails may look different now.
-pub(crate) struct SpamDone {
-    pub(crate) changed: bool,
-}
+/// Marks or mails may look different now.
+pub(super) struct SpamChanged;
 
-impl EventEmitter<SpamDone> for SpamDialog {}
+impl EventEmitter<SpamChanged> for SpamSettings {}
 
 /// What the database says.
 struct Known {
@@ -41,7 +39,7 @@ enum Learning {
     Done(Tally),
 }
 
-pub(crate) struct SpamDialog {
+pub(super) struct SpamSettings {
     database: PathBuf,
     accounts: Vec<Account>,
     /// `None` if it cannot be read.
@@ -51,8 +49,6 @@ pub(crate) struct SpamDialog {
     forgetting: bool,
     /// The last change could not be saved.
     failed: bool,
-    changed: bool,
-    focus: FocusHandle,
 }
 
 fn read(database: &std::path::Path, accounts: &[Account]) -> clove_store::Result<Known> {
@@ -64,27 +60,31 @@ fn read(database: &std::path::Path, accounts: &[Account]) -> clove_store::Result
     })
 }
 
-impl SpamDialog {
-    pub(crate) fn new(
-        database: PathBuf,
-        accounts: Vec<Account>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let focus = cx.focus_handle();
-        focus.focus(window, cx);
-        let mut this = Self {
+impl SpamSettings {
+    /// Reads nothing yet: the database is only asked once the section is shown.
+    pub(super) fn new(database: PathBuf, accounts: Vec<Account>) -> Self {
+        Self {
             database,
             accounts,
             known: None,
             learning: Learning::NotAsked,
             forgetting: false,
             failed: false,
-            changed: false,
-            focus,
-        };
-        this.look();
-        this
+        }
+    }
+
+    /// Takes over the addresses as they are now.
+    pub(super) fn follow(&mut self, accounts: Vec<Account>, cx: &mut Context<Self>) {
+        self.accounts = accounts;
+        self.look_again(cx);
+    }
+
+    /// Reads anew, and forgets a question that was asked before the section was left.
+    pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
+        self.forgetting = false;
+        self.failed = false;
+        self.look();
+        cx.notify();
     }
 
     fn look(&mut self) {
@@ -105,8 +105,8 @@ impl SpamDialog {
             tracing::warn!(%error, "the spam filter cannot be saved");
         }
         self.failed = written.is_err();
-        self.changed = true;
         self.look();
+        cx.emit(SpamChanged);
         cx.notify();
     }
 
@@ -137,7 +137,7 @@ impl SpamDialog {
                     MailStore::open(&database).and_then(|mut store| store.learn_existing())
                 })
                 .await;
-            // The dialog may be closed meanwhile; what was learned stays.
+            // The page may be gone meanwhile; what was learned stays.
             let _ = dialog.update(cx, |this, cx| {
                 this.failed = learned.is_err();
                 this.learning = match learned {
@@ -147,19 +147,13 @@ impl SpamDialog {
                         Learning::NotAsked
                     }
                 };
-                this.changed = true;
                 this.look();
+                cx.emit(SpamChanged);
                 cx.notify();
             });
         })
         .detach();
         cx.notify();
-    }
-
-    fn close(&mut self, cx: &mut Context<Self>) {
-        cx.emit(SpamDone {
-            changed: self.changed,
-        });
     }
 }
 
@@ -174,7 +168,7 @@ fn numbers(before: strings::Text, tally: Tally) -> String {
 }
 
 /// A quiet paragraph.
-fn note(text: impl Into<gpui_kit::SharedString>, cx: &Context<SpamDialog>) -> AnyElement {
+fn note(text: impl Into<gpui_kit::SharedString>, cx: &Context<SpamSettings>) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
     said(text)
         .text_size(px(12.))
@@ -182,7 +176,7 @@ fn note(text: impl Into<gpui_kit::SharedString>, cx: &Context<SpamDialog>) -> An
         .into_any_element()
 }
 
-impl SpamDialog {
+impl SpamSettings {
     /// What was learned, and whether that is enough.
     fn state(known: &Known, cx: &Context<Self>) -> AnyElement {
         let learned = known.learned;
@@ -252,48 +246,56 @@ impl SpamDialog {
     }
 }
 
-impl Render for SpamDialog {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let dialog = cx.entity().downgrade();
-        let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
-            // The window is closing if the dialog is gone.
-            let _ = dialog.update(cx, Self::close);
+impl SpamSettings {
+    /// The button that forgets what was learned, while there is something to forget.
+    fn forget_button(&self, known: &Known, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let empty = known.learned == Tally::default();
+        if empty || matches!(self.learning, Learning::Running) {
+            return None;
+        }
+        let label = if self.forgetting {
+            strings::FORGET_SURE
+        } else {
+            strings::FORGET
         };
-        let done = cx.listener(|this: &mut Self, _, _, cx| this.close(cx));
-        let done =
-            ActionButton::new("spam-close", strings::CLOSE, ButtonKind::Secondary).on_click(done);
-        let mut card = Dialog::new(strings::SPAM_FILTER, &self.focus, close)
+        let forget = cx.listener(|this: &mut Self, _, _, cx| this.forget(cx));
+        let kind = ButtonKind::SecondaryDanger;
+        let button = ActionButton::new("spam-forget", label, kind)
+            .small()
+            .on_click(forget);
+        Some(div().flex().child(button).into_any_element())
+    }
+}
+
+impl Render for SpamSettings {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = theme::current(cx).colors.clone();
+        let title = said(strings::SPAM_FILTER.get()).font_weight(FontWeight::MEDIUM);
+        let mut section = div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(c.line)
+            .child(title)
             .child(note(strings::SPAM_LOCAL.get(), cx));
-        let mut buttons = Vec::new();
         if let Some(known) = &self.known {
-            card = card
+            section = section
                 .child(Self::state(known, cx))
                 .child(self.switches(known, cx))
-                .child(self.learning(cx));
-            let label = if self.forgetting {
-                strings::FORGET_SURE
-            } else {
-                strings::FORGET
-            };
-            let forget = cx.listener(|this: &mut Self, _, _, cx| this.forget(cx));
-            let empty = known.learned == Tally::default();
-            let running = matches!(self.learning, Learning::Running);
-            if !empty && !running {
-                let kind = ButtonKind::SecondaryDanger;
-                buttons.push(ActionButton::new("spam-forget", label, kind).on_click(forget));
-            }
+                .child(self.learning(cx))
+                .children(self.forget_button(known, cx));
         }
         if self.failed || self.known.is_none() {
-            let bad = theme::current(cx).colors.bad;
-            card = card.child(
+            section = section.child(
                 div()
                     .id("spam-trouble")
                     .test_support()
-                    .text_color(bad)
+                    .text_color(c.bad)
                     .child(said(strings::SPAM_FAILED.get())),
             );
         }
-        buttons.push(done);
-        card.buttons(buttons)
+        section
     }
 }

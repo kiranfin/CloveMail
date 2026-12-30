@@ -1,0 +1,77 @@
+//! The page of settings.
+
+use super::Text;
+
+/// Heading of the page.
+pub const SETTINGS: Text = Text::new("Einstellungen", "Settings");
+/// Entry of the "File" menu.
+pub const SETTINGS_MENU: Text = Text::new("Einstellungen …", "Settings …");
+/// Keys that open the page.
+pub const SETTINGS_KEYS: Text = Text::new("Strg+,", "Ctrl+,");
+
+/// Section of the settings.
+pub const SECTION_WRITING: Text = Text::new("Schreiben", "Writing");
+/// Section of the settings.
+pub const SECTION_RULES: Text = Text::new("Regeln und Spam", "Rules and spam");
+/// Section of the settings.
+pub const SECTION_START: Text = Text::new("Startseite", "Start page");
+/// Section of the settings.
+pub const SECTION_LANGUAGE: Text = Text::new("Sprache und Bewegung", "Language and motion");
+
+/// Below the heading of the addresses.
+pub const ADDRESSES_NOTE: Text = Text::new(
+    "Name, Farbe, Zeichen, Server und Unterschrift jeder Adresse.",
+    "Name, color, sign, servers and signature of each address.",
+);
+/// Button of an address.
+pub const EDIT: Text = Text::new("Bearbeiten", "Edit");
+
+/// Below the heading of writing.
+pub const WRITING_NOTE: Text = Text::new("Gilt für alle Adressen.", "Applies to every address.");
+/// Note of the time to take a mail back.
+pub const UNDO_NOTE: Text = Text::new(
+    "So lange wartet eine Mail, bevor sie rausgeht.",
+    "This long a mail waits before it goes out.",
+);
+
+/// Below the heading of rules and spam.
+pub const RULES_SECTION_NOTE: Text = Text::new(
+    "Regeln gelten je Adresse, der Spamfilter lernt für alle.",
+    "Rules belong to an address, the spam filter learns for all.",
+);
+/// Button that shows the rules of an address.
+pub const OPEN_RULES: Text = Text::new("Regeln öffnen", "Open rules");
+
+/// Below the heading of the start page.
+pub const START_NOTE: Text = Text::new(
+    "Über diese Absender hast du selbst entschieden. Das zählt mehr als alles, was die Mail zeigt.",
+    "You decided about these senders yourself. That counts more than anything a mail shows.",
+);
+/// While nothing was said about any sender.
+pub const NO_SENDERS: Text = Text::new(
+    "Noch kein Absender. „Immer wichtig“ und „Nie wichtig“ stehen auf der Startseite unter „Warum hier?“.",
+    "No sender yet. \"Always important\" and \"Never important\" are on the start page under \"Why here?\".",
+);
+/// The senders cannot be read.
+pub const SENDERS_UNREADABLE: Text = Text::new(
+    "Die Absender konnten nicht gelesen werden.",
+    "The senders could not be read.",
+);
+/// A sender could not be changed.
+pub const SENDER_NOT_SAVED: Text = Text::new(
+    "Die Änderung konnte nicht gespeichert werden.",
+    "The change could not be saved.",
+);
+/// Button that forgets what was said about a sender.
+pub const FORGET_SENDER: Text = Text::new("Entfernen", "Remove");
+
+/// Below the heading of language and motion.
+pub const LANGUAGE_NOTE: Text = Text::new(
+    "Wie die App spricht und sich bewegt.",
+    "How the app speaks and moves.",
+);
+/// Note of the motion switch.
+pub const MOTION_NOTE: Text = Text::new(
+    "Listen springen, statt zu gleiten.",
+    "Lists jump instead of gliding.",
+);

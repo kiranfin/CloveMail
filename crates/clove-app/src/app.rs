@@ -18,7 +18,7 @@ use crate::{
     strings, theme,
     views::{
         CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll,
-        SearchMails, SendMail, Shell, ShowRules, ToggleSidebar,
+        SearchMails, SendMail, Shell, ShowRules, ShowSettings, ToggleSidebar,
     },
     window_place,
 };
@@ -108,6 +108,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-v", MoveMails, None),
         KeyBinding::new("ctrl-shift-e", ShowRules, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
+        KeyBinding::new("ctrl-,", ShowSettings, None),
         KeyBinding::new("ctrl-k", SearchMails, None),
         KeyBinding::new("ctrl-f", FindInMail, None),
         // Ahead of what the fields would make of them.

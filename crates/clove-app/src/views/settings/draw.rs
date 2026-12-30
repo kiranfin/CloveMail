@@ -1,0 +1,161 @@
+//! The frame of the page: the sections at the left, and the picked one with its heading.
+
+use gpui_kit::{
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, Styled as _, Window, base::TestSupportExt as _, div, px,
+};
+
+use super::{Section, SettingsPage};
+use crate::{
+    components::{NavEntry, Scrolled, icon, said},
+    strings::{self, Text},
+    theme,
+};
+
+/// Width of the list of sections.
+const SECTIONS: f32 = 220.;
+/// How wide a section gets, so that a control stays near what it belongs to.
+const WIDEST: f32 = 640.;
+
+/// A line in small muted letters, such as for a list with nothing in it.
+pub(super) fn quiet(id: &'static str, text: Text, cx: &App) -> AnyElement {
+    let muted = theme::current(cx).colors.muted;
+    div()
+        .id(id)
+        .test_support()
+        .py(px(10.))
+        .text_color(muted)
+        .child(said(text.get()))
+        .into_any_element()
+}
+
+impl Section {
+    /// Every section, in the order of the list.
+    const ALL: [Self; 5] = [
+        Self::Addresses,
+        Self::Writing,
+        Self::Rules,
+        Self::Start,
+        Self::Language,
+    ];
+
+    const fn name(self) -> Text {
+        match self {
+            Self::Addresses => strings::ADDRESSES,
+            Self::Writing => strings::SECTION_WRITING,
+            Self::Rules => strings::SECTION_RULES,
+            Self::Start => strings::SECTION_START,
+            Self::Language => strings::SECTION_LANGUAGE,
+        }
+    }
+
+    const fn note(self) -> Text {
+        match self {
+            Self::Addresses => strings::ADDRESSES_NOTE,
+            Self::Writing => strings::WRITING_NOTE,
+            Self::Rules => strings::RULES_SECTION_NOTE,
+            Self::Start => strings::START_NOTE,
+            Self::Language => strings::LANGUAGE_NOTE,
+        }
+    }
+
+    const fn id(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Addresses => ("section-addresses", "mail"),
+            Self::Writing => ("section-writing", "compose"),
+            Self::Rules => ("section-rules", "spam"),
+            Self::Start => ("section-start", "start"),
+            Self::Language => ("section-language", "look"),
+        }
+    }
+}
+
+impl SettingsPage {
+    fn sections(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = theme::current(cx).colors.clone();
+        let entries = Section::ALL.map(|section| {
+            let (id, glyph) = section.id();
+            let show = cx.listener(move |this: &mut Self, _, _, cx| this.show(section, cx));
+            NavEntry::new(id, icon(glyph, c.text), section.name(), show)
+                .current(section == self.section)
+        });
+        div()
+            .w(px(SECTIONS))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .px(px(10.))
+            .pt(px(18.))
+            .border_r_1()
+            .border_color(c.line)
+            .child(
+                said(strings::SETTINGS.get())
+                    .px(px(10.))
+                    .pb(px(12.))
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+            .children(entries)
+            .into_any_element()
+    }
+
+    /// The heading of the picked section and what is in it.
+    fn picked(&self, cx: &mut Context<Self>) -> AnyElement {
+        let muted = theme::current(cx).colors.muted;
+        let content = match self.section {
+            Section::Addresses => self.address_rows(cx),
+            Section::Writing => vec![self.undo_row(cx)],
+            Section::Rules => self.rule_rows(cx),
+            Section::Start => self.sender_rows(cx),
+            Section::Language => self.language_rows(cx),
+        };
+        let header = div()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .pb(px(16.))
+            .child(
+                said(self.section.name().get())
+                    .text_size(px(24.))
+                    .line_height(px(30.))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(said(self.section.note().get()).text_color(muted));
+        let column = div()
+            .flex()
+            .flex_col()
+            .max_w(px(WIDEST))
+            .px(px(32.))
+            .py(px(24.))
+            .child(header)
+            .children(content);
+        Scrolled::column("settings-scroll", column)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .into_any_element()
+    }
+}
+
+impl Render for SettingsPage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sections = self.sections(cx);
+        let picked = self.picked(cx);
+        let theme = theme::current(cx);
+        div()
+            .id("settings-page")
+            .test_support()
+            .track_focus(&self.focus)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .overflow_hidden()
+            .rounded(px(theme.radii.panel))
+            .bg(theme.colors.panel)
+            .child(sections)
+            .child(picked)
+    }
+}

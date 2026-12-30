@@ -24,6 +24,7 @@ mod rules;
 mod search;
 mod send;
 mod sender;
+mod settings;
 mod shell;
 mod spam;
 mod start;

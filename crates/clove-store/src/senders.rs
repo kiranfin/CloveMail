@@ -28,6 +28,19 @@ impl MailStore {
         Ok(said.map(choice_of))
     }
 
+    /// Every address something was said about, by the alphabet, so that it can be taken back.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn said_senders(&self) -> Result<Vec<(String, Choice)>> {
+        let mut query = self
+            .db
+            .prepare_cached("SELECT address, important FROM senders ORDER BY address")?;
+        let rows = query.query_map([], |row| Ok((row.get(0)?, choice_of(row.get(1)?))))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Says something about an address or, with `None`, takes it back. Returns what was
     /// said before. Its mails wait to be judged again.
     ///

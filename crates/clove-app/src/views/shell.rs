@@ -20,7 +20,7 @@ mod rules;
 mod searching;
 mod send;
 mod server_draft;
-mod spam;
+mod settings;
 mod start;
 mod tabs;
 mod toolbar;
@@ -51,7 +51,7 @@ use super::{
     move_picker::MovePicker,
     outbox::outbox_page,
     reader::forget_opened,
-    spam_dialog::SpamDialog,
+    settings::SettingsPage,
     start_page::StartPage,
 };
 use crate::{
@@ -91,7 +91,9 @@ actions!(
         /// Looks through the open mail.
         FindInMail,
         /// Shows the rules of an address.
-        ShowRules
+        ShowRules,
+        /// Shows the page of settings.
+        ShowSettings
     ]
 );
 
@@ -108,6 +110,7 @@ pub(crate) enum Page {
     Outbox,
     Rules,
     Design,
+    Settings,
 }
 
 /// The main window.
@@ -130,8 +133,8 @@ pub struct Shell {
     rules: rules::Rules,
     /// The page that changes the look, once it was opened.
     design: Option<(Entity<DesignPage>, Subscription)>,
-    /// The dialog of the spam filter, while it is open.
-    spam_dialog: Option<(Entity<SpamDialog>, Subscription)>,
+    /// The page of settings, once it was opened.
+    options: Option<(Entity<SettingsPage>, Subscription)>,
     /// The calendar, while it is open.
     day_dialog: Option<(Entity<DayDialog>, Subscription)>,
     /// The search for a folder, while it is open.
@@ -204,7 +207,7 @@ impl Shell {
             picker: None,
             rules: rules::Rules::default(),
             design: None,
-            spam_dialog: None,
+            options: None,
             settings,
             system,
             focus,
@@ -282,6 +285,7 @@ impl Shell {
         self.start.update(cx, |start, cx| start.follow(book, cx));
         self.later.update(cx, |later, cx| later.follow(book, cx));
         self.inbox.update(cx, |inbox, cx| inbox.follow(book, cx));
+        self.inform_settings(cx);
     }
 
     /// Shows the drafts of all addresses, or of one.
@@ -345,6 +349,10 @@ impl Shell {
                 Some((page, _)) => page.clone().into_any_element(),
                 None => div().into_any_element(),
             },
+            Page::Settings => match &self.options {
+                Some((page, _)) => page.clone().into_any_element(),
+                None => div().into_any_element(),
+            },
             Page::Outbox => {
                 let known = self.outbox.mails.is_some();
                 let mails = known.then(|| self.outbox.pending().collect());
@@ -374,6 +382,9 @@ impl Shell {
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::move_picked))
             .on_action(cx.listener(Self::show_rules_of_shown))
+            .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
+                this.open_settings(None, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &SearchMails, window, cx| {
                 this.open_search(window, cx);
             }))

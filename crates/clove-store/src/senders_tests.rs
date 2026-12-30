@@ -57,3 +57,26 @@ fn a_rule_can_make_a_mail_important_but_not_against_the_sender() {
         .unwrap();
     assert_eq!(reasons(&mut store), []);
 }
+
+#[test]
+fn what_was_said_is_listed_by_the_alphabet_until_taken_back() {
+    let scratch = Scratch::new();
+    let mut store = scratch.store();
+    let said = [
+        ("zoe@example.org", Choice::Never),
+        ("Ada@example.org", Choice::Always),
+    ];
+    for (address, choice) in said {
+        store.set_sender(address, Some(choice)).unwrap();
+    }
+
+    let listed = store.said_senders().unwrap();
+
+    let expected = [
+        ("Ada@example.org".to_owned(), Choice::Always),
+        ("zoe@example.org".to_owned(), Choice::Never),
+    ];
+    assert_eq!(listed, expected);
+    store.set_sender("ada@example.org", None).unwrap();
+    assert_eq!(store.said_senders().unwrap().len(), 1);
+}

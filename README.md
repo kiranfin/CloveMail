@@ -45,6 +45,8 @@ filter.
 - Marking your own mails that need an answer. The start page lists them until one comes.
 - A page to change the look: six moods, or nine color schemes, any accent color, three typefaces,
   icon styles and corners and four pictures, each one by itself.
+- A page of settings (`Ctrl+,`): addresses, how long a sent mail can be taken back, rules and the
+  spam filter, the senders you decided about, language and motion.
 
 ## Planned
 

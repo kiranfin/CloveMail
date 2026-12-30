@@ -30,8 +30,8 @@ pub const ONE_SAID_GOOD: Text = Text::new("Zurück im Posteingang", "Back in the
 pub const WERE_SAID_GOOD: Text = Text::new("zurück im Posteingang", "back in the inbox");
 /// Menu entry and title of the dialog.
 pub const SPAM_FILTER: Text = Text::new("Spamfilter", "Spam filter");
-/// The entry of the menu, which opens a dialog.
-pub const SPAM_FILTER_MENU: Text = Text::new("Spamfilter …", "Spam filter …");
+/// The entry of the menu, which shows the filter in the settings.
+pub const SPAM_FILTER_MENU: Text = Text::new("Spamfilter", "Spam filter");
 /// In the dialog, what the filter is.
 pub const SPAM_LOCAL: Text = Text::new(
     "Der Filter lernt nur auf diesem PC, aus dem, was du als Spam oder Kein Spam markierst.",

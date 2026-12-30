@@ -1,5 +1,5 @@
-//! The spam filter in the app: saying spam and taking it back, the spam folder, the dialog of
-//! the filter and what happens to the learned words when an address goes.
+//! The spam filter in the app: saying spam and taking it back, the spam folder, the filter in
+//! the settings and what happens to the learned words when an address goes.
 
 use clove_core::{
     mail::{AccountId, FolderId, FolderRole, MessageKey},
@@ -48,7 +48,7 @@ fn learned(world: &World) -> Tally {
     world.mail_store().learned().unwrap()
 }
 
-/// Opens the dialog of the filter from the "File" menu.
+/// Opens the settings at the filter from the "File" menu.
 fn open_filter(app: &mut App<'_>) {
     app.click("menu-file");
     for _ in 0..4 {
@@ -137,7 +137,7 @@ fn the_filter_learns_from_what_is_there_and_forgets_after_asking(cx: &mut TestAp
     app.click("spam-forget");
 
     assert_eq!(learned(&world), Tally::default());
-    app.click("spam-close");
+    app.click("nav-start");
     assert!(!app.shows("spam-learned"));
 }
 

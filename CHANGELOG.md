@@ -4,6 +4,10 @@
 
 Not released yet.
 
+- A page "Einstellungen" (`Ctrl+,` or the "File" menu) with addresses, writing, rules and spam,
+  start page, language and motion. It can be used with the keys alone. The spam filter moved
+  there from its dialog.
+- The senders that are "Immer wichtig" or "Nie wichtig" are listed there and can be removed.
 - A page "Gestalten" behind the toolbar button, instead of the menu it had: six moods as small
   pictures, and color scheme, accent (also from a color wheel), typeface, icons, corners and
   picture one by one. Everything changes at once, "Zurück" takes back what was changed since the

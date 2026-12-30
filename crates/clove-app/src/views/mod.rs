@@ -14,13 +14,13 @@ mod outbox;
 mod reader;
 mod rules;
 mod search;
+mod settings;
 mod shell;
 mod side_panel;
-mod spam_dialog;
 mod start_page;
 mod sync_status;
 
 pub use shell::{
     AddAddress, CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply,
-    ReplyAll, SearchMails, SendMail, Shell, ShowRules, ToggleSidebar,
+    ReplyAll, SearchMails, SendMail, Shell, ShowRules, ShowSettings, ToggleSidebar,
 };

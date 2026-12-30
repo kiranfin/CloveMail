@@ -2,7 +2,7 @@
 
 use clove_app::{
     assets::{GLYPHS, scene_path},
-    components::{ColorDot, MoodTile, icon, logo, look_row},
+    components::{ColorDot, MoodTile, SettingRow, Switch, icon, logo, look_row},
     strings, theme,
 };
 use clove_core::{Mood, Scene};
@@ -47,7 +47,15 @@ fn design(cx: &App) -> Vec<AnyElement> {
     vec![
         div().flex().gap(px(12.)).children(tiles).into_any_element(),
         look_row(strings::LOOK_ACCENT.get(), dots, cx).into_any_element(),
+        setting().into_any_element(),
     ]
+}
+
+fn setting() -> SettingRow {
+    let name = strings::REDUCE_MOTION;
+    SettingRow::new(name)
+        .note(strings::MOTION_NOTE)
+        .control(Switch::new("setting-switch", name, true, |_, _, _| {}))
 }
 
 fn glyphs(cx: &App) -> AnyElement {
