@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, LanguageChoice, WindowPlace};
+use crate::{Appearance, LanguageChoice, WindowPlace, notify::Notifications};
 
 /// Whether the app moves things that do not have to move.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +64,8 @@ pub struct Settings {
     pub last_sender: Option<i64>,
     /// How long a sent mail can be taken back.
     pub undo: UndoWindow,
+    /// Which messages Windows shows.
+    pub notifications: Notifications,
 }
 
 #[cfg(test)]
@@ -81,6 +83,7 @@ mod tests {
         assert_eq!(settings.motion, Motion::Full);
         assert_eq!(settings.window, None);
         assert_eq!(settings.undo.seconds(), 10);
+        assert_eq!(settings.notifications, Notifications::default());
     }
 
     #[test]

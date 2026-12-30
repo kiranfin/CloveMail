@@ -4,6 +4,13 @@
 
 Not released yet.
 
+- Windows notifications for new mails, by default only for important ones, with sender and
+  subject and the buttons "Gelesen" and "Archivieren". A click opens the mail. More than three
+  at once become one. None during the first fetch, after the PC slept or for mails older than 15
+  minutes, and one goes away once its mail was read elsewhere. A mail put aside is told of when
+  it comes back.
+- Settings for them: all, important or none, "Inhalt verbergen", on or off per address and quiet
+  times by day and hour. They come only while Clove Mail is running.
 - A page "Einstellungen" (`Ctrl+,` or the "File" menu) with addresses, writing, rules and spam,
   start page, language and motion. It can be used with the keys alone. The spam filter moved
   there from its dialog.
@@ -35,7 +42,7 @@ Not released yet.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
 - Every mail is judged in the background and the result is kept with it, again after a star,
   an answer, the content, the spam filter, your addresses or the rules themselves change it.
-  A database of 0.5.0 is upgraded (database version 17). Mails saved before do not say whether
+  A database of 0.5.0 is upgraded (database version 18). Mails saved before do not say whether
   they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0

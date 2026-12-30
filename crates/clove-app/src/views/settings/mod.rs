@@ -3,6 +3,7 @@
 
 mod draw;
 mod general;
+mod notifications;
 mod senders;
 mod spam;
 
@@ -12,11 +13,15 @@ use clove_core::{
     LanguageChoice, Settings, UndoWindow,
     importance::Choice,
     mail::{Account, AccountId},
+    notify::Notifications,
 };
 use gpui_kit::{AppContext as _, Context, Entity, EventEmitter, FocusHandle, Subscription, Window};
 use spam::{SpamChanged, SpamSettings};
 
-use crate::accounts::{AccountBook, Broken};
+use crate::{
+    accounts::{AccountBook, Broken},
+    components::OpenMenu,
+};
 
 /// One part of the settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +29,7 @@ pub(crate) enum Section {
     Addresses,
     Writing,
     Rules,
+    Notifications,
     Start,
     Language,
 }
@@ -36,6 +42,7 @@ pub(crate) enum SettingsAsk {
     Undo(UndoWindow),
     Language(LanguageChoice),
     Motion,
+    Notify(Notifications),
     /// Marks or mails may look different now.
     SpamChanged,
 }
@@ -53,6 +60,8 @@ pub(crate) struct SettingsPage {
     not_saved: bool,
     spam: Entity<SpamSettings>,
     _spam_changes: Subscription,
+    /// The menu of hours of the quiet time, while it is open.
+    menu: Option<OpenMenu>,
     /// Where the keyboard starts, so that Tab goes through the page.
     focus: FocusHandle,
 }
@@ -81,6 +90,7 @@ impl SettingsPage {
             not_saved: false,
             spam,
             _spam_changes: changes,
+            menu: None,
             focus: cx.focus_handle(),
         }
     }
@@ -110,7 +120,7 @@ impl SettingsPage {
         match section {
             Section::Rules => self.spam.update(cx, SpamSettings::look_again),
             Section::Start => self.read_senders(),
-            Section::Addresses | Section::Writing | Section::Language => {}
+            Section::Addresses | Section::Writing | Section::Notifications | Section::Language => {}
         }
         cx.notify();
     }

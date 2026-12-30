@@ -49,6 +49,7 @@ impl Shell {
             SettingsAsk::Undo(undo) => self.set_undo(undo, cx),
             SettingsAsk::Language(language) => self.set_language(language, cx),
             SettingsAsk::Motion => self.toggle_motion(cx),
+            SettingsAsk::Notify(ref chosen) => self.set_notifications(chosen.clone(), cx),
             SettingsAsk::SpamChanged => self.inform_inbox(cx),
         }
     }

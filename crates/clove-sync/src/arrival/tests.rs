@@ -73,6 +73,20 @@ fn on_server(served: &Served) -> (Vec<u32>, usize) {
 }
 
 #[tokio::test]
+async fn only_what_came_after_the_first_fetch_is_news() {
+    let mut served = setup(about_orders(Part::Subject), |_| vec![Deed::Star]).await;
+    let now = jiff::Timestamp::now().as_second();
+    assert_eq!(served.store.take_fresh(now).unwrap(), []);
+    arrives(&served, Mail::new(2, "Hallo"));
+
+    look(&mut served).await;
+
+    let fresh = served.store.take_fresh(now).unwrap();
+    let subjects: Vec<_> = fresh.iter().map(|mail| mail.subject.as_str()).collect();
+    assert_eq!(subjects, ["Hallo"]);
+}
+
+#[tokio::test]
 async fn a_new_mail_is_moved_and_marked_here_and_on_the_server() {
     let deeds = |shop| vec![Deed::MarkRead, Deed::Star, Deed::MoveTo(shop)];
     let mut served = setup(about_orders(Part::Subject), deeds).await;

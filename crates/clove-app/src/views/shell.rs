@@ -12,6 +12,7 @@ mod forward;
 mod later;
 mod menus;
 mod moving;
+mod notifying;
 mod outgoing;
 mod panel;
 mod preferences;
@@ -59,6 +60,7 @@ use crate::{
     components::{
         OpenMenu, SmoothScroll, TOASTS_LOW, TOASTS_OVER_COMPOSER, title_bar, toast, toasts,
     },
+    notifications::Notifier,
     services::Services,
     strings, theme,
 };
@@ -140,6 +142,8 @@ pub struct Shell {
     /// The search for a folder, while it is open.
     picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
+    /// Tells Windows of new mails.
+    notifier: Entity<Notifier>,
     /// What Windows speaks, for the choice that follows it.
     system: UiLanguage,
     /// Where the keyboard is while it is nowhere in particular, so that shortcuts work.
@@ -186,9 +190,9 @@ impl Shell {
             this.save_drafts(cx);
             async {}
         });
-        // The side panel shows the numbers of the inbox.
-        cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
         Self::hear_inbox(&inbox, window, cx);
+        let notifier =
+            Self::make_notifier(services.database.clone(), &services.servers, window, cx);
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
@@ -209,6 +213,7 @@ impl Shell {
             design: None,
             options: None,
             settings,
+            notifier,
             system,
             focus,
             opened: Opened::default(),
@@ -239,8 +244,10 @@ impl Shell {
         }
     }
 
-    /// Opens what the list asks the window for.
+    /// Follows the list and opens what it asks the window for.
     fn hear_inbox(inbox: &Entity<Inbox>, window: &mut Window, cx: &mut Context<Self>) {
+        // The side panel shows the numbers of the inbox.
+        cx.observe(inbox, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(inbox, window, |this, _, asked: &RuleWanted, window, cx| {
             this.rule_from_mail(asked.0, window, cx);
         })
@@ -261,6 +268,7 @@ impl Shell {
                 let noted = shell.update(cx, |shell, cx| {
                     shell.book.note(event);
                     shell.inform_inbox(cx);
+                    shell.look_for_news(event.state, cx);
                     // The drafts folder may hold something new, or something less.
                     if matches!(event.state, SyncState::UpToDate { .. }) {
                         shell.reload_drafts(cx);

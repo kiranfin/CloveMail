@@ -8,6 +8,7 @@ pub mod importance;
 pub mod kinds;
 pub mod mail;
 pub mod mail_html;
+pub mod notify;
 pub mod rules;
 #[cfg(test)]
 mod scheme_contrast;

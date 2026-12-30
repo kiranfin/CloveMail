@@ -18,6 +18,7 @@ mod later;
 mod mail;
 mod microsoft;
 mod moving;
+mod notifications;
 mod reader;
 mod recipients;
 mod rules;

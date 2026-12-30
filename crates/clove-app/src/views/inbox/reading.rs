@@ -92,7 +92,7 @@ impl Inbox {
     }
 
     /// Reads the mails anew, at once or right after the read that is under way.
-    pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.broken.is_some() {
             return;
         }

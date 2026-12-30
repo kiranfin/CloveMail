@@ -46,11 +46,10 @@ filter.
 - A page to change the look: six moods, or nine color schemes, any accent color, three typefaces,
   icon styles and corners and four pictures, each one by itself.
 - A page of settings (`Ctrl+,`): addresses, how long a sent mail can be taken back, rules and the
-  spam filter, the senders you decided about, language and motion.
-
-## Planned
-
-- Notifications.
+  spam filter, notifications, the senders you decided about, language and motion.
+- Windows notifications for what is worth an interruption, only while Clove Mail is running. By
+  default only important mails, with sender and subject, which Windows keeps in its notification
+  center and may show on the lock screen. You can hide both, pick quiet times or turn them off.
 
 ## Outlook.com
 

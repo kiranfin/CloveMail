@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use clove_core::compose::Answer;
+use clove_core::{compose::Answer, mail::MessageKey};
 use gpui_kit::{AppContext as _, Context, Entity, Window};
 
 use super::{Page, Place, Shell};
@@ -35,15 +35,7 @@ impl Shell {
     /// Does what the start page asks the window for.
     fn hear_start(start: &Entity<StartPage>, window: &mut Window, cx: &mut Context<Self>) {
         cx.subscribe_in(start, window, |this, _, asked, window, cx| match asked {
-            Asked::Read(key) => {
-                this.page = Page::Inbox;
-                this.writing.leave();
-                this.inbox.update(cx, |inbox, cx| {
-                    inbox.reveal(*key, cx);
-                    inbox.take_keys(window, cx);
-                });
-                cx.notify();
-            }
+            Asked::Read(key) => this.read_mail(*key, window, cx),
             Asked::Reply(key) => this.answer_mail(Answer::Reply, *key, window, cx),
             Asked::Day(key) => this.ask_day(*key, window, cx),
             Asked::Aside => this.later.update(cx, Later::refresh),
@@ -62,6 +54,22 @@ impl Shell {
             }
         })
         .detach();
+    }
+
+    /// Shows a mail of an inbox where it can be read.
+    pub(super) fn read_mail(
+        &mut self,
+        key: MessageKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.page = Page::Inbox;
+        self.writing.leave();
+        self.inbox.update(cx, |inbox, cx| {
+            inbox.reveal(key, cx);
+            inbox.take_keys(window, cx);
+        });
+        cx.notify();
     }
 
     pub(in crate::views) fn show_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {

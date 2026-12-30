@@ -2,6 +2,7 @@
 
 use clove_core::{
     Appearance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
+    notify::Notifications,
 };
 use gpui_kit::{Context, Window};
 
@@ -64,6 +65,9 @@ impl Shell {
         theme::apply(self.settings.appearance, cx);
         cx.set_reduce_motion(self.settings.motion == Motion::Reduced);
         self.inform_settings(cx);
+        let chosen = self.settings.notifications.clone();
+        self.notifier
+            .update(cx, |notifier, _| notifier.choose(chosen));
         cx.notify();
     }
 
@@ -90,6 +94,10 @@ impl Shell {
 
     pub(super) fn set_undo(&mut self, undo: UndoWindow, cx: &mut Context<Self>) {
         self.change_settings(move |settings| settings.undo = undo, cx);
+    }
+
+    pub(super) fn set_notifications(&mut self, chosen: Notifications, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.notifications = chosen.clone(), cx);
     }
 
     pub(super) fn set_last_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {

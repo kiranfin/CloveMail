@@ -96,8 +96,8 @@ fn tab_and_enter_reach_the_sections_and_their_controls(cx: &mut TestAppContext) 
     key(&mut app, "enter");
     assert!(app.shows(("settings-undo", 0_usize)));
 
-    // Past the three sections below it to the first choice.
-    for _ in 0..4 {
+    // Past the four sections below it to the first choice.
+    for _ in 0..5 {
         app.press("tab");
     }
     key(&mut app, "enter");

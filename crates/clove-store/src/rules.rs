@@ -46,7 +46,7 @@ pub(crate) fn await_rules(
     uid: u32,
 ) -> Result<()> {
     db.prepare_cached(
-        "UPDATE messages SET rules_pending = 1 WHERE id = ?1 AND EXISTS
+        "UPDATE messages SET rules_pending = 1, notify = 1 WHERE id = ?1 AND EXISTS
              (SELECT 1 FROM folders WHERE id = ?2 AND role = ?3 AND rules_after < ?4)",
     )?
     .execute(params![

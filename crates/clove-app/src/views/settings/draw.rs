@@ -7,7 +7,7 @@ use gpui_kit::{
 
 use super::{Section, SettingsPage};
 use crate::{
-    components::{NavEntry, Scrolled, icon, said},
+    components::{NavEntry, OpenMenu, Scrolled, icon, said},
     strings::{self, Text},
     theme,
 };
@@ -31,10 +31,11 @@ pub(super) fn quiet(id: &'static str, text: Text, cx: &App) -> AnyElement {
 
 impl Section {
     /// Every section, in the order of the list.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Addresses,
         Self::Writing,
         Self::Rules,
+        Self::Notifications,
         Self::Start,
         Self::Language,
     ];
@@ -44,6 +45,7 @@ impl Section {
             Self::Addresses => strings::ADDRESSES,
             Self::Writing => strings::SECTION_WRITING,
             Self::Rules => strings::SECTION_RULES,
+            Self::Notifications => strings::SECTION_NOTIFY,
             Self::Start => strings::SECTION_START,
             Self::Language => strings::SECTION_LANGUAGE,
         }
@@ -54,6 +56,7 @@ impl Section {
             Self::Addresses => strings::ADDRESSES_NOTE,
             Self::Writing => strings::WRITING_NOTE,
             Self::Rules => strings::RULES_SECTION_NOTE,
+            Self::Notifications => strings::NOTIFY_NOTE,
             Self::Start => strings::START_NOTE,
             Self::Language => strings::LANGUAGE_NOTE,
         }
@@ -64,6 +67,7 @@ impl Section {
             Self::Addresses => ("section-addresses", "mail"),
             Self::Writing => ("section-writing", "compose"),
             Self::Rules => ("section-rules", "spam"),
+            Self::Notifications => ("section-notify", "bell"),
             Self::Start => ("section-start", "start"),
             Self::Language => ("section-language", "look"),
         }
@@ -107,6 +111,7 @@ impl SettingsPage {
             Section::Addresses => self.address_rows(cx),
             Section::Writing => vec![self.undo_row(cx)],
             Section::Rules => self.rule_rows(cx),
+            Section::Notifications => self.notify_rows(cx),
             Section::Start => self.sender_rows(cx),
             Section::Language => self.language_rows(cx),
         };
@@ -157,5 +162,6 @@ impl Render for SettingsPage {
             .bg(theme.colors.panel)
             .child(sections)
             .child(picked)
+            .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }
