@@ -4,8 +4,9 @@
 mod act;
 mod draw;
 mod side;
+mod snooze;
 mod states;
-mod words;
+pub(super) mod words;
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 
@@ -23,12 +24,14 @@ use gpui_kit::{
 };
 use jiff::tz::TimeZone;
 
+pub(in crate::views) use draw::local;
 pub(super) use side::{kind_glyph, kind_name};
 pub(super) use states::broken_screen;
 
 use crate::{
     accounts::{AccountBook, Broken},
     clock::Clock,
+    components::OpenMenu,
     theme,
 };
 
@@ -46,6 +49,10 @@ pub(crate) enum Asked {
     Reply(MessageKey),
     /// List these mails of one kind.
     Waiting(Kind, Arc<[MessageKey]>),
+    /// Ask for the day this mail comes back on.
+    Day(MessageKey),
+    /// A mail was put aside or brought back.
+    Aside,
 }
 
 /// How far the reading is.
@@ -78,13 +85,15 @@ pub(crate) struct StartPage {
     open: Option<MessageKey>,
     /// Every line is listed.
     all: bool,
-    /// The mail ticked off last, while that can be taken back.
-    ticked: Option<MessageKey>,
+    /// What was done last with a mail, while that can be taken back.
+    offered: Option<(MessageKey, act::Done)>,
     /// Counts the offers, so that the end of an old one leaves a newer one.
     offers: u64,
     /// How many changes the user made, so that a read from before one is not taken.
     changes: u64,
     not_saved: bool,
+    /// The menu of times to put a mail aside until, while it is open.
+    menu: Option<OpenMenu>,
     reading: Reading,
     scroll: ScrollHandle,
     focus: FocusHandle,
@@ -114,10 +123,11 @@ impl StartPage {
             minute: 0,
             open: None,
             all: false,
-            ticked: None,
+            offered: None,
             offers: 0,
             changes: 0,
             not_saved: false,
+            menu: None,
             reading: Reading::Idle,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),
@@ -250,5 +260,6 @@ impl Render for StartPage {
             .gap(px(8.))
             .child(main)
             .children(side)
+            .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

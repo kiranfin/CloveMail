@@ -11,14 +11,14 @@ use jiff::{Timestamp, tz::TimeZone};
 use crate::common::{App, World};
 
 /// A mail that came `ago` seconds ago; a starred one is important whatever it says.
-struct Arrives {
-    uid: u32,
-    subject: &'static str,
-    ago: i64,
-    starred: bool,
+pub struct Arrives {
+    pub uid: u32,
+    pub subject: &'static str,
+    pub ago: i64,
+    pub starred: bool,
 }
 
-fn important(uid: u32, ago: i64) -> Arrives {
+pub fn important(uid: u32, ago: i64) -> Arrives {
     Arrives {
         uid,
         subject: "Termin",
@@ -36,7 +36,7 @@ fn add(app: &mut App<'_>) {
 
 /// Puts mails into the inbox and judges them, as the sync would. The key of a mail in a
 /// new database is its place in the order.
-fn arrive(world: &World, mails: &[Arrives]) {
+pub fn arrive(world: &World, mails: &[Arrives]) {
     let mut store = world.mail_store();
     let folder = store.folder(AccountId(1), FolderRole::Inbox, "INBOX");
     let folder = folder.unwrap().id;
@@ -71,7 +71,7 @@ fn arrive(world: &World, mails: &[Arrives]) {
 }
 
 /// The start page of one address that is up to date and has these mails.
-fn started<'a>(world: &World, cx: &'a mut TestAppContext, mails: &[Arrives]) -> App<'a> {
+pub fn started<'a>(world: &World, cx: &'a mut TestAppContext, mails: &[Arrives]) -> App<'a> {
     let mut app = world.start(cx);
     add(&mut app);
     arrive(world, mails);
@@ -79,12 +79,12 @@ fn started<'a>(world: &World, cx: &'a mut TestAppContext, mails: &[Arrives]) -> 
     app
 }
 
-fn fetched(app: &mut App<'_>, world: &World) {
+pub fn fetched(app: &mut App<'_>, world: &World) {
     world.servers.tell(1, SyncState::UpToDate { mails: 1 });
     app.settle();
 }
 
-fn line(key: u64) -> (&'static str, u64) {
+pub fn line(key: u64) -> (&'static str, u64) {
     ("task", key)
 }
 

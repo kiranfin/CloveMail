@@ -7,7 +7,7 @@ use crate::testing::{Scratch, count, envelope, inbox, save, settings};
 
 /// The whole mails of the inbox, in the order of the list.
 fn listed(store: &MailStore) -> Vec<Message> {
-    let mails = store.inbox().unwrap();
+    let mails = store.inbox(i64::MAX).unwrap();
     let whole = mails.iter().map(|mail| store.message(mail.key).unwrap());
     whole.map(Option::unwrap).collect()
 }
@@ -73,10 +73,10 @@ fn the_inbox_bundles_all_accounts_newest_first() {
 
     assert_eq!(all.iter().map(|m| m.uid).collect::<Vec<_>>(), [3, 2, 1]);
     assert!(all.is_sorted_by(|a, b| inbox_order(a, b).is_le()));
-    let rows = store.inbox().unwrap();
+    let rows = store.inbox(i64::MAX).unwrap();
     assert_eq!(rows.iter().filter(|mail| mail.account == one).count(), 2);
     assert!(rows[0].from.name() == "Max" && rows[0].subject == "x");
-    assert_eq!(store.unread().unwrap(), [(one, 2), (two, 1)]);
+    assert_eq!(store.unread(i64::MAX).unwrap(), [(one, 2), (two, 1)]);
 }
 
 #[test]

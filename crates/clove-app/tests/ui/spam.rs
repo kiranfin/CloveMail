@@ -71,7 +71,7 @@ fn a_mail_said_to_be_spam_goes_to_the_spam_folder_and_can_come_back(cx: &mut Tes
 
     app.click("undo-move");
 
-    assert_eq!(world.mail_store().inbox().unwrap().len(), 1);
+    assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 1);
     assert_eq!(learned(&world), Tally::default());
 }
 
@@ -109,7 +109,7 @@ fn in_the_spam_folder_links_and_pictures_are_off(cx: &mut TestAppContext) {
 
     app.click("not-spam");
 
-    assert_eq!(world.mail_store().inbox().unwrap().len(), 1);
+    assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 1);
 }
 
 #[gpui_kit::test]

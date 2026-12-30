@@ -35,6 +35,7 @@ pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_ti
 use super::reader::{Reader, RuleAsked, Shown, SpamAsked, SpamState};
 use crate::{
     accounts::{AccountBook, Broken},
+    clock::Clock,
     components::OpenMenu,
     services::Servers,
 };
@@ -62,6 +63,7 @@ enum Check {
 /// The list of mails: the inboxes, or one folder.
 pub(crate) struct Inbox {
     database: PathBuf,
+    clock: Clock,
     servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
     states: HashMap<AccountId, SyncState>,
@@ -129,6 +131,7 @@ impl Inbox {
             changes: 0,
             not_saved: false,
             database,
+            clock: Clock::start(cx),
             accounts: Vec::new(),
             states: HashMap::new(),
             broken: None,

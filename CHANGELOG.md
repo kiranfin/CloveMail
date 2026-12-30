@@ -6,7 +6,10 @@ Not released yet.
 
 - A start page with the mails that matter today: a line for each with why it is there and its
   deadline, to tick off, read or answer, also with the keys (arrows, `Enter`, `Space`, `Ctrl+Z`).
-  A mail stays for 14 days until it is answered, archived, deleted or ticked off.
+  A mail stays for 14 days until it is answered, archived, deleted, ticked off or put aside.
+- Put a mail aside from the start page: "Morgen erinnern", or this evening, next week or a day
+  of your choice. It leaves the start page and the inbox, waits under "Morgen und später" and
+  comes back by itself, on an answer in its conversation or when you bring it back.
 - Codes to sign in of the last 30 minutes stand above the list, to copy.
 - "Kann warten" counts the other new mails by kind and opens each as a list.
 - The page says while mail is fetched for the first time, and how old it is when an address
@@ -17,7 +20,7 @@ Not released yet.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
 - Every mail is judged in the background and the result is kept with it, again after a star,
   an answer, the content, the spam filter, your addresses or the rules themselves change it.
-  A database of 0.5.0 is upgraded (database version 15). Mails saved before do not say whether
+  A database of 0.5.0 is upgraded (database version 16). Mails saved before do not say whether
   they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0

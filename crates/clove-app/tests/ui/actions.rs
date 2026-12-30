@@ -28,7 +28,7 @@ fn waiting(world: &World) -> Vec<Action> {
 }
 
 fn listed(world: &World) -> Vec<(MessageKey, bool)> {
-    let mails = world.mail_store().inbox().unwrap().into_iter();
+    let mails = world.mail_store().inbox(i64::MAX).unwrap().into_iter();
     mails.map(|mail| (mail.key, mail.seen)).collect()
 }
 

@@ -6,7 +6,10 @@ use clove_core::compose::Answer;
 use gpui_kit::{AppContext as _, Context, Entity, Window};
 
 use super::{Page, Place, Shell};
-use crate::views::start_page::{Asked, StartPage};
+use crate::views::{
+    later::Later,
+    start_page::{Asked, StartPage},
+};
 
 impl Shell {
     /// The start page, whose changes and wishes the window follows.
@@ -42,6 +45,8 @@ impl Shell {
                 cx.notify();
             }
             Asked::Reply(key) => this.answer_mail(Answer::Reply, *key, window, cx),
+            Asked::Day(key) => this.ask_day(*key, window, cx),
+            Asked::Aside => this.later.update(cx, Later::refresh),
             Asked::Waiting(kind, mails) => {
                 let place = Place::Waiting(*kind, Arc::clone(mails));
                 this.show_mails(place, cx);

@@ -41,12 +41,12 @@ enum Wanted {
 /// The mails that are wanted, and for a search what else is known of them.
 type Mails = (Vec<ListedMail>, Option<(HashMap<MessageKey, Hit>, usize)>);
 
-fn mails(store: &MailStore, wanted: &Wanted) -> clove_store::Result<Mails> {
+fn mails(store: &MailStore, wanted: &Wanted, now: i64) -> clove_store::Result<Mails> {
     Ok(match wanted {
-        Wanted::Inboxes => (store.inbox()?, None),
+        Wanted::Inboxes => (store.inbox(now)?, None),
         Wanted::Folder(folder) => (store.folder_mails(*folder)?, None),
         Wanted::Chosen(keys) => {
-            let mut mails = store.inbox()?;
+            let mut mails = store.inbox(now)?;
             mails.retain(|mail| keys.contains(&mail.key));
             (mails, None)
         }
@@ -67,16 +67,16 @@ fn mails(store: &MailStore, wanted: &Wanted) -> clove_store::Result<Mails> {
 }
 
 /// The mails that are wanted, and what the side panel shows.
-fn read(database: &Path, wanted: &Wanted) -> clove_store::Result<Read> {
+fn read(database: &Path, wanted: &Wanted, now: i64) -> clove_store::Result<Read> {
     let store = MailStore::open(database)?;
-    let (mails, found) = mails(&store, wanted)?;
+    let (mails, found) = mails(&store, wanted, now)?;
     let mut folders = HashMap::new();
     for account in store.accounts()? {
         folders.insert(account.id, store.folders(account.id)?);
     }
     Ok(Read {
         mails,
-        unread: store.unread()?.into_iter().collect(),
+        unread: store.unread(now)?.into_iter().collect(),
         folders,
         folder_unread: store.folder_unread()?.into_iter().collect(),
         found,
@@ -104,9 +104,10 @@ impl Inbox {
         self.stale = false;
         let (database, changes, turn) = (self.database.clone(), self.changes, self.turn);
         let wanted = self.wanted();
+        let now = self.clock.now(cx);
         cx.spawn(async move |inbox, cx| {
             let found = cx
-                .background_spawn(async move { read(&database, &wanted) })
+                .background_spawn(async move { read(&database, &wanted, now) })
                 .await;
             // The window is closing if the inbox is gone; then there is nothing to do.
             let taken = inbox.update(cx, |this, cx| {
@@ -135,6 +136,11 @@ impl Inbox {
             });
         })
         .detach();
+    }
+
+    /// Reads anew because mails were put aside or came back.
+    pub(crate) fn reread(&mut self, cx: &mut Context<Self>) {
+        self.refresh(cx);
     }
 
     fn wanted(&self) -> Wanted {

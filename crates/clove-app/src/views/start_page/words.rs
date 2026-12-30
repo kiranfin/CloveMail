@@ -56,6 +56,34 @@ pub(super) fn how_many(tasks: usize, others: bool) -> Option<String> {
     Some(sentence)
 }
 
+/// When a mail comes back: the hour today, the weekday within the next days, else the date.
+pub(in crate::views) fn until_words(until: &ZonedDateTime, now: &ZonedDateTime) -> String {
+    let time = format!("{:02}:{:02}", until.hour(), until.minute());
+    let day = until.date();
+    let days = (day - now.date()).get_days();
+    if days <= 0 {
+        return time;
+    }
+    if days < 7 {
+        let index = usize::from(day.weekday().to_monday_zero_offset().unsigned_abs());
+        let weekday = strings::SHORT_WEEKDAYS
+            .get(index)
+            .map_or("", |day| day.get());
+        return format!("{weekday} {time}");
+    }
+    format!("{} {time}", day_and_month(day))
+}
+
+/// A month with its year, above its days.
+pub(in crate::views) fn month_title(day: Date) -> String {
+    format!("{} {}", long_month(day), day.year())
+}
+
+/// A whole date, as it is said for a day of the calendar.
+pub(in crate::views) fn whole_date(day: Date) -> String {
+    format!("{} {}", day_and_month(day), day.year())
+}
+
 /// What stands at the right of a line: until when, or else when it came.
 pub(super) fn line_date(deadline: Option<Date>, received: i64, now: &ZonedDateTime) -> String {
     let Some(day) = deadline else {
@@ -152,6 +180,21 @@ mod tests {
         assert_eq!(on(civil::date(2026, 12, 30)), "Bis heute");
         assert_eq!(on(civil::date(2026, 12, 31)), "Bis morgen");
         assert_eq!(on(civil::date(2027, 1, 4)), "4. Januar");
+    }
+
+    #[test]
+    fn a_return_is_said_by_hour_weekday_or_date() {
+        let on = |day: Date, hour| {
+            let until = day
+                .at(hour, 0, 0, 0)
+                .to_zoned_datetime(TimeZone::UTC)
+                .unwrap();
+            until_words(&until, &now())
+        };
+
+        assert_eq!(on(civil::date(2026, 12, 30), 18), "18:00");
+        assert_eq!(on(civil::date(2026, 12, 31), 8), "Do 08:00");
+        assert_eq!(on(civil::date(2027, 1, 6), 8), "6. Januar 08:00");
     }
 
     #[test]

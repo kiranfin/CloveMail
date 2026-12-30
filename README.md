@@ -37,10 +37,13 @@ filter.
 - A start page that shows what matters today, decided by rules on your PC: important mails to tick
   off, codes to sign in, and the rest counted by kind. What you tick off is only kept on this PC,
   since not every mail server has such a mark.
+- Putting a mail aside until this evening, tomorrow, next week or a day you pick. It comes back by
+  itself or as soon as somebody answers. This too is only kept on this PC, the mail stays where it
+  is on the server.
 
 ## Planned
 
-- Snoozing, choosing what counts as important, a page to change the look, and notifications.
+- Choosing what counts as important, a page to change the look, and notifications.
 
 ## Outlook.com
 

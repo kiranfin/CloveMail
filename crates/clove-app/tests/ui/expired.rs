@@ -68,7 +68,7 @@ fn an_expired_login_is_marked_and_the_mails_stay(cx: &mut TestAppContext) {
     assert!(app.shows(NOTICE) && app.shows(AGAIN));
     assert!(app.label(ENTRY).contains("Anmeldung abgelaufen"));
     assert!(!app.shows("inbox-trouble"), "it is said once");
-    assert_eq!(world.mail_store().inbox().unwrap().len(), 1);
+    assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 1);
     assert!(app.shows(("mail", 1_u64)), "what was loaded can be read");
 }
 

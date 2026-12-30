@@ -3,13 +3,24 @@
 use std::{sync::Arc, time::Duration};
 
 use clove_core::{kinds::Kind, mail::MessageKey};
-use clove_store::MailStore;
-use gpui_kit::{ClipboardItem, Context, KeyDownEvent, Window};
+use clove_store::{MailStore, Snooze};
+use gpui_kit::{App, ClipboardItem, Context, KeyDownEvent, Window};
 
-use super::{Asked, Load, StartPage};
+use super::{Asked, Load, StartPage, draw::local, words};
+use crate::strings;
 
-/// How long the word about a ticked off mail stands.
+/// How long the word about what was done stands.
 const OFFERED: Duration = Duration::from_secs(8);
+
+/// What was done with a mail that left the page.
+pub(super) enum Done {
+    Ticked,
+    Snoozed {
+        /// What it was before.
+        before: Option<Snooze>,
+        until: i64,
+    },
+}
 
 impl StartPage {
     /// Puts the keyboard on the list.
@@ -17,9 +28,18 @@ impl StartPage {
         self.focus.focus(window, cx);
     }
 
-    /// The mail ticked off last, while that can be taken back.
-    pub(crate) fn ticked(&self) -> Option<MessageKey> {
-        self.ticked
+    /// The words about what was done last, while that can be taken back, and whether it
+    /// was putting a mail aside.
+    pub(crate) fn offered(&self, cx: &App) -> Option<(String, bool)> {
+        let (_, done) = self.offered.as_ref()?;
+        Some(match done {
+            Done::Ticked => (strings::TICKED_OFF.get().to_owned(), false),
+            Done::Snoozed { until, .. } => {
+                let (until, now) = (local(*until), local(self.clock.now(cx)));
+                let until = words::until_words(&until, &now);
+                (format!("{} {until}.", strings::SNOOZED_UNTIL), true)
+            }
+        })
     }
 
     pub(super) fn open_task(&mut self, key: MessageKey, cx: &mut Context<Self>) {
@@ -57,12 +77,18 @@ impl StartPage {
         written.is_ok()
     }
 
-    /// Ticks a mail off. It leaves the page at once, and the next line opens.
+    /// Ticks a mail off.
     pub(super) fn tick_off(&mut self, key: MessageKey, cx: &mut Context<Self>) {
         if !self.write_done(key, true) {
             cx.notify();
             return;
         }
+        self.leave(key, Done::Ticked, cx);
+    }
+
+    /// Takes a mail off the page at once after it was written, opens the next line and
+    /// offers to take that back.
+    pub(super) fn leave(&mut self, key: MessageKey, done: Done, cx: &mut Context<Self>) {
         self.changes += 1;
         if self.open_line() == Some(key) {
             let listed = self.listed();
@@ -76,13 +102,13 @@ impl StartPage {
         if let Load::Ready(today) = &mut self.load {
             today.tasks.retain(|task| task.key != key);
         }
-        self.offer_back(key, cx);
+        self.offer_back(key, done, cx);
         self.refresh(cx);
         cx.notify();
     }
 
-    fn offer_back(&mut self, key: MessageKey, cx: &mut Context<Self>) {
-        self.ticked = Some(key);
+    fn offer_back(&mut self, key: MessageKey, done: Done, cx: &mut Context<Self>) {
+        self.offered = Some((key, done));
         self.offers += 1;
         let offer = self.offers;
         cx.spawn(async move |page, cx| {
@@ -90,7 +116,7 @@ impl StartPage {
             // The window is closing if the page is gone.
             let _ = page.update(cx, |this, cx| {
                 if this.offers == offer {
-                    this.ticked = None;
+                    this.offered = None;
                     cx.notify();
                 }
             });
@@ -98,12 +124,20 @@ impl StartPage {
         .detach();
     }
 
-    /// Brings the mail ticked off last back.
+    /// Brings the mail back that was ticked off or put aside last.
     pub(crate) fn take_back(&mut self, cx: &mut Context<Self>) {
-        let Some(key) = self.ticked.take() else {
+        let Some((key, done)) = self.offered.take() else {
             return;
         };
-        if self.write_done(key, false) {
+        let written = match done {
+            Done::Ticked => self.write_done(key, false),
+            Done::Snoozed { before, .. } => {
+                let written = self.write_snooze(key, before).is_ok();
+                cx.emit(Asked::Aside);
+                written
+            }
+        };
+        if written {
             self.open = Some(key);
         }
         self.changes += 1;

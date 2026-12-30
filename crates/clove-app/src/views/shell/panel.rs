@@ -18,6 +18,7 @@ impl Shell {
             page: self.page,
             current: self.current_entry(cx),
             unread: accounts.iter().map(|a| inbox.unread(a.id)).sum(),
+            later: self.later.read(cx).count(),
             drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
             outgoing: self.outbox.pending().count(),
             list,
@@ -29,7 +30,7 @@ impl Shell {
         let narrowed = match self.page {
             Page::Inbox => *self.inbox.read(cx).place() != Place::All,
             Page::Drafts => self.drafts_of.is_some(),
-            Page::Start | Page::Outbox => false,
+            Page::Start | Page::Outbox | Page::Later => false,
             Page::Rules => true,
         };
         (!narrowed && !self.composing()).then_some(self.page)

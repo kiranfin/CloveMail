@@ -28,7 +28,7 @@ const SIDE: f32 = 24.;
 const CODES: usize = 3;
 
 /// The time where the user is.
-pub(super) fn local(second: i64) -> ZonedDateTime {
+pub(in crate::views) fn local(second: i64) -> ZonedDateTime {
     let time = Timestamp::from_second(second).unwrap_or_default();
     time.to_zoned_datetime(TimeZone::system())
 }
@@ -184,21 +184,28 @@ impl StartPage {
             done,
             pick,
         );
-        Some(row.open(open.then(|| Self::open_part(task, sender, cx))))
+        Some(row.open(open.then(|| self.open_part(task, sender, cx))))
     }
 
-    fn open_part(task: &Task, sender: &str, cx: &mut Context<Self>) -> TaskMore {
+    fn open_part(&self, task: &Task, sender: &str, cx: &mut Context<Self>) -> TaskMore {
         let key = task.key;
         let reason = task
             .reason
             .and_then(|reason| words::reason_text(reason, sender));
+        let reason = if task.returned {
+            Some(strings::WHY_RETURNED.get().to_owned())
+        } else {
+            reason
+        };
+        let mut buttons = vec![
+            Self::button("task-read", strings::READ_MAIL, key, Self::read, cx),
+            Self::button("task-reply", strings::ANSWER, key, Self::reply, cx),
+        ];
+        buttons.extend(self.later_buttons(key, cx));
         TaskMore {
             opening: task.opening.clone().into(),
             reason: reason.map(SharedString::from),
-            buttons: vec![
-                Self::button("task-read", strings::READ_MAIL, key, Self::read, cx),
-                Self::button("task-reply", strings::ANSWER, key, Self::reply, cx),
-            ],
+            buttons,
         }
     }
 
@@ -208,9 +215,10 @@ impl StartPage {
         key: MessageKey,
         action: fn(MessageKey, &mut Context<Self>),
         cx: &mut Context<Self>,
-    ) -> ActionButton {
+    ) -> AnyElement {
         let click = cx.listener(move |_, _, _, cx| action(key, cx));
-        ActionButton::new(id, label.get(), ButtonKind::Secondary).on_click(click)
+        let button = ActionButton::new(id, label.get(), ButtonKind::Secondary).on_click(click);
+        button.into_any_element()
     }
 
     /// The way to the lines beyond the first ones.

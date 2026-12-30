@@ -3,13 +3,13 @@
 //! what can be done with it.
 
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
     Svg, Window, base::Button, base::TestSupportExt as _, div, px,
 };
 
 use super::{
-    ActionButton, Tick,
+    Tick,
     icon::hint,
     shown::{shown, shown_lines},
     spoken::spoken,
@@ -31,7 +31,7 @@ pub struct TaskMore {
     /// Why it is important.
     pub reason: Option<SharedString>,
     /// What can be done with it.
-    pub buttons: Vec<ActionButton>,
+    pub buttons: Vec<AnyElement>,
 }
 
 /// One important mail.
@@ -149,7 +149,14 @@ fn below(more: TaskMore, c: &Palette) -> Div {
         .gap(px(6.))
         .children(opening)
         .children(reason)
-        .child(div().mt(px(4.)).flex().gap(px(8.)).children(more.buttons))
+        .child(
+            div()
+                .mt(px(4.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .children(more.buttons),
+        )
 }
 
 impl RenderOnce for TaskRow {

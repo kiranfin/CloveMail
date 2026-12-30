@@ -236,13 +236,16 @@ impl MailStore {
     /// # Errors
     ///
     /// If the database fails.
-    pub fn unread(&self) -> Result<Vec<(AccountId, usize)>> {
+    pub fn unread(&self, now: i64) -> Result<Vec<(AccountId, usize)>> {
         let mut query = self.db.prepare(
             "SELECT folders.account, count(*) FROM messages
              JOIN folders ON folders.id = messages.folder
-             WHERE folders.role = ?1 AND NOT seen GROUP BY folders.account",
+             WHERE folders.role = ?1 AND NOT seen
+                 AND (snoozed_until IS NULL OR snoozed_until <= ?2)
+             GROUP BY folders.account",
         )?;
-        let found = query.query_map([role_number(FolderRole::Inbox)], |row| {
+        let inbox = i64::from(role_number(FolderRole::Inbox));
+        let found = query.query_map([inbox, now], |row| {
             let count: i64 = row.get(1)?;
             Ok((
                 AccountId(row.get(0)?),

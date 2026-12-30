@@ -65,20 +65,22 @@ pub(crate) fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
 }
 
 impl MailStore {
-    /// The inboxes of all accounts together, the newest first.
+    /// The inboxes of all accounts together, the newest first, without the mails that are
+    /// put aside at `now`, in seconds since 1970.
     ///
     /// # Errors
     ///
     /// If the database fails.
-    pub fn inbox(&self) -> Result<Vec<ListedMail>> {
+    pub fn inbox(&self, now: i64) -> Result<Vec<ListedMail>> {
         let mut query = self.db.prepare(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
                     received, seen, flagged, spam_score
              FROM messages JOIN folders ON folders.id = messages.folder
-             WHERE folders.role = ?1
+             WHERE folders.role = ?1 AND (snoozed_until IS NULL OR snoozed_until <= ?2)
              ORDER BY received DESC, messages.id DESC",
         )?;
-        let found = query.query_map([role_number(FolderRole::Inbox)], listed)?;
+        let inbox = i64::from(role_number(FolderRole::Inbox));
+        let found = query.query_map([inbox, now], listed)?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 

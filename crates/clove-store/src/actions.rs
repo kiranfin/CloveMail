@@ -190,7 +190,7 @@ mod tests {
         store.apply(key, Action::Trash).unwrap();
 
         assert_eq!(save(&mut store, folder, &new), None);
-        assert_eq!(store.inbox().unwrap().len(), 0);
+        assert_eq!(store.inbox(i64::MAX).unwrap().len(), 0);
         let pending = store.pending_actions(folder).unwrap();
         assert_eq!((pending[0].uid, pending[0].action), (1, Action::Trash));
     }

@@ -240,7 +240,7 @@ mod tests {
 
         store.forget_mails(account).unwrap();
 
-        assert_eq!(store.inbox().unwrap().len(), 0);
+        assert_eq!(store.inbox(i64::MAX).unwrap().len(), 0);
         assert_eq!(store.accounts().unwrap().len(), 1);
     }
 

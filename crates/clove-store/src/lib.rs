@@ -29,6 +29,7 @@ mod schema_upgrade_tests;
 mod search;
 mod send_settings;
 mod server_drafts;
+mod snooze;
 mod spam;
 mod spam_use;
 
@@ -53,6 +54,7 @@ pub use rules::{Logged, Waiting};
 pub use saved_drafts::{Discarded, SavedDraft};
 pub use search::{Found, FoundMail};
 pub use server_drafts::ListedDraft;
+pub use snooze::{Snooze, Snoozed};
 pub use today::{LoginLine, Task, Today, Waiting as KindWaiting};
 
 /// One connection to the database.

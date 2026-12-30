@@ -37,6 +37,8 @@ pub struct Task {
     pub deadline: Option<Date>,
     /// Its first words.
     pub opening: String,
+    /// It was put aside and its time has come.
+    pub returned: bool,
 }
 
 /// A code to sign in that just came.
@@ -104,6 +106,7 @@ fn candidate(row: &Row) -> rusqlite::Result<Candidate> {
         reason: Reason::leading(&reasons),
         deadline,
         opening: row.get("preview")?,
+        returned: row.get::<_, Option<i64>>("snoozed_until")?.is_some(),
     };
     Ok(Candidate {
         task,
@@ -130,7 +133,7 @@ impl Today {
                 received: task.received,
             });
         }
-        if one.important {
+        if one.important || task.returned {
             self.tasks.push(task);
         } else if !has_code && !one.seen && one.judged && !one.reasons.contains(&Reason::Spam) {
             let kind = Kind::ALL.into_iter().find(|&k| kind_number(k) == one.kind);
@@ -144,7 +147,8 @@ impl Today {
 
 impl MailStore {
     /// What the start page shows at `now`, in seconds since 1970, to a user in `zone`: the
-    /// mails of all inboxes of the last days that were not answered and not ticked off.
+    /// mails of all inboxes that came or came back in the last days, were not answered and
+    /// not ticked off, and do not wait for later.
     ///
     /// # Errors
     ///
@@ -164,7 +168,9 @@ impl MailStore {
         let mut query = self.db.prepare_cached(
             "SELECT messages.*, folders.account
              FROM messages JOIN folders ON folders.id = messages.folder
-             WHERE folders.role = ?1 AND received >= ?2 AND NOT done AND NOT answered
+             WHERE folders.role = ?1 AND (received >= ?2 OR snoozed_until >= ?2)
+                 AND (snoozed_until IS NULL OR snoozed_until <= ?4)
+                 AND NOT done AND NOT answered
                  AND NOT EXISTS (
                      SELECT 1 FROM messages AS reply JOIN folders AS sent ON sent.id = reply.folder
                      WHERE reply.in_reply_to = messages.message_id AND sent.role = ?3)
@@ -173,7 +179,8 @@ impl MailStore {
         let wanted = params![
             role_number(FolderRole::Inbox),
             now - OPEN_FOR,
-            role_number(FolderRole::Sent)
+            role_number(FolderRole::Sent),
+            now
         ];
         for found in query.query_map(wanted, candidate)? {
             today.take(found?, now);

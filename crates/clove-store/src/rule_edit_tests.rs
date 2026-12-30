@@ -115,7 +115,7 @@ fn applying_marks_the_mail_and_writes_it_down() {
     store.apply_rule(key, id, &[Action::Star], 100).unwrap();
 
     assert!(store.message(key).unwrap().unwrap().flags.flagged);
-    assert!(store.inbox().unwrap()[0].flagged);
+    assert!(store.inbox(i64::MAX).unwrap()[0].flagged);
     let history = store.rule_history(account).unwrap();
     assert_eq!(history[0].1.as_deref(), Some("Zebra"));
     assert_eq!(history[0].0.action, Action::Star);

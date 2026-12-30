@@ -56,7 +56,7 @@ fn arrives(served: &Served, mail: Mail) {
 }
 
 fn inbox(served: &Served) -> Vec<Message> {
-    let mails = served.store.inbox().unwrap().into_iter();
+    let mails = served.store.inbox(i64::MAX).unwrap().into_iter();
     let whole = mails.map(|mail| served.store.message(mail.key).unwrap());
     whole.map(Option::unwrap).collect()
 }

@@ -19,6 +19,8 @@ pub struct IconButton {
     label: SharedString,
     enabled: bool,
     pressed: bool,
+    /// Without its tooltip.
+    silent: bool,
     /// Where Tab comes to it, among the others.
     place: isize,
     on_click: ClickHandler,
@@ -38,6 +40,7 @@ impl IconButton {
             label: label.into(),
             enabled: true,
             pressed: false,
+            silent: false,
             place: 0,
             on_click: Box::new(on_click),
         }
@@ -55,6 +58,13 @@ impl IconButton {
     #[must_use]
     pub(crate) fn last_in_tab_order(mut self) -> Self {
         self.place = 1;
+        self
+    }
+
+    /// Holds the tooltip back, for while the button has its menu open below it.
+    #[must_use]
+    pub fn silent(mut self, silent: bool) -> Self {
+        self.silent = silent;
         self
     }
 
@@ -89,7 +99,7 @@ impl RenderOnce for IconButton {
             .focus_visible(move |style| style.border_color(accent))
             .when_some(lit, Styled::bg)
             .hover(move |style| style.bg(lit.unwrap_or(hover)))
-            .tooltip(hint(self.label))
+            .when(!self.silent, |this| this.tooltip(hint(self.label)))
             .on_click(self.on_click)
             .child(icon(self.icon, color))
     }

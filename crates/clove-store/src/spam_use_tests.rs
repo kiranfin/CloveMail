@@ -35,7 +35,7 @@ fn saying_spam_marks_and_moves_and_taking_it_back_forgets() {
     store.unsay_spam(key).unwrap();
     store.apply(key, Action::MoveTo(inbox)).unwrap();
 
-    assert!(!store.inbox().unwrap()[0].spam);
+    assert!(!store.inbox(i64::MAX).unwrap()[0].spam);
     assert_eq!(store.learned().unwrap(), Tally::default());
 }
 
@@ -52,7 +52,7 @@ fn saying_no_spam_brings_a_mail_back_and_moves_no_other() {
     let applied = store.say_spam(lost, false).unwrap();
 
     assert_eq!(applied, Applied::Moved { from: spam });
-    assert_eq!(store.inbox().unwrap().len(), 2);
+    assert_eq!(store.inbox(i64::MAX).unwrap().len(), 2);
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn without_a_spam_folder_a_mail_is_only_marked() {
 
     assert_eq!(store.say_spam(key, true).unwrap(), Applied::Unchanged);
 
-    assert!(store.inbox().unwrap()[0].spam);
+    assert!(store.inbox(i64::MAX).unwrap()[0].spam);
 }
 
 /// Thirty of each kind, and a new mail that is surely spam.

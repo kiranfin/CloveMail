@@ -104,12 +104,12 @@ fn mails_of_another_server_do_not_stay(cx: &mut TestAppContext) {
 
     app.edit(1);
     app.click("account-save");
-    assert_eq!(world.mail_store().inbox().unwrap().len(), 1);
+    assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 1);
 
     app.edit(1);
     app.click("account-server");
     app.replace("account-host", "imap.elsewhere.example");
     app.type_into("account-password", "secret");
     app.click("account-save");
-    assert_eq!(world.mail_store().inbox().unwrap().len(), 0);
+    assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 0);
 }

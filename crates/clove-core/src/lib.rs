@@ -14,6 +14,7 @@ mod scheme_contrast;
 pub mod search;
 mod settings;
 mod shown;
+pub mod snooze;
 pub mod spam;
 mod store;
 pub mod today;

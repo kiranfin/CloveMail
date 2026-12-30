@@ -174,7 +174,7 @@ async fn an_old_mail_gets_its_content_when_it_is_asked_for() {
     running.inbox.lock().unwrap().mails.push(old);
     running.until(mails(2)).await;
     let store = running.scratch.store();
-    let listed = store.inbox().unwrap();
+    let listed = store.inbox(i64::MAX).unwrap();
     let key = listed.last().unwrap().key;
     assert_eq!(store.body(key).unwrap(), None);
 
@@ -203,7 +203,7 @@ async fn a_change_is_sent_without_waiting_for_news() {
         let mut running = running(idles, None, PASSWORD).await;
         running.until(mails(1)).await;
         let mut store = running.scratch.store();
-        let key = store.inbox().unwrap()[0].key;
+        let key = store.inbox(i64::MAX).unwrap()[0].key;
 
         store.apply(key, Action::Trash).unwrap();
         running.syncer.push(running.account.id);
@@ -217,7 +217,7 @@ async fn a_change_is_sent_without_waiting_for_news() {
 async fn a_file_is_fetched_from_the_server_when_it_is_saved() {
     let mut running = running(true, None, PASSWORD).await;
     running.until(mails(1)).await;
-    let key = running.scratch.store().inbox().unwrap()[0].key;
+    let key = running.scratch.store().inbox(i64::MAX).unwrap()[0].key;
     let account = running.account.id;
 
     let body = running.syncer.files(account, key, vec![0]).await.unwrap();

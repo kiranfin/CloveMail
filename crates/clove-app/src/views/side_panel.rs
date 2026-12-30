@@ -31,6 +31,8 @@ pub(super) struct Shown {
     pub(super) current: Option<Page>,
     /// How many mails of all inboxes are unread.
     pub(super) unread: usize,
+    /// How many mails wait for later.
+    pub(super) later: usize,
     /// How many drafts there are.
     pub(super) drafts: usize,
     /// How many mails have not gone out.
@@ -72,8 +74,8 @@ fn shows(shown: &Shown, page: Page) -> bool {
     shown.current == Some(page)
 }
 
-/// The entries above the addresses: the start page, the inbox of all of them, and the drafts
-/// while there are any.
+/// The entries above the addresses: the start page, the inbox of all of them, and what waits
+/// for later, the drafts and the outbox while there is something in them.
 fn pages(shown: &Shown, cx: &mut Context<Shell>) -> Vec<NavEntry> {
     let text = theme::current(cx).colors.text;
     let start = NavEntry::new(
@@ -94,6 +96,18 @@ fn pages(shown: &Shown, cx: &mut Context<Shell>) -> Vec<NavEntry> {
     .count(shown.unread)
     .current(shows(shown, Page::Inbox));
     let mut pages = vec![start, inbox];
+    if shown.later > 0 || shown.page == Page::Later {
+        let later = NavEntry::new(
+            "nav-later",
+            icon("later", text),
+            strings::LATER,
+            cx.listener(|this: &mut Shell, _, _, cx| this.show_later(cx)),
+        )
+        .icon_only(shown.narrow)
+        .count(shown.later)
+        .current(shows(shown, Page::Later));
+        pages.push(later);
+    }
     // The page stays reachable while it is on screen, also when the last draft is gone.
     if shown.drafts > 0 || shown.page == Page::Drafts {
         let drafts = NavEntry::new(
