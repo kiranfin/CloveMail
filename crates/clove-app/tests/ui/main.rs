@@ -7,6 +7,7 @@ mod common;
 mod servers;
 
 mod addresses;
+mod compose;
 mod inbox;
 mod mail;
 mod reader;

@@ -13,6 +13,7 @@ mod list;
 mod messages;
 mod outbox;
 mod rows;
+mod saved_drafts;
 mod schema;
 #[cfg(test)]
 mod schema_upgrade_tests;
@@ -31,6 +32,7 @@ pub use folders::Folder;
 pub use list::ListedMail;
 pub use messages::NewMessage;
 pub use outbox::{OutboxMail, WaitingMail};
+pub use saved_drafts::{Discarded, SavedDraft};
 
 /// One connection to the database.
 pub struct MailStore {

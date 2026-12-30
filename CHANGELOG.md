@@ -4,6 +4,15 @@
 
 Write and send. In progress.
 
+- "New mail" in the toolbar and `Ctrl+N` open a composer in a tab of its own, several at a
+  time: sender address, recipients with Cc and Bcc, subject and text in Markdown, with buttons
+  for bold, italic, list, link and quote and a preview. Sending comes with a later step.
+- What is typed is saved about a second later, so that closing, `Ctrl+W` or a crash lose next
+  to nothing. Drafts have their own entry in the side panel, where they are opened again or
+  thrown away.
+- The copy on the server is renewed when a draft is closed and at most once a minute while it
+  is written. A draft that is thrown away or moved to another sender address is removed from
+  the server, and one that was changed elsewhere is kept beside it.
 - The rules for writing mails in `clove-core`: sender and recipients of replies, subjects,
   quoting, conversation headers, what is asked before sending, Markdown to HTML and the states
   of a mail on its way out. Nothing of it is visible in the app yet.

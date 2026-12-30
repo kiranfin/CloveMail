@@ -47,6 +47,7 @@ impl Showcase {
             vec![
                 block(t("Felder", "Fields"), self.fields(), cx),
                 block(t("Häkchen", "Ticks"), self.ticks(cx), cx),
+                block(t("Schreiben", "Writing"), self.writing(cx), cx),
             ],
             vec![
                 block(t("Auswahl", "Choices"), self.choices(cx), cx),

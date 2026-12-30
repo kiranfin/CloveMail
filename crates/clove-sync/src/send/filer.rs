@@ -38,11 +38,57 @@ pub(crate) async fn file(around: Rc<Surroundings>, senders: Rc<Senders>) {
             // Nobody waits any more once the window is closed.
             let _ = done.send(answer);
         }
+        if let Err(error) = remove_discarded(&around, &senders).await {
+            tracing::warn!(%error, "the discarded drafts cannot be read");
+        }
         if let Err(error) = file_due(&around, &senders, &mut given_up).await {
             tracing::warn!(%error, "the outbox cannot be read");
         }
         senders.folder_news(around.pace.poll).await;
     }
+}
+
+/// Removes the server copies of drafts that are not wanted any more. What the server cannot
+/// be reached for stays noted.
+pub(super) async fn remove_discarded(
+    around: &Surroundings,
+    senders: &Senders,
+) -> Result<(), SyncError> {
+    for discarded in MailStore::open(around.database())?.discarded_drafts()? {
+        if senders.is_locked(discarded.account) {
+            continue;
+        }
+        let Some((account, password)) = senders.of(discarded.account) else {
+            continue;
+        };
+        let removed = async {
+            let mut session = around.session(&account, &password).await?;
+            remove_copy(&mut session, discarded.copy).await?;
+            if let Err(error) = session.logout().await {
+                tracing::info!(%error, "no goodbye from the server");
+            }
+            Ok::<_, ConnectError>(())
+        };
+        match removed.await {
+            Ok(()) => {}
+            // A server that will not delete it is not asked forever.
+            Err(ConnectError::Refused) => {
+                tracing::warn!(
+                    account = account.id.0,
+                    "a discarded draft stays on the server"
+                );
+            }
+            Err(error) => {
+                tracing::warn!(account = account.id.0, %error, "a draft was not removed");
+                if error == ConnectError::Rejected {
+                    senders.lock(account.id);
+                }
+                continue;
+            }
+        }
+        MailStore::open(around.database())?.forget_discarded(discarded.id)?;
+    }
+    Ok(())
 }
 
 /// Looks at the sent folder for every mail that needs it.

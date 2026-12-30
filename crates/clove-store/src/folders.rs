@@ -46,8 +46,19 @@ impl MailStore {
     ///
     /// If the database fails.
     pub fn forget_mails(&mut self, account: AccountId) -> Result<()> {
-        self.db
-            .execute("DELETE FROM folders WHERE account = ?1", [account.0])?;
+        let change = self.db.transaction()?;
+        change.execute("DELETE FROM folders WHERE account = ?1", [account.0])?;
+        // Drafts stay, but what they know of the old mailbox must not reach the new one.
+        change.execute(
+            "UPDATE drafts SET server_uid = NULL, server_uidvalidity = NULL
+             WHERE account = ?1",
+            [account.0],
+        )?;
+        change.execute(
+            "DELETE FROM discarded_drafts WHERE account = ?1",
+            [account.0],
+        )?;
+        change.commit()?;
         Ok(())
     }
 

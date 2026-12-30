@@ -6,10 +6,13 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
+use clove_core::{
+    compose::DraftId,
+    mail::{Account, AccountId, AccountSettings, MessageKey},
+};
 use clove_sync::{
-    ConnectError, Connector, Events, Fetched, Loaded, SecretString, Syncer, Vault, VaultError,
-    WebPicture,
+    ConnectError, Connector, Events, Fetched, Loaded, SecretString, Syncer, Uploading, Vault,
+    VaultError, WebPicture,
 };
 
 /// Mail servers and saved passwords.
@@ -64,6 +67,12 @@ pub trait Servers: Send + Sync {
 
     /// Fetches the file in one part of a mail.
     fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched;
+
+    /// Puts a saved draft into the drafts folder of its account.
+    fn upload_draft(&self, draft: DraftId) -> Uploading;
+
+    /// Says that server copies of drafts wait in the database to be removed.
+    fn tidy(&self);
 
     /// Fetches pictures from the web, only ever after a click. May take long, so it is not
     /// for the window thread.
@@ -138,6 +147,14 @@ impl Servers for Live {
 
     fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched {
         self.syncer.file(account, key, part)
+    }
+
+    fn upload_draft(&self, draft: DraftId) -> Uploading {
+        self.syncer.upload_draft(draft)
+    }
+
+    fn tidy(&self) {
+        self.syncer.tidy();
     }
 
     fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {

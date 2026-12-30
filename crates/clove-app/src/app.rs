@@ -16,7 +16,7 @@ use crate::{
     data::{SETTINGS, data_folder, database_file, password_service},
     services::{Live, Services},
     strings, theme,
-    views::{Shell, ToggleSidebar},
+    views::{CloseTab, NewMail, Shell, ToggleSidebar},
     window_place,
 };
 
@@ -96,7 +96,11 @@ pub fn init(cx: &mut App) {
     cx.set_app_identity(APP_ID, strings::APP_NAME);
     gpui_kit::init(cx);
     assets::load_fonts(cx);
-    cx.bind_keys([KeyBinding::new("ctrl-b", ToggleSidebar, None)]);
+    cx.bind_keys([
+        KeyBinding::new("ctrl-b", ToggleSidebar, None),
+        KeyBinding::new("ctrl-n", NewMail, None),
+        KeyBinding::new("ctrl-w", CloseTab, None),
+    ]);
     theme::apply(Appearance::default(), cx);
 }
 

@@ -11,10 +11,16 @@ use super::{
     Page, Shell,
     menus::{Which, on_shell},
 };
-use crate::{components::ToolButton, strings};
+use crate::{
+    components::{ToolButton, tool_separator},
+    strings,
+};
 
 impl Shell {
     fn mail_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.writing.composer().is_some() {
+            return vec![Self::discard_tool(cx)];
+        }
         if self.page != Page::Inbox {
             return Vec::new();
         }
@@ -51,6 +57,37 @@ impl Shell {
         ]
     }
 
+    fn discard_tool(cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity().downgrade();
+        let discard = on_shell(&shell, Shell::discard_front);
+        let button = ToolButton::new(
+            "tool-discard",
+            "trash",
+            strings::DISCARD,
+            move |_, w, cx| {
+                discard(w, cx);
+            },
+        );
+        button.into_any_element()
+    }
+
+    fn new_mail_tool(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity().downgrade();
+        let new = on_shell(&shell, Shell::new_mail);
+        let none = self.book.accounts().is_empty();
+        ToolButton::new(
+            "new-mail",
+            "compose",
+            strings::NEW_MAIL,
+            move |_, window, cx| new(window, cx),
+        )
+        .primary()
+        .keys(Some(strings::NEW_MAIL_KEYS.into()))
+        .enabled(!none)
+        .why(none.then(|| strings::ADD_ADDRESS_FIRST.into()))
+        .into_any_element()
+    }
+
     pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity().downgrade();
         let press = on_shell(&shell, |this, _, _| {
@@ -67,6 +104,7 @@ impl Shell {
             .opened
             .element(Which::Design)
             .map(|menu| div().absolute().right_0().top(px(32.)).child(menu));
+        let tools = self.mail_tools(cx);
         div()
             .h(px(40.))
             .flex_shrink_0()
@@ -79,7 +117,10 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(4.))
-                    .children(self.mail_tools(cx)),
+                    .child(self.new_mail_tool(cx))
+                    // A line only where there is something on its other side.
+                    .children((!tools.is_empty()).then(|| tool_separator(cx)))
+                    .children(tools),
             )
             .child(
                 div()

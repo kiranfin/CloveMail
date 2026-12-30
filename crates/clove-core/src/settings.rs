@@ -28,6 +28,8 @@ pub struct Settings {
     pub motion: Motion,
     /// Where the main window was; without it the window opens in the middle.
     pub window: Option<WindowPlace>,
+    /// The number of the account the last new mail was written from.
+    pub last_sender: Option<i64>,
 }
 
 #[cfg(test)]

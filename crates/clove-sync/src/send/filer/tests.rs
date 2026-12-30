@@ -291,6 +291,22 @@ async fn a_sent_mail_leaves_no_draft_on_the_server() {
 }
 
 #[tokio::test]
+async fn a_thrown_away_draft_leaves_the_server_too() {
+    let desk = Desk::new().await;
+    let id = desk.save(&desk.draft());
+    desk.upload(id).await.unwrap();
+    let mut store = desk.scratch.store();
+    store.discard_draft(id).unwrap();
+
+    remove_discarded(&desk.around(), &desk.senders(PASSWORD))
+        .await
+        .unwrap();
+
+    assert_eq!(desk.subjects(DRAFTS).len(), 0);
+    assert_eq!(store.discarded_drafts().unwrap(), []);
+}
+
+#[tokio::test]
 async fn a_rejected_login_is_not_tried_again() {
     let desk = Desk::new().await;
     desk.tried(Event::Accepted);

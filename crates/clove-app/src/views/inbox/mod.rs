@@ -22,7 +22,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, FocusHandle, ScrollStrategy, UniformListScrollHandle,
 };
 
-pub(crate) use date::long_date;
+pub(crate) use date::{date_label, long_date};
 
 use super::reader::{Reader, Shown};
 use crate::{

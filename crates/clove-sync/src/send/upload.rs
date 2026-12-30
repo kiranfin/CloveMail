@@ -90,7 +90,11 @@ pub(super) async fn upload_draft(
     let mut session = session?;
     let new = put(&mut session, &message_id, &bytes).await?;
     let old = store.server_draft(id)?;
-    store.set_server_draft(id, Some(new))?;
+    // Thrown away or moved to another account meanwhile: the new copy is noted for removal.
+    if !store.keep_server_draft(id, draft.account, new)? {
+        senders.file();
+        return Err(SyncError::Gone);
+    }
     let mut outcome = DraftUpload::Saved;
     if let Some(old) = old
         && !remove_copy(&mut session, old).await?

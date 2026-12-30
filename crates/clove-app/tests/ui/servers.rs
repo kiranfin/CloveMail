@@ -3,10 +3,13 @@
 use std::{collections::HashMap, sync::Mutex};
 
 use clove_app::services::Servers;
-use clove_core::mail::{Account, AccountId, AccountSettings, MessageKey};
+use clove_core::{
+    compose::DraftId,
+    mail::{Account, AccountId, AccountSettings, MessageKey},
+};
 use clove_sync::{
-    ConnectError, EventSender, Events, Fetched, Loaded, SecretString, SyncError, SyncEvent,
-    SyncState, VaultError, WebPicture,
+    ConnectError, DraftUpload, EventSender, Events, Fetched, Loaded, SecretString, SyncError,
+    SyncEvent, SyncState, Uploading, VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -45,6 +48,12 @@ pub struct FakeServers {
     pub file_fails: Mutex<Option<SyncError>>,
     /// Each time pictures were asked for, with their addresses.
     pub pictures_asked: Mutex<Vec<Vec<String>>>,
+    /// Each draft whose server copy was asked for.
+    pub uploads: Mutex<Vec<i64>>,
+    /// How an upload goes, `None` for well.
+    pub upload_outcome: Mutex<Option<Result<DraftUpload, SyncError>>>,
+    /// How often server copies were said to wait for removal.
+    pub tidied: Mutex<usize>,
     /// Where the window that runs listens.
     news: Mutex<Option<EventSender>>,
 }
@@ -145,6 +154,19 @@ impl Servers for FakeServers {
         done.send(outcome.map_or_else(|| Ok(b"content".to_vec()), Err))
             .unwrap();
         answer
+    }
+
+    fn upload_draft(&self, draft: DraftId) -> Uploading {
+        self.uploads.lock().unwrap().push(draft.0);
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let outcome = *self.upload_outcome.lock().unwrap();
+        done.send(outcome.unwrap_or(Ok(DraftUpload::Saved)))
+            .unwrap();
+        answer
+    }
+
+    fn tidy(&self) {
+        *self.tidied.lock().unwrap() += 1;
     }
 
     fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {

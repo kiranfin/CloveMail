@@ -2,6 +2,7 @@
 
 mod account;
 mod actions;
+mod compose;
 mod inbox;
 mod reader;
 mod sync;
@@ -9,6 +10,7 @@ mod text;
 
 pub use account::*;
 pub use actions::*;
+pub use compose::*;
 pub use inbox::*;
 pub use reader::*;
 pub use sync::*;

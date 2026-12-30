@@ -39,6 +39,43 @@ pub fn parse_recipient(typed: &str) -> Result<Mailbox, AddressError> {
     Ok(Mailbox::new(name, address.as_str()))
 }
 
+/// What stands in a recipient field, read back. What is no address yet is kept as it was
+/// typed, so that a draft loses nothing; it is marked and never sent.
+#[must_use]
+pub fn typed_recipients(typed: &str) -> Vec<Mailbox> {
+    split_recipients(typed)
+        .into_iter()
+        .map(|part| parse_recipient(part).unwrap_or_else(|_| Mailbox::new("", part)))
+        .collect()
+}
+
+/// The recipients as they are typed into a field.
+#[must_use]
+pub fn recipient_text(recipients: &[Mailbox]) -> String {
+    let written = |one: &Mailbox| {
+        let (name, address) = (one.name(), one.address());
+        if name.is_empty() {
+            address.to_owned()
+        } else if name.contains([',', ';', '<', '>']) {
+            format!("\"{name}\" <{address}>")
+        } else {
+            format!("{name} <{address}>")
+        }
+    };
+    recipients
+        .iter()
+        .map(written)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Whether every recipient has a usable address.
+#[must_use]
+pub fn all_usable(recipients: &[Mailbox]) -> bool {
+    let usable = |one: &Mailbox| EmailAddress::parse(one.address()).is_ok();
+    recipients.iter().all(usable)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,6 +100,18 @@ mod tests {
 
         assert_eq!((jo.name(), jo.address()), ("Doe, Jo", "jo@example.org"));
         assert_eq!(parse_recipient("jo@example.org").unwrap().name(), "");
+    }
+
+    #[test]
+    fn a_field_comes_back_as_it_was_read() {
+        let typed = "\"Doe, Jo\" <jo@example.org>, Max <max@example.org>, kim@ex";
+
+        let read = typed_recipients(typed);
+
+        assert_eq!(recipient_text(&read), typed);
+        assert!(!all_usable(&read));
+        assert!(all_usable(&read[..2]));
+        assert_eq!(recipient_text(&[]), "");
     }
 
     #[test]

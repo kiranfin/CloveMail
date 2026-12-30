@@ -10,9 +10,10 @@ use rusqlite::{OptionalExtension, Row, params};
 use crate::{
     MailStore, Result,
     rows::{joined, split, state_number},
+    saved_drafts::drop_copy,
 };
 
-fn draft(row: &Row) -> rusqlite::Result<Draft> {
+pub(crate) fn draft(row: &Row) -> rusqlite::Result<Draft> {
     let account = AccountId(row.get("account")?);
     let mut draft = Draft::new(account, row.get("sender")?);
     draft.to = split(&row.get::<_, String>("recipients")?);
@@ -46,7 +47,19 @@ impl MailStore {
         draft: &Draft,
         now: i64,
     ) -> Result<Option<DraftId>> {
-        let written = self.db.execute(
+        let change = self.db.transaction()?;
+        // Another account has another drafts folder; the copy in the old one has to go.
+        if let Some(id) = id {
+            let leaving: bool = change.query_row(
+                "SELECT EXISTS (SELECT 1 FROM outbox WHERE draft = ?1 AND state != ?2)",
+                params![id.0, state_number(State::Draft)],
+                |row| row.get(0),
+            )?;
+            if !leaving {
+                drop_copy(&change, id, Some(draft.account))?;
+            }
+        }
+        let written = change.execute(
             "INSERT INTO drafts (id, account, sender, recipients, copies, blind_copies,
                  subject, text, cursor, in_reply_to, refs, changed)
              SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
@@ -72,7 +85,8 @@ impl MailStore {
                 state_number(State::Draft),
             ],
         )?;
-        let saved = id.unwrap_or_else(|| DraftId(self.db.last_insert_rowid()));
+        let saved = id.unwrap_or_else(|| DraftId(change.last_insert_rowid()));
+        change.commit()?;
         Ok((written > 0).then_some(saved))
     }
 

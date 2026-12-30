@@ -53,8 +53,8 @@ impl Senders {
         self.outbox.notify_one();
     }
 
-    /// A sent folder may have to be looked at.
-    pub(super) fn file(&self) {
+    /// A sent or drafts folder may have to be looked at.
+    pub(crate) fn file(&self) {
         self.folders.notify_one();
     }
 

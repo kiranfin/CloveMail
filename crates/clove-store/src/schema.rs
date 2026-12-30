@@ -90,6 +90,7 @@ CREATE TABLE pictures (
 DELETE FROM bodies;
 ",
     include_str!("migrations/v3.sql"),
+    include_str!("migrations/v4.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {

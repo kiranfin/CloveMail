@@ -1,21 +1,26 @@
 //! The main window: title bar, toolbar, side panel and the page beside it.
 
 mod addresses;
+mod compose;
+mod discard;
 mod menus;
 mod preferences;
+mod tabs;
 mod toolbar;
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use clove_core::{Settings, Store, UiLanguage, mail::AccountId};
 use clove_sync::Events;
+use compose::Writing;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
 };
 
 use super::{
-    account::AccountDialog, inbox::Inbox, reader::forget_originals, side_panel, start_page,
+    account::AccountDialog, drafts::drafts_page, inbox::Inbox, reader::forget_originals,
+    side_panel, start_page,
 };
 use crate::{
     accounts::AccountBook,
@@ -30,7 +35,11 @@ actions!(
         /// Folds the side panel to its icons, or unfolds it.
         ToggleSidebar,
         /// Opens the dialog for a new address.
-        AddAddress
+        AddAddress,
+        /// Writes a new mail.
+        NewMail,
+        /// Closes the draft on screen.
+        CloseTab
     ]
 );
 
@@ -41,6 +50,7 @@ use menus::Opened;
 pub(crate) enum Page {
     Start,
     Inbox,
+    Drafts,
 }
 
 /// The main window.
@@ -61,6 +71,9 @@ pub struct Shell {
     opened: Opened,
     /// Something went wrong that the user has to know.
     trouble: Option<strings::Text>,
+    database: PathBuf,
+    writing: Writing,
+    _quitting: Subscription,
 }
 
 impl Shell {
@@ -84,6 +97,11 @@ impl Shell {
         forget_originals(&database);
         let servers = Arc::clone(&services.servers);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
+        // "Exit" in the menu closes no window first.
+        let quitting = cx.on_app_quit(|this, cx| {
+            this.save_drafts(cx);
+            async {}
+        });
         // The side panel shows the numbers of the inbox.
         cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
         let mut book = AccountBook::open(&services.database, services.servers);
@@ -100,9 +118,13 @@ impl Shell {
             focus,
             opened: Opened::default(),
             trouble,
+            database: services.database,
+            writing: Writing::default(),
+            _quitting: quitting,
         };
         this.follow_settings(cx);
         this.inform_inbox(cx);
+        this.reload_drafts(cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this
@@ -136,12 +158,20 @@ impl Shell {
 
     pub(super) fn show_start(&mut self, cx: &mut Context<Self>) {
         self.page = Page::Start;
+        self.writing.leave();
         cx.notify();
+    }
+
+    pub(super) fn show_drafts(&mut self, cx: &mut Context<Self>) {
+        self.page = Page::Drafts;
+        self.writing.leave();
+        self.reload_drafts(cx);
     }
 
     /// Shows the inbox of all addresses, or of one.
     pub(super) fn show_inbox(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
         self.page = Page::Inbox;
+        self.writing.leave();
         self.inbox.update(cx, |inbox, cx| inbox.show(only, cx));
         cx.notify();
     }
@@ -158,14 +188,23 @@ impl Shell {
             page: self.page,
             only,
             unread,
+            drafts: self.writing.drafts.as_ref().map_or(0, Vec::len),
+            composing: self.writing.composer().is_some(),
         };
         side_panel::side_panel(&shown, cx)
     }
 
     fn page(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(composer) = self.writing.composer() {
+            return composer.clone().into_any_element();
+        }
         match self.page {
             Page::Start => start_page::start_page(self.settings.appearance.scene, &self.book, cx),
             Page::Inbox => self.inbox.clone().into_any_element(),
+            Page::Drafts => {
+                let drafts = self.writing.drafts.as_deref();
+                drafts_page(drafts, self.book.accounts(), cx)
+            }
         }
     }
 
@@ -184,7 +223,9 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let bar = title_bar(self.menu_titles(cx), None, cx);
+        let tabs = self.tabs(cx);
+        let bar = title_bar(self.menu_titles(cx), tabs, cx);
+        let question = self.discard_question(cx);
         let tools = self.toolbar(cx);
         let body = div()
             .flex_1()
@@ -198,12 +239,22 @@ impl Render for Shell {
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
         let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
+        let note = self
+            .writing
+            .note
+            .map(|text| toast("draft-note", text, None, cx));
         let content = div()
             .id("shell")
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
                 this.open_address(None, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NewMail, window, cx| {
+                this.new_mail(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
+                this.close_front(window, cx);
             }))
             .relative()
             .size_full()
@@ -218,6 +269,8 @@ impl Render for Shell {
             .child(tools)
             .child(body)
             .children(notice)
+            .children(note)
+            .children(question)
             .children(self.address_menu.as_ref().map(OpenMenu::element))
             .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
         SmoothScroll::new(content)

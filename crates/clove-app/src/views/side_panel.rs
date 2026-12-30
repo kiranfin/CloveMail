@@ -30,14 +30,18 @@ pub(super) struct Shown<'a> {
     pub(super) only: Option<AccountId>,
     /// How many mails of each address are unread, in the order of the accounts.
     pub(super) unread: Vec<usize>,
+    /// How many drafts there are.
+    pub(super) drafts: usize,
+    /// Whether a mail is written where the page would be.
+    pub(super) composing: bool,
 }
 
 pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyElement {
     let (narrow, known) = (shown.narrow, shown.known);
-    let [start, inbox] = pages(shown, cx);
+    let pages = pages(shown, cx);
     let entries = shown.accounts.iter().zip(&shown.unread);
     let entries = entries.map(|(account, &unread)| {
-        let current = shown.page == Page::Inbox && shown.only == Some(account.id);
+        let current = shows(shown, Page::Inbox) && shown.only == Some(account.id);
         entry(account, narrow, cx).count(unread).current(current)
     });
     let entries: Vec<_> = entries.collect();
@@ -58,16 +62,21 @@ pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyEleme
         .flex()
         .flex_col()
         .gap(px(2.))
-        .child(start)
-        .child(inbox)
+        .children(pages)
         .child(heading(narrow, known, cx))
         .children(entries)
         .children(none)
         .into_any_element()
 }
 
-/// The entries above the addresses: the start page and the inbox of all of them.
-fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> [NavEntry; 2] {
+/// Whether `page` is what is on screen.
+fn shows(shown: &Shown<'_>, page: Page) -> bool {
+    !shown.composing && shown.page == page
+}
+
+/// The entries above the addresses: the start page, the inbox of all of them, and the drafts
+/// while there are any.
+fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
     let text = theme::current(cx).colors.text;
     let start = NavEntry::new(
         "nav-start",
@@ -76,7 +85,7 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> [NavEntry; 2] {
         cx.listener(|this: &mut Shell, _, _, cx| this.show_start(cx)),
     )
     .icon_only(shown.narrow)
-    .current(shown.page == Page::Start);
+    .current(shows(shown, Page::Start));
     let inbox = NavEntry::new(
         "nav-inbox",
         icon("inbox", text),
@@ -85,8 +94,22 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> [NavEntry; 2] {
     )
     .icon_only(shown.narrow)
     .count(shown.unread.iter().sum())
-    .current(shown.page == Page::Inbox && shown.only.is_none());
-    [start, inbox]
+    .current(shows(shown, Page::Inbox) && shown.only.is_none());
+    let mut pages = vec![start, inbox];
+    // The page stays reachable while it is on screen, also when the last draft is gone.
+    if shown.drafts > 0 || shown.page == Page::Drafts {
+        let drafts = NavEntry::new(
+            "nav-drafts",
+            icon("compose", text),
+            strings::DRAFTS,
+            cx.listener(|this: &mut Shell, _, _, cx| this.show_drafts(cx)),
+        )
+        .icon_only(shown.narrow)
+        .count(shown.drafts)
+        .current(shows(shown, Page::Drafts));
+        pages.push(drafts);
+    }
+    pages
 }
 
 /// The entry of an address, which narrows the inbox to it. The right button opens its menu.

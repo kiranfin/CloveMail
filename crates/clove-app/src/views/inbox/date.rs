@@ -6,7 +6,7 @@ use crate::strings;
 
 /// The time for today, "yesterday", day and month within the year of `now`, and the whole
 /// date before that. Days are those of the time zone of `now`.
-pub(super) fn date_label(received: i64, now: &ZonedDateTime) -> String {
+pub(crate) fn date_label(received: i64, now: &ZonedDateTime) -> String {
     let Ok(at) = Timestamp::from_second(received) else {
         return String::new();
     };

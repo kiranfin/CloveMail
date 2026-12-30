@@ -7,6 +7,7 @@ mod lists;
 mod looks;
 mod messages;
 mod switches;
+mod writing;
 
 use clove_app::{
     app, assets,
@@ -37,6 +38,7 @@ struct Showcase {
     forms: forms::State,
     lists: lists::State,
     messages: messages::State,
+    writing: writing::State,
 }
 
 /// A text of the showcase itself, in the spoken language.
@@ -96,6 +98,7 @@ impl Showcase {
             forms: forms::State::new(window, cx),
             lists: lists::State::new(cx),
             messages: messages::State::new(cx),
+            writing: writing::State::new(window, cx),
             settings,
         }
     }

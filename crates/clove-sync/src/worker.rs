@@ -119,6 +119,7 @@ enum Order {
     Push(AccountId),
     Send,
     Upload(DraftId, oneshot::Sender<Result<DraftUpload, SyncError>>),
+    Tidy,
     Forget(AccountId),
 }
 
@@ -209,6 +210,11 @@ impl Syncer {
         answer
     }
 
+    /// Says that server copies of drafts wait in the database to be removed.
+    pub fn tidy(&self) {
+        self.order(Order::Tidy);
+    }
+
     /// Stops watching an account.
     pub fn forget(&self, account: AccountId) {
         self.order(Order::Forget(account));
@@ -245,23 +251,7 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
     while let Some(order) = orders.recv().await {
         match order {
             Order::Watch(account, password) => {
-                senders.know((*account).clone(), password.clone());
-                let wake = Rc::default();
-                let task = follow(
-                    Rc::clone(&surroundings),
-                    (*account).clone(),
-                    password.clone(),
-                    Rc::clone(&wake),
-                );
-                let new = Watched {
-                    task: spawn_local(task),
-                    account: *account,
-                    password,
-                    wake,
-                };
-                if let Some(old) = watched.insert(new.account.id, new) {
-                    old.task.abort();
-                }
+                watch(&surroundings, &senders, &mut watched, *account, password);
             }
             Order::Load(id, key, done) => {
                 let around = Rc::clone(&surroundings);
@@ -283,6 +273,7 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
             }
             Order::Send => senders.wake(),
             Order::Upload(draft, done) => senders.upload(draft, done),
+            Order::Tidy => senders.file(),
             Order::Forget(id) => {
                 senders.forget(id);
                 if let Some(old) = watched.remove(&id) {
@@ -290,6 +281,33 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                 }
             }
         }
+    }
+}
+
+/// Follows the inbox of an account, in place of what was followed for it before.
+fn watch(
+    surroundings: &Rc<Surroundings>,
+    senders: &Senders,
+    watched: &mut HashMap<AccountId, Watched>,
+    account: Account,
+    password: SecretString,
+) {
+    senders.know(account.clone(), password.clone());
+    let wake = Rc::default();
+    let task = follow(
+        Rc::clone(surroundings),
+        account.clone(),
+        password.clone(),
+        Rc::clone(&wake),
+    );
+    let new = Watched {
+        task: spawn_local(task),
+        account,
+        password,
+        wake,
+    };
+    if let Some(old) = watched.insert(new.account.id, new) {
+        old.task.abort();
     }
 }
 

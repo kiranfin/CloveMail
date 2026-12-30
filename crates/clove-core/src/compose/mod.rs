@@ -3,6 +3,7 @@
 
 mod checks;
 mod draft;
+mod format;
 mod markdown;
 mod outbox;
 mod quote;
@@ -14,10 +15,13 @@ mod thread;
 
 pub use checks::{Question, questions};
 pub use draft::{Draft, DraftId};
+pub use format::{Edit, Format, format};
 pub use markdown::to_html;
 pub use outbox::{Event, Failure, State, after, after_restart};
 pub use quote::quoted;
-pub use recipients::{parse_recipient, split_recipients};
+pub use recipients::{
+    all_usable, parse_recipient, recipient_text, split_recipients, typed_recipients,
+};
 pub use reply::{Original, Recipients, reply, reply_all};
 pub use sender::{Identity, new_mail_sender, reply_sender};
 pub use subject::{forward_subject, reply_subject};
