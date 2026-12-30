@@ -1,7 +1,7 @@
 //! An entry of the side panel, with its name or only its icon.
 
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
     prelude::FluentBuilder as _, px,
@@ -25,6 +25,11 @@ type Landing = Box<dyn FnOnce(Button, Rgba) -> Button>;
 const FIRST_LEVEL: f32 = 28.;
 const LEVEL: f32 = 16.;
 
+/// Height of an entry.
+pub const NAV_ENTRY: f32 = 32.;
+/// Height of an entry with a second line.
+pub const NAV_ENTRY_TALL: f32 = 46.;
+
 /// The button that shows what belongs below an entry.
 struct Fold {
     open: bool,
@@ -38,6 +43,8 @@ pub struct NavEntry {
     id: ElementId,
     icon: Svg,
     label: SharedString,
+    /// A quiet second line. A folded panel has none.
+    detail: Option<SharedString>,
     count: Option<usize>,
     /// Something about it needs a look, in words.
     mark: Option<SharedString>,
@@ -67,6 +74,7 @@ impl NavEntry {
             id: id.into(),
             icon,
             label: shown(label.into()),
+            detail: None,
             count: None,
             mark: None,
             current: false,
@@ -78,6 +86,13 @@ impl NavEntry {
             on_menu: None,
             landing: None,
         }
+    }
+
+    /// Says more in a small second line, which makes the entry taller.
+    #[must_use]
+    pub fn detail(mut self, detail: Option<SharedString>) -> Self {
+        self.detail = detail.map(shown);
+        self
     }
 
     /// A number at the right end; none for nothing.
@@ -164,6 +179,34 @@ impl NavEntry {
     }
 }
 
+impl NavEntry {
+    fn height(&self) -> f32 {
+        if self.detail.is_some() && !self.narrow {
+            NAV_ENTRY_TALL
+        } else {
+            NAV_ENTRY
+        }
+    }
+
+    /// All it says, for a screen reader.
+    fn named(&self) -> SharedString {
+        let count = self.count.map(|count| count.to_string());
+        let said = [Some(&self.label), self.detail.as_ref(), self.mark.as_ref()];
+        let mut said: Vec<&str> = said.into_iter().flatten().map(AsRef::as_ref).collect();
+        said.extend(count.as_deref());
+        said.join(", ").into()
+    }
+
+    /// What a folded panel leaves out, else the second line, which may be cut off.
+    fn tip(&self) -> Option<SharedString> {
+        if self.narrow {
+            Some(self.named())
+        } else {
+            self.detail.clone()
+        }
+    }
+}
+
 /// The arrow of an entry with more below it. Its click is not one on the entry.
 fn arrow(id: ElementId, fold: Fold, c: &Palette) -> Button {
     let (glyph, label) = if fold.open {
@@ -187,6 +230,21 @@ fn arrow(id: ElementId, fold: Fold, c: &Palette) -> Button {
         .child(icon(glyph, c.muted).size(px(13.)))
 }
 
+/// The name, and below it what says more.
+fn words(label: SharedString, detail: Option<SharedString>, c: &Palette) -> Div {
+    let detail = detail.map(|detail| {
+        div()
+            .truncate()
+            .text_size(px(11.))
+            .line_height(px(15.))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(c.muted)
+            .child(detail)
+    });
+    let label = div().truncate().child(label);
+    div().flex_1().min_w_0().child(label).children(detail)
+}
+
 fn on_right_click(entry: Button, on_menu: MenuHandler) -> Button {
     entry.on_mouse_down(
         MouseButton::Right,
@@ -204,15 +262,11 @@ impl RenderOnce for NavEntry {
         let current = self.current;
         let (c, radius) = (theme.colors.clone(), theme.radii.row);
         let narrow = self.narrow;
+        let (height, named, tip) = (self.height(), self.named(), self.tip());
         let inset =
             (!narrow && self.depth > 0).then(|| FIRST_LEVEL + LEVEL * f32::from(self.depth - 1));
         let fold = self.fold.filter(|_| !narrow);
         let fold = fold.map(|fold| arrow(self.id.clone(), fold, &c));
-        let count = self.count.map(|count| count.to_string());
-        let said = [Some(&self.label), self.mark.as_ref()];
-        let mut said: Vec<&str> = said.into_iter().flatten().map(AsRef::as_ref).collect();
-        said.extend(count.as_deref());
-        let named = SharedString::from(said.join(", "));
         let mark = self
             .mark
             .is_some()
@@ -222,7 +276,6 @@ impl RenderOnce for NavEntry {
             Some(_) if narrow => icon("warn", c.important),
             _ => self.icon,
         };
-        let tip = narrow.then(|| named.clone());
         let ring = match self.listed {
             Some(true) => c.accent.into(),
             _ => gpui_kit::transparent_black(),
@@ -235,7 +288,7 @@ impl RenderOnce for NavEntry {
             })
             .selected(self.current)
             .w_full()
-            .h(px(30.))
+            .h(px(height))
             .flex_shrink_0()
             .when(!narrow, |this| this.justify_start().gap(px(9.)).px(px(9.)))
             .when_some(inset, |this, inset| this.pl(px(inset)))
@@ -245,18 +298,21 @@ impl RenderOnce for NavEntry {
             .border_color(ring)
             .focus_visible(move |style| style.border_color(c.accent))
             // The current entry keeps its tint under the pointer.
-            .hover(move |style| style.bg(if current { c.control_hover } else { c.control }))
+            .hover(move |style| style.bg(if current { c.selection } else { c.control }))
             .when(current, |this| {
-                this.bg(c.control_hover).font_weight(FontWeight::MEDIUM)
+                this.bg(c.selection).font_weight(FontWeight::MEDIUM)
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
             .when_some(self.landing, |entry, landing| landing(entry, c.accent))
             .child(sign)
             .when(!narrow, |this| {
-                this.child(div().flex_1().min_w_0().truncate().child(self.label))
+                this.child(words(self.label, self.detail, &c))
                     .children(mark)
-                    .children(count.map(|count| div().text_color(c.muted).child(count)))
+                    .children(
+                        self.count
+                            .map(|count| div().text_color(c.muted).child(count.to_string())),
+                    )
                     .children(fold)
             })
     }

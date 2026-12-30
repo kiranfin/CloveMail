@@ -81,6 +81,7 @@ impl Showcase {
             )
             .into_any_element(),
             entry("e-private", "start", c.addr_koralle, "Privat")
+                .detail(Some("kim@example.org".into()))
                 .count(3)
                 .fold(true, |_, _, _| {})
                 .into_any_element(),
@@ -147,19 +148,21 @@ impl Showcase {
     }
 }
 
-/// An unread row, a read one and the chosen one with the keyboard on it.
+/// A row that looks like spam with its folder, an unread one, one without the color of an address
+/// and the chosen one with the keyboard on it.
 fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
     let c = &theme::current(cx).colors;
     let row = |number: usize, sender: &'static str, subject: &'static str| {
         let lines = MailLines {
             sender: sender.into(),
+            person: sender.into(),
             subject: subject.into(),
             date: "08:04".into(),
             address: "Privat".into(),
-            color: c.addr_koralle,
+            color: (number != 2).then_some(c.addr_koralle),
+            folder: (number == 4).then(|| "Spam".into()),
         };
-        let mark = icon("start", c.addr_koralle);
-        MailRow::new(("row", number), mark, lines, |_, _, _| {})
+        MailRow::new(("row", number), lines, |_, _, _| {})
     };
     let new = row(
         1,

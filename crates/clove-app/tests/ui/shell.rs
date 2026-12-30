@@ -7,7 +7,7 @@ use gpui_kit::TestAppContext;
 use crate::common::{App, World};
 
 /// Widths of the side panel, with names and folded to icons.
-const PANEL: f32 = 196.;
+const PANEL: f32 = 216.;
 const RAIL: f32 = 42.;
 
 fn background_of(app: &mut App<'_>) -> gpui_kit::Rgba {

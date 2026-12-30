@@ -85,6 +85,24 @@ fn a_failed_fetch_is_said_with_and_without_mails(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_row_marks_its_address_only_among_mails_of_several(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app, "jo@gmx.de");
+    fetch(&world, 1, 1..=1);
+    up_to_date(&mut app, &world, 1);
+    app.click("nav-inbox");
+    assert!(app.shows(("mail", 1_u64)) && !app.shows("avatar-address"));
+
+    add(&mut app, "jo@web.de");
+    app.click("nav-inbox");
+    assert!(app.shows("avatar-address"));
+
+    app.click(("address", 1_u64));
+    assert!(app.shows(("mail", 1_u64)) && !app.shows("avatar-address"));
+}
+
+#[gpui_kit::test]
 fn mails_of_all_addresses_are_listed_newest_first_and_narrowed_by_one(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);

@@ -1,18 +1,20 @@
-//! One mail of a list: a dot while it is unread, the mark of its address, sender and subject,
-//! and at the right when it came and to which address.
+//! One mail of a list: a dot while it is unread, the initials of its sender with the color of
+//! the address it came to, sender and subject, and when it came.
 
 use gpui_kit::{
     App, AppContext as _, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _,
     IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::Button, div,
     prelude::FluentBuilder as _, px,
 };
 
-use super::{DragChip, Finding, icon::icon, marked::marked, shown::shown, spoken::spoken};
+use super::{
+    DragChip, Finding, avatar::avatar_of, icon::icon, marked::marked, shown::shown, spoken::spoken,
+};
 use crate::theme::{self, Palette};
 
 /// Height of every row, so that a long list only has to draw what is on screen.
-pub const MAIL_ROW: f32 = 48.;
+pub const MAIL_ROW: f32 = 64.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// Makes the row something that can be dragged.
@@ -24,21 +26,24 @@ type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 pub struct MailLines {
     /// Name or address of the sender.
     pub sender: SharedString,
+    /// Whose initials stand in the circle. Empty if nobody is known.
+    pub person: SharedString,
     /// The subject.
     pub subject: SharedString,
     /// When it came.
     pub date: SharedString,
     /// Name of the address it came to.
     pub address: SharedString,
-    /// The color of that address.
-    pub color: Rgba,
+    /// The color of that address, where the list holds mails of several.
+    pub color: Option<Rgba>,
+    /// The folder it lies in, where the list holds mails of several.
+    pub folder: Option<SharedString>,
 }
 
 /// A row of a mail list.
 #[derive(IntoElement)]
 pub struct MailRow {
     id: ElementId,
-    mark: Svg,
     lines: MailLines,
     /// Said in front of the rest while the mail is unread.
     unread: Option<SharedString>,
@@ -62,13 +67,11 @@ impl MailRow {
     /// A row that calls `on_click`.
     pub fn new(
         id: impl Into<ElementId>,
-        mark: Svg,
         lines: MailLines,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
             id: id.into(),
-            mark,
             lines,
             unread: None,
             selected: false,
@@ -150,20 +153,22 @@ impl MailRow {
     }
 }
 
-/// One of the two lines: the text, which gives way, and a short note at the right.
-fn line(left: SharedString, found: &Finding, mark: Rgba, right: SharedString) -> (Div, Div) {
-    let ranges = found.in_text(&left);
-    let left = div()
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .child(marked(left, ranges, mark));
-    let right = div()
+/// The text of a line, which gives way to what stands at its right.
+fn line(text: SharedString, found: &Finding, mark: Rgba) -> Div {
+    let ranges = found.in_text(&text);
+    let text = marked(text, ranges, mark);
+    div().flex_1().min_w_0().truncate().child(text)
+}
+
+/// A short quiet note at the right of a line.
+fn note(text: SharedString, c: &Palette) -> Div {
+    div()
         .flex_shrink_0()
         .max_w(px(120.))
         .truncate()
-        .child(right);
-    (left, right)
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(text)
 }
 
 /// What a row says besides its lines.
@@ -180,20 +185,21 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
     let sender = shown(lines.sender);
     let subject = shown(lines.subject);
     let address = shown(lines.address);
+    let folder = lines.folder.map(shown);
     let said = spoken([
         extras.unread.as_deref().unwrap_or_default(),
         &sender,
         &subject,
         &lines.date,
         &address,
+        folder.as_deref().unwrap_or_default(),
         extras.files.as_deref().unwrap_or_default(),
         extras.star.as_deref().unwrap_or_default(),
         extras.spam.as_deref().unwrap_or_default(),
     ]);
     let mark = c.found(false);
-    let (name, date) = line(sender, &extras.marks.0, mark, lines.date);
-    let (title, place) = line(subject, &extras.marks.1, mark, address);
-    let name = name.when(extras.unread.is_some(), |this| {
+    let title = line(subject, &extras.marks.1, mark);
+    let name = line(sender, &extras.marks.0, mark).when(extras.unread.is_some(), |this| {
         this.font_weight(FontWeight::SEMIBOLD)
     });
     let clip = extras
@@ -212,16 +218,21 @@ fn text(lines: MailLines, extras: &Extras, c: &Palette) -> (Div, SharedString) {
     let first = first.children(spam).children(star).children(clip);
     let second = div()
         .flex()
+        .items_center()
         .gap(px(8.))
-        .child(title.text_color(c.muted))
-        .child(place.text_color(lines.color));
+        .child(title.text_color(if extras.unread.is_some() {
+            c.text
+        } else {
+            c.muted
+        }))
+        .children(folder.map(|folder| note(folder, c)));
     let both = div()
         .flex_1()
         .min_w_0()
         .flex()
         .flex_col()
-        .line_height(px(19.))
-        .child(first.child(date.text_color(c.muted)))
+        .line_height(px(20.))
+        .child(first.child(note(lines.date, c)))
         .child(second);
     (both, said)
 }
@@ -259,6 +270,12 @@ impl RenderOnce for MailRow {
             star: self.star,
             spam: self.spam,
         };
+        let behind = if selected { c.selection } else { c.panel };
+        let address = self
+            .lines
+            .color
+            .map(|color| (self.lines.address.clone(), color));
+        let face = avatar_of(&self.lines.person, address, behind, cx);
         let (text, said) = text(self.lines, &extras, &c);
         let ring = if self.cursor {
             c.accent.into()
@@ -289,7 +306,7 @@ impl RenderOnce for MailRow {
             .when_some(self.on_menu, on_right_click)
             .when_some(self.carry, |row, carry| carry(row))
             .child(dot)
-            .child(div().ml(px(5.)).mr(px(11.)).child(self.mark))
+            .child(div().ml(px(5.)).mr(px(11.)).child(face))
             .child(text)
     }
 }

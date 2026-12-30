@@ -5,19 +5,40 @@ use std::{ops::Range, rc::Rc};
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, KeyDownEvent,
-    ParentElement as _, ScrollStrategy, Styled as _, Window, base::TestSupportExt as _, div, px,
-    uniform_list,
+    ParentElement as _, ScrollStrategy, Styled as _, Window,
+    base::{TestSupportExt as _, v_virtual_list},
+    div, px, size,
 };
 
-use super::{Line, Shell, Target, lines::Sign};
+use super::{Line, RowKey, Shell, Target, lines::Sign};
 use crate::{
-    components::{GUTTER, NavEntry, Scrolled, address_mark, icon, said},
+    components::{
+        GUTTER, NAV_ENTRY, NAV_ENTRY_TALL, NavEntry, Scrolled, address_color, address_mark, icon,
+        said,
+    },
     strings, theme,
     views::{inbox::DraggedMails, shell::FolderTask},
 };
 
-/// Height of a line with the gap below it.
-const LINE: f32 = 32.;
+/// The gap below a line.
+const GAP: f32 = 2.;
+/// The space above an address, which sets it apart from the folders of the one before.
+const APART: f32 = 12.;
+
+/// The space above line `at`.
+fn above(line: &Line, at: usize, narrow: bool) -> f32 {
+    let first = at == 0 || !matches!(line.key, RowKey::Address(_));
+    if first || narrow { 0. } else { APART }
+}
+
+/// Height of a line with the gap below it. An address with a name of its own has two rows.
+fn height(line: &Line, narrow: bool) -> f32 {
+    if line.detail.is_some() && !narrow {
+        NAV_ENTRY_TALL + GAP
+    } else {
+        NAV_ENTRY + GAP
+    }
+}
 
 /// Where a key leads from line `at`.
 fn target(key: &str, at: usize, count: usize) -> Option<usize> {
@@ -49,17 +70,27 @@ impl Shell {
         let lines = Rc::new(self.lines(narrow, cx));
         let focused = self.tree.focus.is_focused(window);
         let cursor = focused.then(|| self.cursor_in(&lines)).flatten();
-        let count = lines.len();
+        let heights = lines
+            .iter()
+            .enumerate()
+            .map(|(at, line)| size(px(0.), px(above(line, at, narrow) + height(line, narrow))));
+        let heights = Rc::new(heights.collect());
         let shown = Rc::clone(&lines);
-        let draw = cx.processor(move |_: &mut Self, range: Range<usize>, _, cx| {
-            let lines = shown.get(range.clone()).unwrap_or_default();
-            let lines = lines.iter().zip(range);
-            lines
-                .map(|(line, at)| Self::line(line, narrow, cursor == Some(at), cx))
-                .collect()
-        });
-        let list = uniform_list("folder-rows", count, draw);
-        let list = Scrolled::rows("folder-scroll", list, &self.tree.scroll)
+        let draw =
+            move |_: &mut Self, range: Range<usize>, _: &mut Window, cx: &mut Context<Self>| {
+                let lines = shown.get(range.clone()).unwrap_or_default();
+                let lines = lines.iter().zip(range);
+                lines
+                    .map(|(line, at)| {
+                        let row = Self::line(line, narrow, cursor == Some(at), cx);
+                        div().w_full().pt(px(above(line, at, narrow))).child(row)
+                    })
+                    .collect::<Vec<_>>()
+            };
+        let list = v_virtual_list(cx.entity(), "folder-rows", heights, draw)
+            .track_scroll(&self.tree.scroll);
+        let list = div().flex_1().min_h_0().pr(px(GUTTER)).child(list);
+        let list = Scrolled::around("folder-scroll", list, &self.tree.scroll)
             .flex_1()
             .min_h_0()
             // The bar lies in the gap beside the panel, so that the lines keep their width.
@@ -88,7 +119,7 @@ impl Shell {
     }
 
     fn line(line: &Line, narrow: bool, cursor: bool, cx: &mut Context<Self>) -> AnyElement {
-        let row = div().h(px(LINE)).w_full();
+        let row = div().h(px(height(line, narrow))).w_full();
         if matches!(line.target, Target::Nothing) {
             let muted = theme::current(cx).colors.muted;
             let note = said(line.label.to_string())
@@ -105,7 +136,7 @@ impl Shell {
     }
 
     fn entry(line: &Line, narrow: bool, cursor: bool, cx: &mut Context<Self>) -> NavEntry {
-        let text = theme::current(cx).colors.text;
+        let muted = theme::current(cx).colors.muted;
         let (clicked, toggled) = (line.clone(), line.key.clone());
         let show = cx.listener(move |this: &mut Self, _, window: &mut Window, cx| {
             // The arrow keys go on from where the click was.
@@ -120,6 +151,7 @@ impl Shell {
                 let id = account.id;
                 let shell = cx.entity().downgrade();
                 NavEntry::new(("address", number), mark, line.label.clone(), show)
+                    .detail(line.detail.clone())
                     .mark(expired.then_some(strings::EXPIRED_MARK))
                     .on_menu(move |position, window, cx| {
                         // The window is closing if the shell is gone.
@@ -128,14 +160,15 @@ impl Shell {
                         });
                     })
             }
-            Sign::Folder(glyph) => {
-                let id = match line.target {
-                    Target::NewFolder(_) => ("folder-new", number),
-                    _ => ("folder", number),
-                };
-                NavEntry::new(id, icon(glyph, text), line.label.clone(), show)
+            Sign::Folder(glyph, color) => {
+                let glyph = icon(glyph, address_color(*color, cx));
+                NavEntry::new(("folder", number), glyph, line.label.clone(), show)
             }
-            Sign::None => NavEntry::new(("folder", number), icon("folder", text), "", show),
+            Sign::New => {
+                let id = ("folder-new", number);
+                NavEntry::new(id, icon("plus", muted), line.label.clone(), show)
+            }
+            Sign::None => NavEntry::new(("folder", number), icon("folder", muted), "", show),
         };
         let fold = line.open.map(|open| {
             let toggle = cx.listener(move |this: &mut Self, _, _, cx| this.toggle(&toggled, cx));

@@ -14,13 +14,13 @@ use super::{Inbox, Load, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
         ActionButton, ButtonKind, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
-        address_color, address_mark, panel, said, state_screen, surface,
+        address_color, panel, said, state_screen, surface,
     },
     strings, theme,
 };
 
 /// Width of the list.
-const LIST: f32 = 340.;
+const LIST: f32 = 360.;
 
 /// The chosen language's text, or `words` if there are some.
 fn or(words: &str, none: strings::Text) -> SharedString {
@@ -43,22 +43,26 @@ impl Inbox {
         let settings = &account.settings;
         let key = mail.key;
         let sent = self.place.folder().and_then(|f| f.role) == Some(FolderRole::Sent);
-        let sender = if sent {
+        let (sender, person) = if sent {
             let to: Vec<_> = mail.to.iter().map(Mailbox::shown_as).collect();
-            format!("{}{}", strings::TO_PREFIX, to.join(", ")).into()
+            let first = to.first().copied().unwrap_or_default();
+            let all = format!("{}{}", strings::TO_PREFIX, to.join(", "));
+            (all.into(), first)
         } else {
-            or(mail.from.shown_as(), strings::NO_SENDER)
+            let from = mail.from.shown_as();
+            (or(from, strings::NO_SENDER), from)
         };
+        // Where every mail is of one address, its color says nothing.
+        let several = self.place.account().is_none() && self.accounts.len() > 1;
         let lines = MailLines {
             sender,
+            person: person.to_owned().into(),
             subject: or(&mail.subject, strings::NO_SUBJECT),
             date: date_label(mail.received, now).into(),
-            address: self
-                .found_in(key)
-                .unwrap_or_else(|| settings.name.clone().into()),
-            color: address_color(settings.color, cx),
+            address: settings.name.clone().into(),
+            color: several.then(|| address_color(settings.color, cx)),
+            folder: self.found_in(key),
         };
-        let mark = address_mark(settings.symbol, settings.color, cx);
         let pick = cx.listener(
             move |this: &mut Self, event: &ClickEvent, window: &mut Window, cx| {
                 this.focus.focus(window, cx);
@@ -68,7 +72,7 @@ impl Inbox {
         let (dragged, words) = self.dragged(key);
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
-        let row = MailRow::new(("mail", number), mark, lines, pick)
+        let row = MailRow::new(("mail", number), lines, pick)
             .on_menu(move |position, window, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));

@@ -53,6 +53,13 @@ beside it (database version 13).
 - "Regel aus dieser Mail" below a mail, or in the menu of its row, starts a rule with its mailing
   list or sender.
 - Starred mails show a star in the list.
+- The rows of the list are higher and calmer, with the initials of the sender. The name of the
+  address no longer stands at the right: among mails of several addresses a dot on the initials has
+  its color, and the pointer on them shows its name.
+- Each sender has a quiet color of its own behind the initials, in the list and above a mail.
+- The side panel and the list are wider, with more space between lines and addresses. Folders have
+  the color of their address, and the subject of an unread mail is brighter.
+- An address with a name of its own shows the address in small below it in the side panel.
 - A spam filter that learns only on this PC, from "Spam" and "Kein Spam" (toolbar, the menu of a
   row, or `J`). Both move the mail to the spam folder or back, and can be undone.
 - Once it knows 30 spam and 30 good mails, it marks new mails that look like spam and says why.

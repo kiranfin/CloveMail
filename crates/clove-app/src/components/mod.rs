@@ -83,7 +83,7 @@ pub(crate) use marked::marked_each;
 pub use menu::{MenuItem, MenuLine, OpenMenu};
 pub use menu_title::MenuTitle;
 pub use message::{MessageKind, message};
-pub use nav_entry::NavEntry;
+pub use nav_entry::{NAV_ENTRY, NAV_ENTRY_TALL, NavEntry};
 pub use notice::notice;
 pub use outbox_row::OutboxRow;
 pub use panel::{PanelHeading, panel};

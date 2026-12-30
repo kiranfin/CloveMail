@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// Width with names, and folded to icons.
-const WIDE: f32 = 196.;
+const WIDE: f32 = 216.;
 const NARROW: f32 = 42.;
 
 /// What the panel shows.

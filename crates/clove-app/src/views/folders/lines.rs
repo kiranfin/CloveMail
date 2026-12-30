@@ -6,7 +6,7 @@ use std::{
 };
 
 use clove_core::mail::{
-    Account, AccountId, FolderId, FolderRole, FolderRow, TreeFolder, folder_rows,
+    Account, AccountId, AddressColor, FolderId, FolderRole, FolderRow, TreeFolder, folder_rows,
 };
 use clove_sync::SyncState;
 use gpui_kit::{Context, SharedString};
@@ -48,7 +48,9 @@ pub(in crate::views) enum Target {
 pub(super) enum Sign {
     /// The mark of an address, with whether its login expired.
     Address(Account, bool),
-    Folder(&'static str),
+    /// A glyph in the color of the address the folder belongs to.
+    Folder(&'static str, AddressColor),
+    New,
     None,
 }
 
@@ -62,6 +64,8 @@ pub(in crate::views) struct Line {
     pub(super) target: Target,
     pub(super) sign: Sign,
     pub(super) label: SharedString,
+    /// The address itself, if it goes by another name.
+    pub(super) detail: Option<SharedString>,
     pub(super) count: usize,
     pub(super) depth: u8,
     /// Whether what is below shows, `None` if there is nothing below.
@@ -81,14 +85,15 @@ impl Shell {
             let open = self.tree.open_addresses.contains(&account.id) && !narrow;
             lines.push(self.address_line(account, open, cx));
             if open {
-                self.folder_lines(account.id, &mut lines, cx);
+                self.folder_lines(account, &mut lines, cx);
             }
         }
         lines
     }
 
     fn address_line(&self, account: &Account, open: bool, cx: &Context<Self>) -> Line {
-        let id = account.id;
+        let (id, settings) = (account.id, &account.settings);
+        let address = settings.address.as_str();
         let expired = self.book.expired().any(|a| a.id == id);
         let folders = self.inbox.read(cx);
         let folders = folders.folders(id).iter();
@@ -100,7 +105,8 @@ impl Shell {
             number: number(id.0),
             target: Target::Address(id),
             sign: Sign::Address(account.clone(), expired),
-            label: account.settings.name.clone().into(),
+            label: settings.name.clone().into(),
+            detail: (settings.name != address).then(|| address.to_owned().into()),
             count: self.inbox.read(cx).unread(id),
             depth: 0,
             open: Some(open),
@@ -109,7 +115,8 @@ impl Shell {
         }
     }
 
-    fn folder_lines(&self, account: AccountId, lines: &mut Vec<Line>, cx: &Context<Self>) {
+    fn folder_lines(&self, of: &Account, lines: &mut Vec<Line>, cx: &Context<Self>) {
+        let (account, color) = (of.id, of.settings.color);
         let inbox = self.inbox.read(cx);
         let folders = inbox.folders(account);
         if folders.is_empty() {
@@ -131,13 +138,14 @@ impl Shell {
         let open = open.filter(|(of, _)| *of == account);
         let open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
         let rows = folder_rows(&tree, &open).into_iter();
-        lines.extend(rows.map(|row| self.folder_line(account, row, cx)));
+        lines.extend(rows.map(|row| self.folder_line(account, color, row, cx)));
         lines.push(Line {
             key: RowKey::New(account),
             number: number(account.0),
             target: Target::NewFolder(account),
-            sign: Sign::Folder("plus"),
+            sign: Sign::New,
             label: strings::NEW_FOLDER.into(),
+            detail: None,
             count: 0,
             depth: 1,
             open: None,
@@ -147,7 +155,13 @@ impl Shell {
         });
     }
 
-    fn folder_line(&self, account: AccountId, row: FolderRow, cx: &Context<Self>) -> Line {
+    fn folder_line(
+        &self,
+        account: AccountId,
+        color: AddressColor,
+        row: FolderRow,
+        cx: &Context<Self>,
+    ) -> Line {
         let drafts = row.role == Some(FolderRole::Drafts);
         let place = row.id.map(|id| FolderPlace {
             account,
@@ -178,8 +192,9 @@ impl Shell {
                 .map_or_else(|| level_number(account, &row.path), |id| number(id.0)),
             key: RowKey::Folder(account, row.path),
             target,
-            sign: Sign::Folder(folder_glyph(row.role)),
+            sign: Sign::Folder(folder_glyph(row.role), color),
             label: folder_label(row.role, &row.label),
+            detail: None,
             count: if drafts {
                 self.drafts_of_account(account)
             } else {
@@ -204,6 +219,7 @@ impl Shell {
             target: Target::Nothing,
             sign: Sign::None,
             label: label.into(),
+            detail: None,
             count: 0,
             depth: 1,
             open: None,

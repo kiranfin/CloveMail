@@ -99,6 +99,45 @@ fn an_address_opens_to_its_folders_and_a_folder_to_what_is_below(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn an_address_with_a_name_still_says_which_one_it_is(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app);
+    let ids = folders(&mut app, &world, &USUAL);
+    app.click(arrow(ADDRESS));
+    assert_eq!(app.label(ADDRESS), "jo@gmx.de");
+    let folder = app.height(("folder", ids[0]));
+    assert!((app.height(ADDRESS) - folder).abs() < 0.5);
+
+    app.edit(1);
+    app.replace("account-name", "Privat");
+    app.click("account-save");
+
+    assert_eq!(app.label(ADDRESS), "Privat, jo@gmx.de");
+    assert!(app.height(ADDRESS) > folder);
+    let below = app.top(ADDRESS) + app.height(ADDRESS);
+    assert!(app.top(("folder", ids[0])) >= below);
+}
+
+#[gpui_kit::test]
+fn an_address_stands_apart_from_the_folders_of_the_one_before(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app);
+    app.click("add-address");
+    app.type_into("account-address", "jo@web.de");
+    app.type_into("account-password", "secret");
+    app.click("account-save");
+    let ids = folders(&mut app, &world, &USUAL);
+    app.click(arrow(ADDRESS));
+
+    let last = ("folder-new", 1_u64);
+    let gap = app.top(("address", 2_u64)) - app.top(last) - app.height(last);
+    let usual = app.top(("folder", ids[0])) - app.top(ADDRESS) - app.height(ADDRESS);
+    assert!(gap > usual + 8., "{gap} {usual}");
+}
+
+#[gpui_kit::test]
 fn a_folder_page_loads_then_lists_its_mails_and_counts_the_unread(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);

@@ -100,7 +100,9 @@ fn the_search_finds_mails_of_every_folder_while_typing(cx: &mut TestAppContext) 
     app.settle();
 
     assert_eq!(listed(&mut app, keys), [true, true, false]);
-    assert!(app.label(row(keys[1])).contains("Archiv"));
+    let address = app.accounts()[0].settings.name.clone();
+    let said = app.label(row(keys[1]));
+    assert!(said.contains(&format!("{address}, Archiv")), "{said}");
 }
 
 #[gpui_kit::test]

@@ -7,7 +7,7 @@ mod lines;
 use std::collections::HashSet;
 
 use clove_core::mail::AccountId;
-use gpui_kit::{App, FocusHandle, UniformListScrollHandle, Window};
+use gpui_kit::{App, FocusHandle, Window, base::VirtualListScrollHandle};
 
 use super::{
     Shell,
@@ -23,7 +23,7 @@ pub(super) struct Tree {
     open_folders: HashSet<(AccountId, String)>,
     focus: FocusHandle,
     cursor: Option<RowKey>,
-    scroll: UniformListScrollHandle,
+    scroll: VirtualListScrollHandle,
 }
 
 impl Tree {
@@ -33,7 +33,7 @@ impl Tree {
             open_folders: HashSet::new(),
             focus: cx.focus_handle().tab_stop(true),
             cursor: None,
-            scroll: UniformListScrollHandle::new(),
+            scroll: VirtualListScrollHandle::new(),
         }
     }
 }
