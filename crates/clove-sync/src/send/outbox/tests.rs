@@ -11,6 +11,8 @@ use clove_core::{
     mail::{Mailbox, Server, Tls},
 };
 
+use tokio::time;
+
 use super::*;
 use crate::{
     Connector, Syncer,
@@ -101,6 +103,7 @@ fn surroundings(database: &Path, connector: Connector) -> Surroundings {
             poll: PATIENCE,
             idle: PATIENCE,
             retry: PATIENCE,
+            filed: SHORT,
         },
         events: events().0,
     }

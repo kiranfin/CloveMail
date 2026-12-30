@@ -8,7 +8,7 @@ use clove_core::{
 };
 use mail_parser::{Message, MessageParser};
 
-use super::*;
+use super::{message::draft_copy, *};
 
 const ID: &str = "<0123@example.org>";
 
@@ -207,4 +207,26 @@ fn a_mail_for_nobody_is_refused() {
     });
 
     assert_eq!(refused.unwrap_err(), BuildError::NoRecipient);
+}
+
+#[test]
+fn a_draft_is_written_before_it_has_anyone_to_go_to() {
+    let mut draft = draft("Half a mail");
+    draft.to = vec![Mailbox::new("", "not yet")];
+    draft.cc.clear();
+    draft.bcc = vec![Mailbox::new("", "kim@example.org")];
+
+    let bytes = draft_copy(&Outgoing {
+        draft: &draft,
+        sender_name: "Jo",
+        files: &[],
+        message_id: "<1@example.org>",
+        date: SystemTime::UNIX_EPOCH,
+    })
+    .unwrap();
+
+    let written = written(&bytes);
+    assert!(written.starts_with("Bcc: kim@example.org\r\n"), "{written}");
+    assert!(!written.contains("To: "), "{written}");
+    assert!(written.contains("Half a mail"));
 }

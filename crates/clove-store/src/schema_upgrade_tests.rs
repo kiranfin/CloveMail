@@ -88,7 +88,7 @@ fn removing_an_account_takes_what_was_written_with_it() {
             "INSERT INTO drafts VALUES (1, 1, 'jo@example.org', '', '', '', '', '', 0, NULL,
                  '', NULL, NULL, 0);
              INSERT INTO draft_files VALUES (1, 1, 'a.pdf', 'application/pdf', 1, 'a.pdf');
-             INSERT INTO outbox VALUES (1, '<a@x>', x'00', 0, 0, 0, NULL, '');
+             INSERT INTO outbox VALUES (1, '<a@x>', x'00', 0, 0, 0, NULL, '', 0);
              INSERT INTO contacts VALUES (1, 'max@example.org', 'Max', 0, 1, 1, 0);",
         )
         .unwrap();

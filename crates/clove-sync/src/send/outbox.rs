@@ -1,53 +1,24 @@
 //! Sends the mails of the outbox when their time has come. There is one such task for all
 //! accounts, so that no mail is ever taken twice, and it is never cut off while it sends.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 
 use clove_core::{
     compose::{DraftId, Event, Failure},
-    mail::{Account, AccountId, sending_server},
+    mail::{Account, sending_server},
 };
 use clove_store::{MailStore, StoreError, WaitingMail};
 use secrecy::SecretString;
-use tokio::{sync::Notify, time};
 
 use super::{
     deliver::{Delivery, Parcel, deliver},
     message::envelope,
+    senders::Senders,
 };
 use crate::{Surroundings, SyncError};
 
 /// The longest to sleep, so that a clock that jumps does not hold a mail back.
 const NAP: Duration = Duration::from_mins(1);
-
-/// What the task knows about the accounts, and how to wake it.
-#[derive(Default)]
-pub(crate) struct Senders {
-    accounts: RefCell<HashMap<AccountId, (Account, SecretString)>>,
-    wake: Notify,
-}
-
-impl Senders {
-    /// Mails of this account can be sent from now on.
-    pub(crate) fn know(&self, account: Account, password: SecretString) {
-        let known = (account.id, (account, password));
-        self.accounts.borrow_mut().insert(known.0, known.1);
-        self.wake.notify_one();
-    }
-
-    pub(crate) fn forget(&self, account: AccountId) {
-        self.accounts.borrow_mut().remove(&account);
-    }
-
-    /// Something was put into the outbox.
-    pub(crate) fn wake(&self) {
-        self.wake.notify_one();
-    }
-
-    fn of(&self, account: AccountId) -> Option<(Account, SecretString)> {
-        self.accounts.borrow().get(&account).cloned()
-    }
-}
 
 fn now() -> i64 {
     jiff::Timestamp::now().as_second()
@@ -63,13 +34,7 @@ pub(crate) async fn post(around: Rc<Surroundings>, senders: Rc<Senders>) {
                 Some(NAP)
             }
         };
-        match wait {
-            Some(wait) => {
-                // Woken or not, the outbox is looked at again.
-                let _ = time::timeout(wait.min(NAP), senders.wake.notified()).await;
-            }
-            None => senders.wake.notified().await,
-        }
+        senders.outbox_news(wait.map(|wait| wait.min(NAP))).await;
     }
 }
 
@@ -89,6 +54,8 @@ async fn send_due(around: &Surroundings, senders: &Senders) -> Result<Option<Dur
             return Ok(Some(Duration::from_secs(ahead)));
         }
         send(around, draft, &account, &password).await?;
+        // Whatever became of it, the sent folder may have to be looked at.
+        senders.file();
     }
 }
 

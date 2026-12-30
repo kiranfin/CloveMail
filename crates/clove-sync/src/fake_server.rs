@@ -13,7 +13,7 @@ use rustls::{
     pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject},
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufStream},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufStream},
     net::{TcpListener, TcpStream},
 };
 use tokio_rustls::TlsAcceptor;
@@ -125,6 +125,7 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
     heard: &Heard,
     inbox: &Mutex<Inbox>,
 ) {
+    let mut open = String::new();
     while let Some((tag, command)) = hear(&mut stream, true, heard).await {
         if inbox.lock().unwrap().hangs_up_on(&command) {
             return;
@@ -142,13 +143,44 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
             if mailbox::idle(&mut stream, &tag, inbox).await.is_none() {
                 return;
             }
+        } else if let Some(asked) = command.strip_prefix("APPEND ") {
+            if take(&mut stream, &tag, asked, inbox).await.is_none() {
+                return;
+            }
         } else {
-            let answer = inbox.lock().unwrap().answer(&tag, &command);
+            let answer = inbox.lock().unwrap().answer(&tag, &command, &mut open);
             if stream.write_all(&answer).await.is_err() || stream.flush().await.is_err() {
                 return;
             }
         }
     }
+}
+
+/// Takes the mail of an `APPEND`, whose length the command ends with.
+async fn take<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    tag: &str,
+    asked: &str,
+    inbox: &Mutex<Inbox>,
+) -> Option<()> {
+    if inbox.lock().unwrap().refuses("APPEND") {
+        say(stream, &format!("{tag} NO not allowed")).await;
+        return Some(());
+    }
+    let (folder, rest) = asked.strip_prefix('"')?.split_once('"')?;
+    let length: usize = rest
+        .rsplit_once('{')?
+        .1
+        .trim_end_matches('}')
+        .parse()
+        .ok()?;
+    say(stream, "+ go ahead").await;
+    let mut mail = vec![0; length + 2];
+    stream.read_exact(&mut mail).await.ok()?;
+    let mail = String::from_utf8_lossy(&mail[..length]).into_owned();
+    inbox.lock().unwrap().append(folder, mail);
+    say(stream, &format!("{tag} OK done")).await;
+    Some(())
 }
 
 async fn say<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut BufStream<S>, line: &str) {

@@ -54,6 +54,9 @@ pub enum SyncError {
     /// What was asked for is not on the server any more.
     #[error("the mail is not on the server")]
     Gone,
+    /// The draft cannot be written as a mail, for example because of the sender address.
+    #[error("the draft cannot be written as a mail")]
+    Unwritable,
 }
 
 impl From<StoreError> for SyncError {

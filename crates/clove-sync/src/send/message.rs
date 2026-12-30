@@ -19,6 +19,7 @@ use super::{
 };
 
 /// Everything a mail is made of.
+#[derive(Clone, Copy)]
 pub struct Outgoing<'a> {
     /// What was written.
     pub draft: &'a Draft,
@@ -106,7 +107,7 @@ fn recipients(draft: &Draft) -> Result<Vec<Address>, BuildError> {
 
 /// The `Bcc` line in front of the finished bytes, so that the copy is otherwise the very
 /// mail that was sent.
-fn with_blind_copies(draft: &Draft, wire: &[u8]) -> Result<Vec<u8>, BuildError> {
+pub(super) fn with_blind_copies(draft: &Draft, wire: &[u8]) -> Result<Vec<u8>, BuildError> {
     let blind = all_named(&draft.bcc)?;
     if blind.is_empty() {
         return Ok(wire.to_vec());
@@ -120,6 +121,36 @@ fn with_blind_copies(draft: &Draft, wire: &[u8]) -> Result<Vec<u8>, BuildError> 
     Ok(copy)
 }
 
+/// The draft as the server keeps it: with its `Bcc`, and without the recipients that are
+/// not addresses yet. It may have none at all.
+pub(super) fn draft_copy(outgoing: &Outgoing<'_>) -> Result<Vec<u8>, BuildError> {
+    let mut draft = outgoing.draft.clone();
+    for list in [&mut draft.to, &mut draft.cc, &mut draft.bcc] {
+        list.retain(|one| wire_address(one.address()).is_ok());
+    }
+    let from = wire_address(&draft.from)?;
+    // Never sent: lettre builds no mail without someone it could go to.
+    let envelope = Envelope::new(Some(from.clone()), vec![from]);
+    let envelope = envelope.map_err(|_| BuildError::Message)?;
+    let kept = Outgoing {
+        draft: &draft,
+        ..*outgoing
+    };
+    let wire = written(&kept, envelope)?;
+    with_blind_copies(&draft, &wire)
+}
+
+fn written(outgoing: &Outgoing<'_>, envelope: Envelope) -> Result<Vec<u8>, BuildError> {
+    // Set here, or lettre would look for recipients in the headers, where blind ones are not.
+    let mail = headers(outgoing)?.envelope(envelope);
+    let content = content(&outgoing.draft.text, outgoing.files).ok_or(BuildError::Message)?;
+    let mail = match content {
+        Content::One(part) => mail.singlepart(part),
+        Content::Several(parts) => mail.multipart(parts),
+    };
+    Ok(mail.map_err(|_| BuildError::Message)?.formatted())
+}
+
 /// Builds the mail.
 ///
 /// # Errors
@@ -130,14 +161,7 @@ pub fn build_mail(outgoing: &Outgoing<'_>) -> Result<Built, BuildError> {
     let (from, to) = envelope(draft)?;
     let envelope =
         Envelope::new(Some(from.clone()), to.clone()).map_err(|_| BuildError::NoRecipient)?;
-    // Set here, or lettre would look for recipients in the headers, where blind ones are not.
-    let mail = headers(outgoing)?.envelope(envelope);
-    let content = content(&draft.text, outgoing.files).ok_or(BuildError::Message)?;
-    let mail = match content {
-        Content::One(part) => mail.singlepart(part),
-        Content::Several(parts) => mail.multipart(parts),
-    };
-    let wire = mail.map_err(|_| BuildError::Message)?.formatted();
+    let wire = written(outgoing, envelope)?;
     Ok(Built {
         sent_copy: with_blind_copies(draft, &wire)?,
         wire,

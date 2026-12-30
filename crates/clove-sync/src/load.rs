@@ -30,7 +30,7 @@ async fn fetch(
     }
     let mut session = surroundings.session(account, password).await?;
     // With another numbering the number would name another mail.
-    let raw = if session.open_inbox(false).await? == folder.uidvalidity {
+    let raw = if session.open("INBOX", false).await? == folder.uidvalidity {
         session.whole(mail.uid).await?
     } else {
         None

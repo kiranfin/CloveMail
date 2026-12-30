@@ -46,6 +46,7 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
             poll: SOON,
             idle: FOR_A_TEST,
             retry: SOON,
+            filed: SOON,
         },
         events,
     });

@@ -81,7 +81,7 @@ fn reason(error: SyncError) -> strings::Text {
     match error {
         SyncError::Connect(ConnectError::Rejected) | SyncError::NoPassword => strings::MAIL_LOGIN,
         SyncError::Connect(_) => strings::MAIL_OFFLINE,
-        SyncError::Database => strings::MAIL_UNREADABLE,
+        SyncError::Database | SyncError::Unwritable => strings::MAIL_UNREADABLE,
         SyncError::Gone => strings::MAIL_GONE,
     }
 }

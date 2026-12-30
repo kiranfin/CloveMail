@@ -1,4 +1,4 @@
-//! How the app reaches the network: mail servers over IMAP with TLS, the passwords for them,
+//! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the passwords for them,
 //! and pictures of mails from the web after a click. Nothing here writes an address, a password or an answer of a server into an error or the log.
 
 mod change;
@@ -23,8 +23,12 @@ mod testing;
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
 pub use secrecy::SecretString;
-pub use send::{BuildError, Built, Outgoing, OutgoingFile, build_mail, new_message_id};
+pub use send::{
+    BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,
+};
 pub use vault::Vault;
 pub use web::{WebPicture, web_pictures};
 pub(crate) use worker::Surroundings;
-pub use worker::{EventSender, Events, Fetched, Loaded, SyncEvent, SyncState, Syncer, events};
+pub use worker::{
+    EventSender, Events, Fetched, Loaded, SyncEvent, SyncState, Syncer, Uploading, events,
+};

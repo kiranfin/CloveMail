@@ -11,11 +11,11 @@ use crate::{ConnectError, Session, SyncError};
 
 /// The names of the folders that mails move to, looked up once.
 #[derive(Default)]
-struct Targets(HashMap<FolderRole, String>);
+pub(crate) struct Targets(HashMap<FolderRole, String>);
 
 impl Targets {
     /// The folder for `role`, made if the account has none.
-    async fn name(
+    pub(crate) async fn name(
         &mut self,
         session: &mut Session,
         role: FolderRole,

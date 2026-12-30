@@ -1,11 +1,11 @@
-//! One look at the inbox of an account, which leaves the local one like the server's.
+//! One look at the folders of an account, which leaves the local ones like the server's.
 
 use std::collections::BTreeSet;
 
-use clove_core::mail::{AccountId, FolderId, FolderRole};
-use clove_store::{MailStore, NewMessage};
+use clove_core::mail::{AccountId, FolderId, FolderRole, folder_for};
+use clove_store::{Folder, MailStore, NewMessage};
 
-use crate::{Session, SyncError, push::push, read};
+use crate::{ConnectError, Session, SyncError, push::push, read};
 
 /// Headers asked for at once. Each batch shows as soon as it is there.
 const BATCH: usize = 200;
@@ -18,14 +18,13 @@ pub(crate) type Progress<'a> = &'a mut (dyn FnMut(usize, usize) + 'a);
 /// What a look found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Look {
-    /// How many mails the inbox has.
+    /// How many mails the folder has.
     pub(crate) mails: usize,
     /// How many of the user's changes the server would not take.
     pub(crate) refused: usize,
 }
 
-/// Sends what the user did, takes over new mails, flags and deletions, then loads the
-/// contents still missing. `now` is in seconds since 1970.
+/// Looks at the inbox. `now` is in seconds since 1970.
 pub(crate) async fn pass(
     session: &mut Session,
     store: &mut MailStore,
@@ -33,9 +32,53 @@ pub(crate) async fn pass(
     now: i64,
     progress: Progress<'_>,
 ) -> Result<Look, SyncError> {
-    let folder = store.folder(account, FolderRole::Inbox, "INBOX")?.id;
-    let changing = !store.pending_actions(folder)?.is_empty();
-    let mark = session.open_inbox(changing).await?;
+    let inbox = store.folder(account, FolderRole::Inbox, "INBOX")?;
+    look(session, store, &inbox, now - RECENT, progress).await
+}
+
+/// Looks at the sent mails and the drafts, where the server has folders for them. Returns
+/// how many of the user's changes it would not take there.
+pub(crate) async fn others(
+    session: &mut Session,
+    store: &mut MailStore,
+    account: AccountId,
+    now: i64,
+) -> Result<usize, SyncError> {
+    let there = session.folders().await?;
+    let mut refused = 0;
+    // Drafts are few, and every one of them may be opened.
+    for (role, since) in [
+        (FolderRole::Sent, now - RECENT),
+        (FolderRole::Drafts, i64::MIN),
+    ] {
+        let Some(name) = folder_for(role, &there) else {
+            continue;
+        };
+        let folder = store.folder(account, role, name)?;
+        match look(session, store, &folder, since, &mut |_, _| {}).await {
+            Ok(found) => refused += found.refused,
+            // A folder the server will not open must not stop the inbox.
+            Err(SyncError::Connect(ConnectError::Refused)) => {
+                tracing::warn!(account = account.0, ?role, "a folder was not looked at");
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(refused)
+}
+
+/// Sends what the user did, takes over new mails, flags and deletions, then loads the
+/// contents still missing of mails received since `since`.
+async fn look(
+    session: &mut Session,
+    store: &mut MailStore,
+    folder: &Folder,
+    since: i64,
+    progress: Progress<'_>,
+) -> Result<Look, SyncError> {
+    let changing = !store.pending_actions(folder.id)?.is_empty();
+    let mark = session.open(&folder.name, changing).await?;
+    let folder = folder.id;
     store.set_uidvalidity(folder, mark)?;
     let refused = push(session, store, folder).await?;
 
@@ -49,7 +92,7 @@ pub(crate) async fn pass(
     let unknown = there.iter().rev().filter(|uid| !here.contains(uid));
     let new: Vec<u32> = unknown.copied().collect();
     take_headers(session, store, folder, &new, progress).await?;
-    take_contents(session, store, folder, now - RECENT, progress).await?;
+    take_contents(session, store, folder, since, progress).await?;
     Ok(Look {
         mails: there.len(),
         refused,

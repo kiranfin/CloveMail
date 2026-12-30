@@ -64,7 +64,8 @@ fn set_state(db: &Connection, id: DraftId, state: State) -> Result<()> {
         State::Sent | State::Unknown | State::Draft => (0, 0, None),
     };
     db.execute(
-        "UPDATE outbox SET state = ?2, due = ?3, attempts = ?4, failure = ?5 WHERE draft = ?1",
+        "UPDATE outbox SET state = ?2, due = ?3, attempts = ?4, failure = ?5, settled = 0
+         WHERE draft = ?1",
         params![
             id.0,
             state_number(state),
@@ -88,7 +89,7 @@ impl MailStore {
             "INSERT INTO outbox (draft, message_id, bytes, state, due, attempts)
              VALUES (?1, ?2, ?3, ?4, ?5, 0)
              ON CONFLICT (draft) DO UPDATE SET message_id = ?2, bytes = ?3, state = ?4,
-                 due = ?5, attempts = 0, failure = NULL, refused = ''
+                 due = ?5, attempts = 0, failure = NULL, refused = '', settled = 0
              WHERE outbox.state = ?6",
             params![
                 id.0,

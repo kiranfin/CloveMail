@@ -15,6 +15,11 @@ Write and send. In progress.
   is tried again after 1, 5 and 15 minutes, one that may have arrived is never sent a second
   time by itself, and after a restart nothing goes out by surprise. Tested against a fake server
   inside the tests.
+- The sent and drafts folders are kept up to date like the inbox. After sending, the sent
+  folder gets exactly one copy, with the blind copies, only if the provider did not file one
+  itself. A mail that may have arrived counts as sent once it is found there.
+- Drafts can be put on the server: the new copy first, then the old one is removed, and one
+  that was changed on another device is left beside it.
 
 ## 0.2.0
 

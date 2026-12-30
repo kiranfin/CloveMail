@@ -1,4 +1,4 @@
-//! The thread that keeps the inboxes up to date while the app runs. It takes orders through a
+//! The thread that keeps the mails up to date and sends what was written while the app runs. It takes orders through a
 //! channel and reports through another, so that the window never waits for a server.
 
 use std::{
@@ -10,7 +10,10 @@ use std::{
     time::Duration,
 };
 
-use clove_core::mail::{Account, AccountId, MessageKey};
+use clove_core::{
+    compose::DraftId,
+    mail::{Account, AccountId, MessageKey},
+};
 use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{
@@ -27,7 +30,7 @@ use crate::{
     ConnectError, Connector, Session, SyncError,
     follow::follow,
     load,
-    send::{Senders, post},
+    send::{DraftUpload, Senders, file, post},
 };
 
 /// What the sync of an account is doing.
@@ -83,18 +86,23 @@ pub(crate) struct Pace {
     pub(crate) idle: Duration,
     /// Before the first new attempt after a failure; it doubles from there.
     pub(crate) retry: Duration,
+    /// How long a provider is given to file a sent mail by itself.
+    pub(crate) filed: Duration,
 }
 
 const PACE: Pace = Pace {
     poll: Duration::from_mins(5),
     idle: Duration::from_mins(10),
     retry: Duration::from_secs(30),
+    filed: Duration::from_secs(10),
 };
 
 /// Says once how the loading of one mail went.
 pub type Loaded = oneshot::Receiver<Result<(), SyncError>>;
 /// Brings one file of a mail, or why there is none.
 pub type Fetched = oneshot::Receiver<Result<Vec<u8>, SyncError>>;
+/// Says once how the upload of a draft went.
+pub type Uploading = oneshot::Receiver<Result<DraftUpload, SyncError>>;
 
 enum Order {
     Watch(Box<Account>, SecretString),
@@ -110,6 +118,7 @@ enum Order {
     ),
     Push(AccountId),
     Send,
+    Upload(DraftId, oneshot::Sender<Result<DraftUpload, SyncError>>),
     Forget(AccountId),
 }
 
@@ -192,6 +201,14 @@ impl Syncer {
         self.order(Order::Send);
     }
 
+    /// Replaces the server's copy of a draft with what is saved of it now.
+    #[must_use]
+    pub fn upload_draft(&self, draft: DraftId) -> Uploading {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Upload(draft, done));
+        answer
+    }
+
     /// Stops watching an account.
     pub fn forget(&self, account: AccountId) {
         self.order(Order::Forget(account));
@@ -219,10 +236,10 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
     let recovered = MailStore::open(surroundings.database()).and_then(|mut s| s.recover_outbox());
     let senders = Rc::new(Senders::default());
     match recovered {
-        Ok(()) => drop(spawn_local(post(
-            Rc::clone(&surroundings),
-            Rc::clone(&senders),
-        ))),
+        Ok(()) => {
+            spawn_local(post(Rc::clone(&surroundings), Rc::clone(&senders)));
+            spawn_local(file(Rc::clone(&surroundings), Rc::clone(&senders)));
+        }
         Err(error) => tracing::warn!(%error, "nothing is sent: the outbox cannot be read"),
     }
     while let Some(order) = orders.recv().await {
@@ -265,6 +282,7 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                 }
             }
             Order::Send => senders.wake(),
+            Order::Upload(draft, done) => senders.upload(draft, done),
             Order::Forget(id) => {
                 senders.forget(id);
                 if let Some(old) = watched.remove(&id) {

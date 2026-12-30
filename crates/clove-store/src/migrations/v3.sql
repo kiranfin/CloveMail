@@ -49,7 +49,9 @@ CREATE TABLE outbox (
     due INTEGER NOT NULL,
     attempts INTEGER NOT NULL,
     failure INTEGER,
-    refused TEXT NOT NULL DEFAULT ''
+    refused TEXT NOT NULL DEFAULT '',
+    -- Whether the sent folder was looked at since the state last changed.
+    settled INTEGER NOT NULL DEFAULT 0
 );
 -- Suggestions for recipients, per account so that they leave with it. A forgotten one is
 -- only hidden, or the next mail would bring it back.

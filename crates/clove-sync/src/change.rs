@@ -1,22 +1,35 @@
-//! The IMAP commands that change something on the server. Nothing is ever expunged but the
-//! original of a mail that was just copied elsewhere.
+//! The IMAP commands for folders and for changing something on the server. Nothing is ever
+//! expunged but the original of a mail that was just copied elsewhere, and the copy of a
+//! draft that was replaced or sent.
 
-use async_imap::imap_proto::{MailboxDatum, NameAttribute, Response};
+use std::time::Duration;
+
+use async_imap::{
+    error::Error as ImapError,
+    imap_proto::{MailboxDatum, NameAttribute, Response},
+};
 use clove_core::mail::{ServerFolder, SpecialUse};
 
+use tokio::time;
+
 use crate::{ConnectError, Session};
+
+/// How long the upload of one mail may take.
+const UPLOAD: Duration = Duration::from_mins(5);
 
 fn special(attributes: &[NameAttribute<'_>]) -> Option<SpecialUse> {
     attributes.iter().find_map(|one| match one {
         NameAttribute::Trash => Some(SpecialUse::Trash),
         NameAttribute::Archive => Some(SpecialUse::Archive),
         NameAttribute::All => Some(SpecialUse::All),
+        NameAttribute::Sent => Some(SpecialUse::Sent),
+        NameAttribute::Drafts => Some(SpecialUse::Drafts),
         _ => None,
     })
 }
 
-/// A folder name as a command takes it. One with a line break would be a command of its own.
-fn quoted(name: &str) -> Result<String, ConnectError> {
+/// A name or id as a command takes it. One with a line break would be a command of its own.
+pub(crate) fn quoted(name: &str) -> Result<String, ConnectError> {
     if name.contains(['\r', '\n', '\0']) {
         return Err(ConnectError::Refused);
     }
@@ -65,6 +78,13 @@ impl Session {
         }
         let copy = format!("UID COPY {uid} {folder}");
         self.ask(&copy, self.patience, |_| {}).await?;
+        self.delete(uid).await
+    }
+
+    /// Marks a mail of the open folder as deleted, and expunges it where that can be done
+    /// for it alone.
+    pub(crate) async fn delete(&mut self, uid: u32) -> Result<(), ConnectError> {
+        let abilities = self.abilities().await?;
         let mark = format!("UID STORE {uid} +FLAGS.SILENT (\\Deleted)");
         self.ask(&mark, self.patience, |_| {}).await?;
         if abilities.uid_expunge {
@@ -72,6 +92,37 @@ impl Session {
             self.ask(&expunge, self.patience, |_| {}).await?;
         }
         Ok(())
+    }
+
+    /// The mails of the open folder with this `Message-ID`.
+    pub(crate) async fn find(&mut self, message_id: &str) -> Result<Vec<u32>, ConnectError> {
+        let id = quoted(message_id)?;
+        let command = format!("UID SEARCH UNDELETED HEADER Message-ID {id}");
+        let mut uids = Vec::new();
+        self.ask(&command, self.patience, |line| {
+            if let Response::MailboxData(MailboxDatum::Search(found)) = line {
+                uids.extend_from_slice(found);
+            }
+        })
+        .await?;
+        Ok(uids)
+    }
+
+    /// Puts a finished mail into a folder, with `flags` such as `(\\Seen)`.
+    pub(crate) async fn upload(
+        &mut self,
+        folder: &str,
+        flags: &str,
+        mail: &[u8],
+    ) -> Result<(), ConnectError> {
+        let sent = self.imap.append(folder, Some(flags), None, mail);
+        let answer = time::timeout(UPLOAD, sent).await;
+        answer
+            .map_err(|_| ConnectError::Timeout)?
+            .map_err(|error| match error {
+                ImapError::No(_) | ImapError::Bad(_) | ImapError::Append => ConnectError::Refused,
+                _ => ConnectError::Lost,
+            })
     }
 }
 

@@ -1,5 +1,5 @@
-//! Which folder of a server takes the mails that are moved away. Servers name them
-//! differently, and only some say which is which.
+//! Which folder of a server is used for what. Servers name them differently, and only some
+//! say which is which.
 
 use super::FolderRole;
 
@@ -12,6 +12,10 @@ pub enum SpecialUse {
     Archive,
     /// Every mail, which is where Gmail puts mails away to.
     All,
+    /// Sent mails.
+    Sent,
+    /// Mails still being written.
+    Drafts,
 }
 
 /// A folder as the server lists it.
@@ -44,6 +48,16 @@ const TRASH: &[&str] = &[
     "deleted",
 ];
 const ARCHIVE: &[&str] = &["archive", "archiv", "archives"];
+const SENT: &[&str] = &[
+    "sent",
+    "gesendet",
+    "sent messages",
+    "sent items",
+    "gesendete objekte",
+    "gesendete elemente",
+];
+/// `Entw&APw-rfe` is "Entwürfe" as IMAP writes it.
+const DRAFTS: &[&str] = &["drafts", "entw&apw-rfe", "entwurf", "draft"];
 
 /// The folder of `folders` that takes mails for `role`: the one the server marks for it,
 /// otherwise one with a usual name. `None` if there is none, and for the inbox.
@@ -53,6 +67,8 @@ pub fn folder_for(role: FolderRole, folders: &[ServerFolder]) -> Option<&str> {
         FolderRole::Inbox => return None,
         FolderRole::Trash => (&[SpecialUse::Trash], TRASH),
         FolderRole::Archive => (&[SpecialUse::Archive, SpecialUse::All], ARCHIVE),
+        FolderRole::Sent => (&[SpecialUse::Sent], SENT),
+        FolderRole::Drafts => (&[SpecialUse::Drafts], DRAFTS),
     };
     let marked = marks.iter().find_map(|&mark| {
         let mut all = folders.iter();
@@ -75,6 +91,8 @@ pub fn new_folder_name(role: FolderRole, folders: &[ServerFolder]) -> String {
         FolderRole::Inbox => "INBOX",
         FolderRole::Trash => "Trash",
         FolderRole::Archive => "Archive",
+        FolderRole::Sent => "Sent",
+        FolderRole::Drafts => "Drafts",
     };
     let below = folders.iter().find_map(|folder| {
         let by = folder.delimiter.as_deref()?;
@@ -125,9 +143,25 @@ mod tests {
     }
 
     #[test]
+    fn sent_mails_and_drafts_have_their_folders() {
+        let folders = [
+            folder("Entw&APw-rfe", None),
+            folder("Gesendet", None),
+            folder("[Gmail]/Out", Some(SpecialUse::Sent)),
+        ];
+
+        assert_eq!(folder_for(FolderRole::Sent, &folders), Some("[Gmail]/Out"));
+        assert_eq!(
+            folder_for(FolderRole::Drafts, &folders),
+            Some("Entw&APw-rfe")
+        );
+        assert_eq!(new_folder_name(FolderRole::Sent, &[]), "Sent");
+    }
+
+    #[test]
     fn a_missing_folder_is_made_where_the_others_are() {
-        let flat = [folder("Sent", None)];
-        let below = [folder("INBOX/Sent", None)];
+        let flat = [folder("Old", None)];
+        let below = [folder("INBOX/Old", None)];
 
         assert_eq!(folder_for(FolderRole::Trash, &flat), None);
         assert_eq!(new_folder_name(FolderRole::Trash, &flat), "Trash");

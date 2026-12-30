@@ -6,12 +6,16 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use clove_core::mail::Account;
+use clove_core::mail::{Account, AccountId};
 use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{sync::Notify, time};
 
-use crate::{ConnectError, SyncError, SyncState, pass::pass, worker::Surroundings};
+use crate::{
+    ConnectError, Session, SyncError, SyncState,
+    pass::{others, pass},
+    worker::Surroundings,
+};
 
 /// How often the wait after a failure doubles.
 const DOUBLINGS: u32 = 4;
@@ -50,6 +54,27 @@ fn now() -> i64 {
     since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX))
 }
 
+/// Looks at the inbox and says how it went, `refused` changes elsewhere included.
+async fn look(
+    surroundings: &Surroundings,
+    session: &mut Session,
+    store: &mut MailStore,
+    id: AccountId,
+    refused: usize,
+) -> Result<(), SyncError> {
+    let mut progress = |done, total| {
+        surroundings.report(id, SyncState::Fetching { done, total });
+    };
+    let found = pass(session, store, id, now(), &mut progress).await?;
+    let mails = found.mails;
+    surroundings.report(id, SyncState::UpToDate { mails });
+    let refused = refused + found.refused;
+    if refused > 0 {
+        surroundings.report(id, SyncState::Refused(refused));
+    }
+    Ok(())
+}
+
 /// One connection, used until it fails.
 async fn watch(
     surroundings: &Surroundings,
@@ -63,16 +88,12 @@ async fn watch(
     let mut store = MailStore::open(surroundings.database())?;
     let mut session = surroundings.session(account, password).await?;
     let idles = session.abilities().await?.idle;
+    // The inbox first, so that it does not wait for the other folders.
+    look(surroundings, &mut session, &mut store, id, 0).await?;
     loop {
-        let mut progress = |done, total| {
-            surroundings.report(id, SyncState::Fetching { done, total });
-        };
-        let look = pass(&mut session, &mut store, id, now(), &mut progress).await?;
-        let mails = look.mails;
-        surroundings.report(id, SyncState::UpToDate { mails });
-        if look.refused > 0 {
-            surroundings.report(id, SyncState::Refused(look.refused));
-        }
+        let refused = others(&mut session, &mut store, id, now()).await?;
+        // The inbox last: it stays open for the waiting, and nothing arrives unseen.
+        look(surroundings, &mut session, &mut store, id, refused).await?;
         *failures = 0;
         if idles {
             session

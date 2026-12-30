@@ -10,7 +10,7 @@ use async_imap::imap_proto::{
 use clove_core::mail::Flags;
 use tokio::time::{self, Instant};
 
-use crate::{ConnectError, Session, connect::failure};
+use crate::{ConnectError, Session, change::quoted, connect::failure};
 
 /// How long the content of one mail may take.
 const LARGE: Duration = Duration::from_mins(5);
@@ -146,16 +146,18 @@ impl Session {
         Ok(can)
     }
 
-    /// Opens the inbox and returns the mark of its numbering. Only to change something is it
+    /// Opens a folder and returns the mark of its numbering. Only to change something is it
     /// opened for writing.
-    pub(crate) async fn open_inbox(&mut self, to_change: bool) -> Result<u32, ConnectError> {
+    pub(crate) async fn open(&mut self, name: &str, to_change: bool) -> Result<u32, ConnectError> {
         let mut mark = None;
-        let command = if to_change {
-            "SELECT INBOX"
+        let verb = if to_change { "SELECT" } else { "EXAMINE" };
+        // The inbox is the one name every server takes as it is.
+        let name = if name == "INBOX" {
+            name.to_owned()
         } else {
-            "EXAMINE INBOX"
+            quoted(name)?
         };
-        self.ask(command, self.patience, |line| {
+        self.ask(&format!("{verb} {name}"), self.patience, |line| {
             if let Response::Data { outcome, .. } = line
                 && let Some(ResponseCode::UidValidity(value)) = &outcome.code
             {

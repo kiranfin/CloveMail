@@ -55,6 +55,8 @@ pub(crate) const fn role_number(role: FolderRole) -> u8 {
         FolderRole::Inbox => 0,
         FolderRole::Trash => 1,
         FolderRole::Archive => 2,
+        FolderRole::Sent => 3,
+        FolderRole::Drafts => 4,
     }
 }
 

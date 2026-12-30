@@ -6,6 +6,7 @@ mod actions;
 mod bodies;
 mod drafts;
 mod error;
+mod filing;
 mod folders;
 mod index;
 mod list;
@@ -25,6 +26,7 @@ use rusqlite::{Connection, TransactionBehavior};
 
 pub use actions::PendingAction;
 pub use error::{Result, StoreError};
+pub use filing::{ServerDraft, Unsettled};
 pub use folders::Folder;
 pub use list::ListedMail;
 pub use messages::NewMessage;

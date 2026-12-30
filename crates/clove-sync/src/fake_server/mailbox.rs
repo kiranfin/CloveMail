@@ -1,6 +1,7 @@
-//! The inbox of the fake server, and its answers about it.
+//! The folders of the fake server, and its answers about them.
 
 use std::{
+    collections::HashMap,
     fmt::Write as _,
     sync::{Arc, Mutex},
     time::Duration,
@@ -46,6 +47,8 @@ impl Mail {
 pub(crate) struct Inbox {
     pub(crate) uidvalidity: u32,
     pub(crate) mails: Vec<Mail>,
+    /// The mails of the other folders, by the name of the folder.
+    pub(crate) boxes: HashMap<String, Vec<Mail>>,
     pub(crate) idles: bool,
     /// Whether it knows `MOVE` and `UIDPLUS`.
     pub(crate) moves: bool,
@@ -67,6 +70,7 @@ impl Inbox {
         Arc::new(Mutex::new(Self {
             uidvalidity: 1,
             mails: Vec::new(),
+            boxes: HashMap::new(),
             idles: true,
             moves: true,
             uidplus: true,
@@ -91,10 +95,53 @@ impl Inbox {
         hangs
     }
 
-    /// The whole answer to a command.
-    pub(super) fn answer(&mut self, tag: &str, command: &str) -> Vec<u8> {
+    /// The mails of a folder that is not the inbox.
+    pub(crate) fn in_folder(&self, name: &str) -> &[Mail] {
+        self.boxes.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// Takes an uploaded mail.
+    pub(super) fn append(&mut self, folder: &str, raw: String) {
+        let mails = self.boxes.entry(folder.to_owned()).or_default();
+        let uid = mails.iter().map(|mail| mail.uid).max().unwrap_or(0) + 1;
+        let mut mail = Mail::new(uid, "");
+        mail.raw = raw;
+        mails.push(mail);
+    }
+
+    pub(super) fn refuses(&self, command: &str) -> bool {
+        self.refuses.is_some_and(|start| command.starts_with(start))
+    }
+
+    /// The whole answer to a command, about the folder that is open on its connection.
+    pub(super) fn answer(&mut self, tag: &str, command: &str, open: &mut String) -> Vec<u8> {
+        let opening = command
+            .strip_prefix("EXAMINE ")
+            .or_else(|| command.strip_prefix("SELECT "));
+        if let Some(name) = opening {
+            name.trim_matches('"').clone_into(open);
+        }
+        let told = self.told;
+        self.swap(open);
+        let answer = self.about_open(tag, command);
+        self.swap(open);
+        if open != "INBOX" {
+            self.told = told;
+        }
+        answer
+    }
+
+    /// Puts the mails of a folder where the commands look for them, and back.
+    fn swap(&mut self, folder: &str) {
+        if !folder.is_empty() && folder != "INBOX" {
+            let other = self.boxes.entry(folder.to_owned()).or_default();
+            std::mem::swap(&mut self.mails, other);
+        }
+    }
+
+    fn about_open(&mut self, tag: &str, command: &str) -> Vec<u8> {
         let mut answer = Vec::new();
-        if self.refuses.is_some_and(|start| command.starts_with(start)) {
+        if self.refuses(command) {
             answer.extend(format!("{tag} NO not allowed\r\n").bytes());
             return answer;
         }
@@ -109,7 +156,7 @@ impl Inbox {
                 .filter_map(|&(has, name)| has.then_some(name))
                 .collect();
             answer.extend(format!("* CAPABILITY IMAP4rev1{known}\r\n").bytes());
-        } else if command == "EXAMINE INBOX" || command == "SELECT INBOX" {
+        } else if command.starts_with("EXAMINE ") || command.starts_with("SELECT ") {
             let mark = self.uidvalidity;
             answer.extend(format!("* {} EXISTS\r\n", self.mails.len()).bytes());
             answer.extend(format!("* OK [UIDVALIDITY {mark}] valid\r\n").bytes());
@@ -117,6 +164,14 @@ impl Inbox {
             self.told = self.mails.len();
             let there = self.mails.iter().filter(|m| !m.deleted);
             let uids: Vec<_> = there.map(|m| format!(" {}", m.uid)).collect();
+            answer.extend(format!("* SEARCH{}\r\n", uids.concat()).bytes());
+        } else if let Some(id) = command.strip_prefix("UID SEARCH UNDELETED HEADER Message-ID ") {
+            let id = id.trim_matches('"');
+            let found = self
+                .mails
+                .iter()
+                .filter(|m| !m.deleted && m.raw.contains(id));
+            let uids: Vec<_> = found.map(|m| format!(" {}", m.uid)).collect();
             answer.extend(format!("* SEARCH{}\r\n", uids.concat()).bytes());
         } else if let Some(asked) = command.strip_prefix("UID FETCH ") {
             let (set, items) = asked.split_once(' ').unwrap();

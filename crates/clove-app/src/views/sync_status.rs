@@ -12,7 +12,7 @@ fn failed(error: SyncError) -> String {
         SyncError::Connect(error) => {
             format!("{} {}", connect_text(error), strings::TRYING_AGAIN)
         }
-        SyncError::Database => strings::SYNC_DATABASE.into(),
+        SyncError::Database | SyncError::Unwritable => strings::SYNC_DATABASE.into(),
         SyncError::NoPassword => strings::NO_SAVED_PASSWORD.into(),
         SyncError::Gone => strings::MAIL_GONE.into(),
     }

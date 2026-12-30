@@ -281,6 +281,43 @@ async fn a_server_without_move_gets_a_copy_and_loses_only_that_original() {
 }
 
 #[tokio::test]
+async fn sent_mails_and_drafts_are_taken_over_where_there_are_folders_for_them() {
+    let mut setup = Setup::new([Mail::new(1, "eins")]).await;
+    let mut old = Mail::new(1, "alt");
+    old.date = "01-Jan-2020 10:00:00 +0000".to_owned();
+    {
+        let mut server = setup.server();
+        server.folders.push(("\\Sent", "Gesendet".to_owned()));
+        server
+            .boxes
+            .insert("Gesendet".to_owned(), vec![old.clone()]);
+        server.boxes.insert("Drafts".to_owned(), vec![old]);
+    }
+    let settings = account(setup.port, Tls::Direct);
+    let connector = connector(Duration::from_secs(10));
+    let mut session = connector
+        .connect(&settings, &PASSWORD.into())
+        .await
+        .unwrap();
+    let now = jiff::Timestamp::now().as_second();
+
+    let refused = others(&mut session, &mut setup.store, setup.account, now).await;
+
+    assert_eq!(refused, Ok(0));
+    let sent = setup
+        .store
+        .folder(setup.account, FolderRole::Sent, "Gesendet");
+    assert_eq!(setup.store.uids(sent.unwrap().id).unwrap(), [1]);
+    assert_eq!(setup.local().len(), 0, "the inbox is not touched");
+    // The server names no drafts folder here, so none is looked at or made.
+    assert_eq!(setup.server().folders.len(), 3);
+    let drafts = setup
+        .store
+        .folder(setup.account, FolderRole::Drafts, "Drafts");
+    assert_eq!(setup.store.uids(drafts.unwrap().id).unwrap().len(), 0);
+}
+
+#[tokio::test]
 async fn a_missing_archive_is_made() {
     let mut setup = Setup::new([Mail::new(1, "eins")]).await;
     setup.server().folders.clear();
