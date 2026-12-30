@@ -10,7 +10,7 @@ use crate::{ConnectError, Session, SyncError, push::push, read};
 /// Headers asked for at once. Each batch shows as soon as it is there.
 const BATCH: usize = 200;
 /// Contents are loaded right away for mails of the last 90 days.
-const RECENT: i64 = 90 * 24 * 60 * 60;
+pub(crate) const RECENT: i64 = 90 * 24 * 60 * 60;
 
 /// How far a long step is: mails done and in all.
 pub(crate) type Progress<'a> = &'a mut (dyn FnMut(usize, usize) + 'a);
@@ -69,7 +69,7 @@ pub(crate) async fn others(
 
 /// Sends what the user did, takes over new mails, flags and deletions, then loads the
 /// contents still missing of mails received since `since`.
-async fn look(
+pub(crate) async fn look(
     session: &mut Session,
     store: &mut MailStore,
     folder: &Folder,
@@ -77,9 +77,9 @@ async fn look(
     progress: Progress<'_>,
 ) -> Result<Look, SyncError> {
     let changing = !store.pending_actions(folder.id)?.is_empty();
-    let mark = session.open(&folder.name, changing).await?;
+    let opened = session.open(&folder.name, changing).await?;
     let folder = folder.id;
-    store.set_uidvalidity(folder, mark)?;
+    store.set_uidvalidity(folder, opened.uidvalidity)?;
     let refused = push(session, store, folder).await?;
 
     let there: BTreeSet<u32> = session.all_uids().await?.into_iter().collect();
@@ -87,11 +87,14 @@ async fn look(
     let gone: Vec<u32> = here.difference(&there).copied().collect();
     store.remove_messages(folder, &gone)?;
     if here.intersection(&there).next().is_some() {
-        take_flags(session, store, folder).await?;
+        // A change the server did not take is only seen by asking for every mail again.
+        let since = if changing { 0 } else { store.modseq(folder)? };
+        take_flags(session, store, folder, since, opened.modseq).await?;
     }
     let unknown = there.iter().rev().filter(|uid| !here.contains(uid));
     let new: Vec<u32> = unknown.copied().collect();
     take_headers(session, store, folder, &new, progress).await?;
+    store.set_modseq(folder, opened.modseq)?;
     take_contents(session, store, folder, since, progress).await?;
     Ok(Look {
         mails: there.len(),
@@ -99,12 +102,22 @@ async fn look(
     })
 }
 
+/// Takes over the flags: those that changed after `since` up to `now`, or all of them where
+/// one of the two is not known.
 async fn take_flags(
     session: &mut Session,
     store: &mut MailStore,
     folder: FolderId,
+    since: u64,
+    now: u64,
 ) -> Result<(), SyncError> {
-    let mails = session.all_flags().await?;
+    let mails = if since == 0 || now == 0 {
+        session.all_flags().await?
+    } else if since == now {
+        return Ok(());
+    } else {
+        session.changed_flags(since).await?
+    };
     let flags: Vec<_> = mails.iter().map(|mail| (mail.uid, mail.flags)).collect();
     Ok(store.set_flags(folder, &flags)?)
 }

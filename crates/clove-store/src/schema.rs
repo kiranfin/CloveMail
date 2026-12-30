@@ -95,6 +95,7 @@ DELETE FROM bodies;
     include_str!("migrations/v6.sql"),
     include_str!("migrations/v7.sql"),
     include_str!("migrations/v8.sql"),
+    include_str!("migrations/v9.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {
@@ -122,6 +123,23 @@ fn keep_copy(db: &Connection, path: &Path, version: usize) -> Result<()> {
     Ok(())
 }
 
+/// Foreign keys are off during an upgrade, so that a table can be made anew without taking
+/// what points at it along. What a migration deleted leaves its parts behind, which are
+/// removed here. Every foreign key of this database deletes with its parent.
+fn remove_orphans(db: &Connection) -> Result<()> {
+    loop {
+        let mut check = db.prepare("PRAGMA foreign_key_check")?;
+        let found = check.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let found: Vec<(String, i64)> = found.collect::<rusqlite::Result<_>>()?;
+        if found.is_empty() {
+            return Ok(());
+        }
+        for (table, row) in found {
+            db.execute(&format!("DELETE FROM \"{table}\" WHERE rowid = ?1"), [row])?;
+        }
+    }
+}
+
 /// Brings the database from `version` to the last one, all or nothing.
 pub(crate) fn upgrade(
     db: &mut Connection,
@@ -141,6 +159,7 @@ pub(crate) fn upgrade(
     for migration in migrations.iter().skip(now) {
         change.execute_batch(migration)?;
     }
+    remove_orphans(&change)?;
     let last = i64::try_from(migrations.len()).map_err(|_| StoreError::Damaged)?;
     change.pragma_update(None, "user_version", last)?;
     change.commit()?;

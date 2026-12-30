@@ -4,6 +4,7 @@
 pub(crate) mod graph;
 mod mailbox;
 pub(crate) mod smtp;
+mod status;
 
 use std::sync::{Arc, Mutex};
 

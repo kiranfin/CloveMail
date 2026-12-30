@@ -28,7 +28,7 @@ async fn fetch(
     };
     let mut session = surroundings.session(account, proof).await?;
     // With another numbering the number would name another mail.
-    let raw = if session.open(&folder.name, false).await? == folder.uidvalidity {
+    let raw = if session.open(&folder.name, false).await?.uidvalidity == folder.uidvalidity {
         session.whole(mail.uid).await?
     } else {
         None

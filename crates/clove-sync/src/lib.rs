@@ -14,6 +14,8 @@ mod proof;
 mod push;
 mod read;
 mod send;
+mod slots;
+mod sweep;
 mod vault;
 mod web;
 mod worker;

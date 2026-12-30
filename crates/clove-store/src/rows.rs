@@ -57,7 +57,20 @@ pub(crate) const fn role_number(role: FolderRole) -> u8 {
         FolderRole::Archive => 2,
         FolderRole::Sent => 3,
         FolderRole::Drafts => 4,
+        FolderRole::Spam => 5,
     }
+}
+
+pub(crate) fn role_of(number: u8) -> Option<FolderRole> {
+    let all = [
+        FolderRole::Inbox,
+        FolderRole::Trash,
+        FolderRole::Archive,
+        FolderRole::Sent,
+        FolderRole::Drafts,
+        FolderRole::Spam,
+    ];
+    all.into_iter().find(|&role| role_number(role) == number)
 }
 
 pub(crate) const fn action_number(action: Action) -> u8 {

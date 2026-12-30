@@ -31,6 +31,7 @@ use crate::{
     follow::follow,
     load,
     send::{DraftUpload, Senders, file, post},
+    slots::Slots,
 };
 
 /// What the sync of an account is doing.
@@ -88,6 +89,8 @@ pub(crate) struct Pace {
     pub(crate) retry: Duration,
     /// How long a provider is given to file a sent mail by itself.
     pub(crate) filed: Duration,
+    /// How often the folders that are not watched are looked through.
+    pub(crate) sweep: Duration,
 }
 
 const PACE: Pace = Pace {
@@ -95,6 +98,7 @@ const PACE: Pace = Pace {
     idle: Duration::from_mins(10),
     retry: Duration::from_secs(30),
     filed: Duration::from_secs(10),
+    sweep: Duration::from_mins(15),
 };
 
 /// Says once how the loading of one mail went.
@@ -154,6 +158,7 @@ pub(crate) struct Surroundings {
     pub(crate) connector: Option<Arc<Connector>>,
     pub(crate) pace: Pace,
     pub(crate) events: EventSender,
+    pub(crate) slots: Slots,
 }
 
 impl Syncer {
@@ -165,6 +170,7 @@ impl Syncer {
             connector: None,
             pace: PACE,
             events,
+            slots: Slots::default(),
         })
     }
 
@@ -360,7 +366,10 @@ impl Surroundings {
         proof: &Proof,
     ) -> Result<Session, ConnectError> {
         let connector = self.connector()?;
-        connector.connect(&account.settings, proof).await
+        let slot = self.slots.take(account.id).await?;
+        let mut session = connector.connect(&account.settings, proof).await?;
+        session.slot = Some(slot);
+        Ok(session)
     }
 
     /// What connections are made with.

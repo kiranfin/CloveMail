@@ -10,6 +10,7 @@ use super::*;
 use crate::{
     ConnectError, SyncError, TokenKeeper,
     fake_server::{self, Inbox, Mail, Mood, PASSWORD},
+    slots::Slots,
     testing::{Scratch, account, connector},
 };
 
@@ -51,8 +52,10 @@ async fn running(
             idle: FOR_A_TEST,
             retry: SOON,
             filed: SOON,
+            sweep: Duration::from_mins(15),
         },
         events,
+        slots: Slots::default(),
     });
     syncer.watch(account.clone(), proof);
     Running {
@@ -222,4 +225,31 @@ async fn a_file_is_fetched_from_the_server_when_it_is_saved() {
 
     assert_eq!(body.unwrap(), [b"Hallo eins\r\n".to_vec()]);
     assert_eq!(none, Err(SyncError::Gone));
+}
+
+#[tokio::test]
+async fn the_other_folders_are_read_beside_the_watched_inbox() {
+    let mut running = running(true, None, PASSWORD).await;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        server.folders.push(("", "Rechnungen".to_owned()));
+        let bills = vec![Mail::new(1, "Strom")];
+        server.boxes.insert("Rechnungen".to_owned(), bills);
+    }
+    running.until(mails(1)).await;
+
+    let store = running.scratch.store();
+    let read = || {
+        let folders = store.folders(running.account.id).unwrap();
+        let bills = folders.iter().find(|folder| folder.name == "Rechnungen");
+        bills.is_some_and(|folder| store.uids(folder.id).unwrap() == [1])
+    };
+    let waiting = async {
+        while !read() {
+            time::sleep(SOON).await;
+        }
+    };
+    time::timeout(FOR_A_TEST, waiting)
+        .await
+        .expect("read in time");
 }

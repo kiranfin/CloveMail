@@ -1,7 +1,7 @@
 //! Which folder of a server is used for what. Servers name them differently, and only some
 //! say which is which.
 
-use super::FolderRole;
+use super::{FolderRole, decode_folder_name};
 
 /// What a server says a folder is for (RFC 6154).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +16,10 @@ pub enum SpecialUse {
     Sent,
     /// Mails still being written.
     Drafts,
+    /// Mails nobody wants.
+    Junk,
+    /// A view of mails that live in other folders, such as the starred or important ones.
+    View,
 }
 
 /// A folder as the server lists it.
@@ -27,6 +31,8 @@ pub struct ServerFolder {
     pub delimiter: Option<String>,
     /// What the server says it is for.
     pub special: Option<SpecialUse>,
+    /// Whether it can hold mails. Some are only there to hold other folders.
+    pub selectable: bool,
 }
 
 impl ServerFolder {
@@ -36,13 +42,22 @@ impl ServerFolder {
             _ => &self.name,
         }
     }
+
+    /// Whether its mails are only those of other folders. Showing them would list every
+    /// mail twice.
+    #[must_use]
+    pub fn repeats_others(&self) -> bool {
+        matches!(self.special, Some(SpecialUse::All | SpecialUse::View))
+    }
 }
 
-/// Usual names, the best first. `Gel&APY-scht` is "Gelöscht" as IMAP writes it.
+/// Usual names in English and German, the best first.
 const TRASH: &[&str] = &[
     "trash",
     "papierkorb",
-    "gel&apy-scht",
+    "gelöscht",
+    "gelöschte elemente",
+    "gelöschte objekte",
     "deleted messages",
     "deleted items",
     "deleted",
@@ -56,8 +71,16 @@ const SENT: &[&str] = &[
     "gesendete objekte",
     "gesendete elemente",
 ];
-/// `Entw&APw-rfe` is "Entwürfe" as IMAP writes it.
-const DRAFTS: &[&str] = &["drafts", "entw&apw-rfe", "entwurf", "draft"];
+const DRAFTS: &[&str] = &["drafts", "entwürfe", "entwurf", "draft"];
+const SPAM: &[&str] = &[
+    "junk",
+    "spam",
+    "spamverdacht",
+    "junk-e-mail",
+    "junk e-mail",
+    "junk email",
+    "bulk mail",
+];
 
 /// The folder of `folders` that takes mails for `role`: the one the server marks for it,
 /// otherwise one with a usual name. `None` if there is none, and for the inbox.
@@ -69,18 +92,41 @@ pub fn folder_for(role: FolderRole, folders: &[ServerFolder]) -> Option<&str> {
         FolderRole::Archive => (&[SpecialUse::Archive, SpecialUse::All], ARCHIVE),
         FolderRole::Sent => (&[SpecialUse::Sent], SENT),
         FolderRole::Drafts => (&[SpecialUse::Drafts], DRAFTS),
+        FolderRole::Spam => (&[SpecialUse::Junk], SPAM),
     };
-    let marked = marks.iter().find_map(|&mark| {
-        let mut all = folders.iter();
-        all.find(|folder| folder.special == Some(mark))
-    });
+    let open = || folders.iter().filter(|folder| folder.selectable);
+    let marked = marks
+        .iter()
+        .find_map(|&mark| open().find(|folder| folder.special == Some(mark)));
     let named = || {
-        usual.iter().find_map(|name| {
-            let mut all = folders.iter();
-            all.find(|folder| folder.last_level().eq_ignore_ascii_case(name))
+        usual.iter().find_map(|&name| {
+            open().find(|folder| decode_folder_name(folder.last_level()).to_lowercase() == name)
         })
     };
     marked.or_else(named).map(|folder| folder.name.as_str())
+}
+
+/// What each of `folders` is for, in their order; `None` for the user's own. No use is given
+/// twice.
+#[must_use]
+pub fn folder_roles(folders: &[ServerFolder]) -> Vec<Option<FolderRole>> {
+    let uses = [
+        FolderRole::Trash,
+        FolderRole::Archive,
+        FolderRole::Sent,
+        FolderRole::Drafts,
+        FolderRole::Spam,
+    ];
+    let taken = uses.map(|role| (folder_for(role, folders), role));
+    let role_of = |folder: &ServerFolder| {
+        if folder.name.eq_ignore_ascii_case("INBOX") {
+            return Some(FolderRole::Inbox);
+        }
+        let mut found = taken.iter();
+        let found = found.find(|(name, _)| *name == Some(folder.name.as_str()));
+        found.map(|&(_, role)| role)
+    };
+    folders.iter().map(role_of).collect()
 }
 
 /// The name to make the folder for `role` under. Where every folder lives below the inbox,
@@ -93,6 +139,7 @@ pub fn new_folder_name(role: FolderRole, folders: &[ServerFolder]) -> String {
         FolderRole::Archive => "Archive",
         FolderRole::Sent => "Sent",
         FolderRole::Drafts => "Drafts",
+        FolderRole::Spam => "Junk",
     };
     let below = folders.iter().find_map(|folder| {
         let by = folder.delimiter.as_deref()?;
@@ -112,6 +159,7 @@ mod tests {
             name: name.to_owned(),
             delimiter: Some("/".to_owned()),
             special,
+            selectable: true,
         }
     }
 
@@ -168,6 +216,29 @@ mod tests {
         assert_eq!(
             new_folder_name(FolderRole::Archive, &below),
             "INBOX/Archive"
+        );
+    }
+
+    #[test]
+    fn every_folder_learns_its_use_and_none_is_used_twice() {
+        let mut container = folder("Spam", None);
+        container.selectable = false;
+        let folders = [
+            folder("Inbox", None),
+            container,
+            folder("Junk-E-Mail", None),
+            folder("Trash", None),
+            folder("Old/Trash", None),
+            folder("Gel&APY-schte Elemente", None),
+            folder("Rechnungen", None),
+        ];
+
+        let roles = folder_roles(&folders);
+
+        let (inbox, spam, trash) = (FolderRole::Inbox, FolderRole::Spam, FolderRole::Trash);
+        assert_eq!(
+            roles,
+            [Some(inbox), None, Some(spam), Some(trash), None, None, None]
         );
     }
 }

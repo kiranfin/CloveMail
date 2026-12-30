@@ -3,11 +3,11 @@
 
 use std::fmt;
 
-use clove_core::mail::{AccountId, FolderId, FolderRole, Mailbox, MessageKey};
+use clove_core::mail::{AccountId, FolderRole, Mailbox, MessageKey};
 use rusqlite::params;
 
 use crate::{
-    Folder, MailStore, Result, ServerDraft,
+    MailStore, Result, ServerDraft,
     rows::{role_number, split},
 };
 
@@ -91,25 +91,6 @@ impl MailStore {
             ],
         )?;
         Ok(())
-    }
-
-    /// The folder `id` of an account, `None` if it has no such folder.
-    ///
-    /// # Errors
-    ///
-    /// If the database fails.
-    pub fn folder_by_id(&self, account: AccountId, id: FolderId) -> Result<Option<Folder>> {
-        let mut query = self
-            .db
-            .prepare("SELECT name, uidvalidity FROM folders WHERE account = ?1 AND id = ?2")?;
-        let mut found = query.query_map([account.0, id.0], |row| {
-            Ok(Folder {
-                id,
-                name: row.get(0)?,
-                uidvalidity: row.get(1)?,
-            })
-        })?;
-        Ok(found.next().transpose()?)
     }
 }
 

@@ -19,6 +19,8 @@ use super::say;
 pub(crate) struct Mail {
     pub(crate) uid: u32,
     pub(crate) seen: bool,
+    /// The mark of its last change, for a server that numbers changes.
+    pub(crate) modseq: u64,
     /// Marked as deleted but not expunged yet.
     pub(crate) deleted: bool,
     /// As `INTERNALDATE` writes it.
@@ -33,6 +35,7 @@ impl Mail {
         Self {
             uid,
             seen: false,
+            modseq: 1,
             deleted: false,
             date: date.to_string(),
             raw: format!(
@@ -44,6 +47,8 @@ impl Mail {
 
 /// What the server has, and how it misbehaves.
 #[derive(Debug)]
+// Each one is a switch of its own for how the server behaves.
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Inbox {
     pub(crate) uidvalidity: u32,
     pub(crate) mails: Vec<Mail>,
@@ -53,6 +58,8 @@ pub(crate) struct Inbox {
     /// Whether it knows `MOVE` and `UIDPLUS`.
     pub(crate) moves: bool,
     pub(crate) uidplus: bool,
+    /// Whether it knows `CONDSTORE`.
+    pub(crate) condstore: bool,
     /// Its other folders, each with its attributes.
     pub(crate) folders: Vec<(&'static str, String)>,
     /// What was moved or copied, with the folder it went to.
@@ -74,6 +81,7 @@ impl Inbox {
             idles: true,
             moves: true,
             uidplus: true,
+            condstore: false,
             folders: vec![
                 ("\\Trash", "Papierkorb".to_owned()),
                 ("\\Archive", "Archiv".to_owned()),
@@ -119,7 +127,11 @@ impl Inbox {
             .strip_prefix("EXAMINE ")
             .or_else(|| command.strip_prefix("SELECT "));
         if let Some(name) = opening {
+            let name = name.trim_end_matches(" (CONDSTORE)");
             name.trim_matches('"').clone_into(open);
+        }
+        if command.starts_with("STATUS ") && !self.refuses(command) {
+            return self.status(tag, command);
         }
         let told = self.told;
         self.swap(open);
@@ -150,6 +162,7 @@ impl Inbox {
                 (self.idles, " IDLE"),
                 (self.moves, " MOVE"),
                 (self.uidplus, " UIDPLUS"),
+                (self.condstore, " CONDSTORE"),
             ];
             let known: String = known
                 .iter()
@@ -160,6 +173,10 @@ impl Inbox {
             let mark = self.uidvalidity;
             answer.extend(format!("* {} EXISTS\r\n", self.mails.len()).bytes());
             answer.extend(format!("* OK [UIDVALIDITY {mark}] valid\r\n").bytes());
+            if self.condstore {
+                let highest = Self::highest(&self.mails);
+                answer.extend(format!("* OK [HIGHESTMODSEQ {highest}] valid\r\n").bytes());
+            }
         } else if command == "UID SEARCH UNDELETED" {
             self.told = self.mails.len();
             let there = self.mails.iter().filter(|m| !m.deleted);
@@ -229,8 +246,12 @@ impl Inbox {
 
     fn fetch(&self, set: &str, items: &str, answer: &mut Vec<u8>) {
         let wanted = |uid: u32| set == "1:*" || set.split(',').any(|one| one == uid.to_string());
+        let since = items
+            .split_once("(CHANGEDSINCE ")
+            .and_then(|(_, rest)| rest.trim_end_matches(')').parse().ok())
+            .unwrap_or(0);
         for (number, mail) in self.mails.iter().enumerate() {
-            if !wanted(mail.uid) {
+            if !wanted(mail.uid) || mail.modseq <= since {
                 continue;
             }
             let flags = if mail.seen { "\\Seen" } else { "" };

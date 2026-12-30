@@ -9,6 +9,7 @@ mod draft_files;
 mod drafts;
 mod error;
 mod filing;
+mod folder_status;
 mod folders;
 mod index;
 mod leaving;
@@ -33,7 +34,8 @@ use rusqlite::{Connection, TransactionBehavior};
 pub use actions::PendingAction;
 pub use error::{Result, StoreError};
 pub use filing::{ServerDraft, Unsettled};
-pub use folders::Folder;
+pub use folder_status::FolderStatus;
+pub use folders::{Folder, ListedFolder};
 pub use leaving::LeavingMail;
 pub use list::ListedMail;
 pub use messages::NewMessage;
@@ -68,13 +70,15 @@ impl MailStore {
         schema::refuse_newer(version, migrations)?;
         db.execute_batch(
             "PRAGMA journal_mode = WAL;
-             PRAGMA foreign_keys = ON;
+             -- Off only until the tables are up to date.
+             PRAGMA foreign_keys = OFF;
              PRAGMA secure_delete = ON;
              -- With a write ahead log a power cut can lose the last changes, but not damage
              -- the file. Waiting for the disk after every change is far slower.
              PRAGMA synchronous = NORMAL;",
         )?;
         schema::upgrade(&mut db, path, version, migrations)?;
+        db.execute_batch("PRAGMA foreign_keys = ON;")?;
         Ok(Self { db })
     }
 }

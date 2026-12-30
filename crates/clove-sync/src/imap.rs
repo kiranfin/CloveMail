@@ -17,6 +17,8 @@ const LARGE: Duration = Duration::from_mins(5);
 
 /// What a server can do beyond the basics.
 #[derive(Debug, Clone, Copy, Default)]
+// What a server can do is a set of independent yes or no.
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Abilities {
     /// It tells of new mails by itself.
     pub(crate) idle: bool,
@@ -24,6 +26,17 @@ pub(crate) struct Abilities {
     pub(crate) moves: bool,
     /// It can expunge single mails.
     pub(crate) uid_expunge: bool,
+    /// It numbers changes, so that only changed flags have to be asked for.
+    pub(crate) condstore: bool,
+}
+
+/// What a server says when a folder is opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Opened {
+    /// The mark of its numbering.
+    pub(crate) uidvalidity: u32,
+    /// The mark of its last change, zero where the server keeps none.
+    pub(crate) modseq: u64,
 }
 
 /// What a `FETCH` said about one mail.
@@ -137,6 +150,7 @@ impl Session {
                         can.idle |= name.eq_ignore_ascii_case("IDLE");
                         can.moves |= name.eq_ignore_ascii_case("MOVE");
                         can.uid_expunge |= name.eq_ignore_ascii_case("UIDPLUS");
+                        can.condstore |= name.eq_ignore_ascii_case("CONDSTORE");
                     }
                 }
             }
@@ -146,10 +160,14 @@ impl Session {
         Ok(can)
     }
 
-    /// Opens a folder and returns the mark of its numbering. Only to change something is it
-    /// opened for writing.
-    pub(crate) async fn open(&mut self, name: &str, to_change: bool) -> Result<u32, ConnectError> {
-        let mut mark = None;
+    /// Opens a folder. Only to change something is it opened for writing.
+    pub(crate) async fn open(
+        &mut self,
+        name: &str,
+        to_change: bool,
+    ) -> Result<Opened, ConnectError> {
+        let numbered = self.abilities().await?.condstore;
+        let (mut mark, mut modseq) = (None, 0);
         let verb = if to_change { "SELECT" } else { "EXAMINE" };
         // The inbox is the one name every server takes as it is.
         let name = if name == "INBOX" {
@@ -157,15 +175,23 @@ impl Session {
         } else {
             quoted(name)?
         };
-        self.ask(&format!("{verb} {name}"), self.patience, |line| {
-            if let Response::Data { outcome, .. } = line
-                && let Some(ResponseCode::UidValidity(value)) = &outcome.code
-            {
-                mark = Some(*value);
+        let asking = if numbered { " (CONDSTORE)" } else { "" };
+        let command = format!("{verb} {name}{asking}");
+        self.ask(&command, self.patience, |line| {
+            if let Response::Data { outcome, .. } = line {
+                match &outcome.code {
+                    Some(ResponseCode::UidValidity(value)) => mark = Some(*value),
+                    Some(ResponseCode::HighestModSeq(value)) => modseq = *value,
+                    _ => {}
+                }
             }
         })
         .await?;
-        mark.ok_or(ConnectError::Refused)
+        let uidvalidity = mark.ok_or(ConnectError::Refused)?;
+        Ok(Opened {
+            uidvalidity,
+            modseq,
+        })
     }
 
     /// The numbers of all mails of the open folder. One that is marked as deleted is on its
@@ -204,6 +230,16 @@ impl Session {
     /// The flags of every mail of the open folder, which must not be empty.
     pub(crate) async fn all_flags(&mut self) -> Result<Vec<Fetched>, ConnectError> {
         self.fetch("1:*", "UID FLAGS", self.patience).await
+    }
+
+    /// The flags of the mails of the open folder that changed after `since`, on a server
+    /// that numbers changes.
+    pub(crate) async fn changed_flags(&mut self, since: u64) -> Result<Vec<Fetched>, ConnectError> {
+        let mut mails = Vec::new();
+        let command = format!("UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE {since})");
+        self.ask(&command, self.patience, |line| mails.extend(fetched(line)))
+            .await?;
+        Ok(mails)
     }
 
     /// The whole mail, without marking it as read. `None` if it is gone.

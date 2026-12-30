@@ -17,6 +17,7 @@ use crate::{
     Syncer,
     fake_server::{self, Heard, Inbox, Mail, Mood, PASSWORD},
     send::{DraftUpload, Outgoing, build_mail},
+    slots::Slots,
     testing::{Scratch, account, connector},
     worker::{Pace, events},
 };
@@ -67,8 +68,10 @@ impl Desk {
                 idle: PATIENCE,
                 retry: PATIENCE,
                 filed: FILED,
+                sweep: Duration::from_mins(15),
             },
             events: events().0,
+            slots: Slots::default(),
         }
     }
 

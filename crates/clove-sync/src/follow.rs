@@ -9,11 +9,16 @@ use std::{
 
 use clove_core::mail::{Account, AccountId};
 use clove_store::MailStore;
-use tokio::{sync::Notify, time};
+use tokio::{
+    sync::Notify,
+    task::{JoinHandle, spawn_local},
+    time,
+};
 
 use crate::{
     ConnectError, Proof, Session, SyncError, SyncState,
     pass::{others, pass},
+    sweep::keep_sweeping,
     worker::Surroundings,
 };
 
@@ -79,9 +84,18 @@ async fn look(
     Ok(())
 }
 
+/// A task that ends with the watching it runs beside.
+struct Beside(JoinHandle<()>);
+
+impl Drop for Beside {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 /// One connection, used until it fails.
 async fn watch(
-    surroundings: &Surroundings,
+    surroundings: &Rc<Surroundings>,
     account: &Account,
     proof: &Proof,
     wake: &Notify,
@@ -94,6 +108,10 @@ async fn watch(
     let idles = session.abilities().await?.idle;
     // The inbox first, so that it does not wait for the other folders.
     look(surroundings, &mut session, &mut store, id, 0).await?;
+    // The other folders on a connection of their own, so that news of the inbox do not wait
+    // for them. Only now, when the login is known to work.
+    let sweeping = keep_sweeping(Rc::clone(surroundings), account.clone(), proof.clone());
+    let _sweep = Beside(spawn_local(sweeping));
     loop {
         // A connection outlives its login. Asked here, so that a login that ran out shows
         // without waiting for the line to break. A good token is only handed out again.

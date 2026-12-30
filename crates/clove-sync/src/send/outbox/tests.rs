@@ -23,6 +23,7 @@ use crate::{
         smtp::{self, Fault, Mailroom},
     },
     send::{Outgoing, build_mail, new_message_id},
+    slots::Slots,
     testing::{Scratch, account, connector},
     worker::{Pace, events},
 };
@@ -110,8 +111,10 @@ fn surroundings(database: &Path, connector: Connector) -> Surroundings {
             idle: PATIENCE,
             retry: PATIENCE,
             filed: SHORT,
+            sweep: Duration::from_mins(15),
         },
         events: events().0,
+        slots: Slots::default(),
     }
 }
 

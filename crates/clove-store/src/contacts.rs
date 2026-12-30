@@ -44,15 +44,15 @@ pub(crate) fn note(db: &Connection, folder: FolderId, mail: &Envelope) -> Result
     let found = db
         .prepare_cached("SELECT account, role FROM folders WHERE id = ?1")?
         .query_row([folder.0], |row| {
-            Ok((AccountId(row.get(0)?), row.get::<_, u8>(1)?))
+            Ok((AccountId(row.get(0)?), row.get::<_, Option<u8>>(1)?))
         })
         .optional()?;
     let Some((account, role)) = found else {
         return Ok(());
     };
-    if role == role_number(FolderRole::Inbox) {
+    if role == Some(role_number(FolderRole::Inbox)) {
         count(db, account, &mail.from, false, mail.received)?;
-    } else if role == role_number(FolderRole::Sent) {
+    } else if role == Some(role_number(FolderRole::Sent)) {
         for who in mail.to.iter().chain(&mail.cc) {
             count(db, account, who, true, mail.received)?;
         }

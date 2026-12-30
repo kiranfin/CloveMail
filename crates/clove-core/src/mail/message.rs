@@ -12,7 +12,7 @@ pub struct FolderId(pub i64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MessageKey(pub i64);
 
-/// The folders that are used: the inbox is shown, the others take mails that leave it.
+/// What a folder is for. An account has at most one of each, its own folders have none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FolderRole {
     /// Where mails arrive.
@@ -25,6 +25,8 @@ pub enum FolderRole {
     Sent,
     /// Mails that are still being written.
     Drafts,
+    /// Mails nobody wants.
+    Spam,
 }
 
 /// What the server remembers about a mail.

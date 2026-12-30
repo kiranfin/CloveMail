@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
+a copy of before kept beside it (database version 9).
+
+- Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
+  as the server marks it or by its usual English or German name. Views that only repeat other
+  folders, such as "All Mail" of Gmail, are left out. They do not show in the app yet.
+- The inbox is still watched live. The other folders are looked through every 15 minutes on a
+  connection of their own, and only those that changed are read. Servers with `CONDSTORE` send
+  only the flags that changed.
+- An account has at most three connections open at once.
+
 ## 0.4.0
 
 Microsoft login. A database of 0.3.0 is upgraded, with a copy of before kept beside it.

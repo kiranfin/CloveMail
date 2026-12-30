@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use async_imap::{
     error::Error as ImapError,
-    imap_proto::{MailboxDatum, NameAttribute, Response},
+    imap_proto::{MailboxDatum, NameAttribute, Response, StatusAttribute},
 };
 use clove_core::mail::{ServerFolder, SpecialUse};
+use clove_store::FolderStatus;
 
 use tokio::time;
 
@@ -24,8 +25,34 @@ fn special(attributes: &[NameAttribute<'_>]) -> Option<SpecialUse> {
         NameAttribute::All => Some(SpecialUse::All),
         NameAttribute::Sent => Some(SpecialUse::Sent),
         NameAttribute::Drafts => Some(SpecialUse::Drafts),
+        NameAttribute::Junk => Some(SpecialUse::Junk),
+        NameAttribute::Flagged => Some(SpecialUse::View),
+        NameAttribute::Extension(name) if name.eq_ignore_ascii_case("\\Important") => {
+            Some(SpecialUse::View)
+        }
         _ => None,
     })
+}
+
+fn folder_status(said: &[StatusAttribute]) -> FolderStatus {
+    let mut status = FolderStatus {
+        total: 0,
+        unread: 0,
+        uidnext: 0,
+        uidvalidity: 0,
+        modseq: 0,
+    };
+    for one in said {
+        match *one {
+            StatusAttribute::Messages(total) => status.total = total,
+            StatusAttribute::Unseen(unread) => status.unread = unread,
+            StatusAttribute::UidNext(uidnext) => status.uidnext = uidnext,
+            StatusAttribute::UidValidity(mark) => status.uidvalidity = mark,
+            StatusAttribute::HighestModSeq(modseq) => status.modseq = modseq,
+            _ => {}
+        }
+    }
+    status
 }
 
 /// A name or id as a command takes it. One with a line break would be a command of its own.
@@ -47,11 +74,30 @@ impl Session {
                     name: list.name.to_string(),
                     delimiter: list.delimiter.as_ref().map(ToString::to_string),
                     special: special(&list.name_attributes),
+                    selectable: !list.name_attributes.contains(&NameAttribute::NoSelect),
                 });
             }
         })
         .await?;
         Ok(folders)
+    }
+
+    /// What a folder holds, without opening it.
+    pub(crate) async fn status(&mut self, name: &str) -> Result<FolderStatus, ConnectError> {
+        let numbered = self.abilities().await?.condstore;
+        let changes = if numbered { " HIGHESTMODSEQ" } else { "" };
+        let command = format!(
+            "STATUS {} (MESSAGES UIDNEXT UIDVALIDITY UNSEEN{changes})",
+            quoted(name)?
+        );
+        let mut found = None;
+        self.ask(&command, self.patience, |line| {
+            if let Response::MailboxData(MailboxDatum::Status { status, .. }) = line {
+                found = Some(folder_status(status));
+            }
+        })
+        .await?;
+        found.ok_or(ConnectError::Refused)
     }
 
     /// Makes a folder.

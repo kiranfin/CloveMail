@@ -103,3 +103,55 @@ fn removing_an_account_takes_what_was_written_with_it() {
         assert_eq!(count(&store, table), 0, "{table}");
     }
 }
+
+/// How many migrations 0.4.0 knew.
+const V0_4_0: usize = 8;
+
+#[test]
+fn the_new_folder_table_keeps_the_mails_of_the_old_one() {
+    let scratch = Scratch::new();
+    let store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..V0_4_0]).unwrap();
+    store
+        .db
+        .execute_batch(
+            "INSERT INTO accounts (address, name, color, symbol, host, port, tls, user)
+             VALUES ('jo@example.org', 'A', 0, 0, 'h', 993, 0, 'jo');
+             INSERT INTO folders VALUES (1, 1, 0, 'INBOX', 7);
+             INSERT INTO messages VALUES (1, 1, 1, NULL, NULL, '', '', '', '', 'Zebra', 1, 1,
+                 0, 0, 0, '');
+             INSERT INTO bodies (message, text) VALUES (1, 'kept');
+             INSERT INTO pending_actions VALUES (1, 1, 1, 1);",
+        )
+        .unwrap();
+    drop(store);
+
+    let mut store = MailStore::open(&scratch.file()).unwrap();
+
+    for table in ["folders", "messages", "bodies", "pending_actions"] {
+        assert_eq!(count(&store, table), 1, "{table}");
+    }
+    // Foreign keys count again after the upgrade.
+    let account = store.accounts().unwrap()[0].id;
+    store.remove_account(account).unwrap();
+    for table in ["folders", "messages", "bodies", "pending_actions"] {
+        assert_eq!(count(&store, table), 0, "{table}");
+    }
+}
+
+#[test]
+fn what_a_migration_deletes_leaves_no_parts_behind() {
+    let scratch = Scratch::new();
+    database_of_0_2_0(&scratch);
+    let store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..V0_2_0]).unwrap();
+    // Sent mails are deleted by the upgrade to 0.3.0.
+    store
+        .db
+        .execute_batch("UPDATE folders SET role = 3;")
+        .unwrap();
+    drop(store);
+
+    let store = MailStore::open(&scratch.file()).unwrap();
+
+    assert_eq!(count(&store, "messages"), 0);
+    assert_eq!(count(&store, "bodies"), 0);
+}

@@ -29,7 +29,7 @@ pub(super) async fn remove_copy(
 ) -> Result<bool, ConnectError> {
     let drafts = Targets::default().name(session, FolderRole::Drafts).await?;
     // With another numbering the number would name another mail.
-    let same = session.open(&drafts, true).await? == old.uidvalidity;
+    let same = session.open(&drafts, true).await?.uidvalidity == old.uidvalidity;
     if !same || !session.all_uids().await?.contains(&old.uid) {
         return Ok(false);
     }
@@ -73,7 +73,7 @@ async fn put(
 ) -> Result<ServerDraft, ConnectError> {
     let drafts = Targets::default().name(session, FolderRole::Drafts).await?;
     session.upload(&drafts, "(\\Seen \\Draft)", bytes).await?;
-    let uidvalidity = session.open(&drafts, false).await?;
+    let uidvalidity = session.open(&drafts, false).await?.uidvalidity;
     let found = session.find(message_id).await?.into_iter().max();
     let uid = found.ok_or(ConnectError::Refused)?;
     Ok(ServerDraft { uid, uidvalidity })

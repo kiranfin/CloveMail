@@ -13,7 +13,7 @@ use rustls::{
 };
 use rustls_platform_verifier::BuilderVerifierExt;
 use secrecy::ExposeSecret;
-use tokio::{net::TcpStream, runtime, time};
+use tokio::{net::TcpStream, runtime, sync::OwnedSemaphorePermit, time};
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
 use crate::{
@@ -42,6 +42,8 @@ pub struct Session {
     pub(crate) patience: Duration,
     /// What the server said it can do, once it was asked.
     pub(crate) abilities: Option<Abilities>,
+    /// Its place among the connections of its account, given back when it is dropped.
+    pub(crate) slot: Option<OwnedSemaphorePermit>,
 }
 
 impl Connector {
@@ -130,6 +132,7 @@ impl Connector {
             imap,
             patience: self.patience,
             abilities: None,
+            slot: None,
         })
     }
 
