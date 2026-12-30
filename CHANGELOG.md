@@ -4,13 +4,20 @@
 
 Not released yet.
 
-- Rules for what matters, not yet in the app: each mail gets points for what it shows, such as an
-  answer to yours, a known sender, a deadline or a question to you, and keeps the reasons.
+- A start page with the mails that matter today: a line for each with why it is there and its
+  deadline, to tick off, read or answer, also with the keys (arrows, `Enter`, `Space`, `Ctrl+Z`).
+  A mail stays for 14 days until it is answered, archived, deleted or ticked off.
+- Codes to sign in of the last 30 minutes stand above the list, to copy.
+- "Kann warten" counts the other new mails by kind and opens each as a list.
+- The page says while mail is fetched for the first time, and how old it is when an address
+  cannot be reached.
+- Rules for what matters: each mail gets points for what it shows, such as an answer to yours, a
+  known sender, a deadline or a question to you, and keeps the reasons.
 - Dates and deadlines are read in German and English, from the day the mail was sent.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
 - Every mail is judged in the background and the result is kept with it, again after a star,
   an answer, the content, the spam filter, your addresses or the rules themselves change it.
-  A database of 0.5.0 is upgraded (database version 14). Mails saved before do not say whether
+  A database of 0.5.0 is upgraded (database version 15). Mails saved before do not say whether
   they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0

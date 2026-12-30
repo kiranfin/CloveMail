@@ -32,9 +32,15 @@ filter.
   an outbox that never sends a mail twice by itself.
 - Passwords and login tokens in the Windows Credential Manager.
 
+## In the making (0.6.0, not released yet)
+
+- A start page that shows what matters today, decided by rules on your PC: important mails to tick
+  off, codes to sign in, and the rest counted by kind. What you tick off is only kept on this PC,
+  since not every mail server has such a mark.
+
 ## Planned
 
-- A start page that shows what matters today, decided by rules on your PC.
+- Snoozing, choosing what counts as important, a page to change the look, and notifications.
 
 ## Outlook.com
 

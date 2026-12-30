@@ -60,7 +60,7 @@ fn a_gmx_address_needs_only_address_and_password(cx: &mut TestAppContext) {
     };
     assert_eq!(asked, [expected]);
     assert!(!app.shows("account-save"), "the dialog closes");
-    assert!(app.shows(FIRST) && app.shows("start-ready"));
+    assert!(app.shows(FIRST) && app.shows("start-first"));
     assert_eq!(saved(&mut app)[0].name, "jo@gmx.de");
     let login = "jo@gmx.de at imap.gmx.net".to_owned();
     assert_eq!(passwords(&world), [(login, "secret".to_owned())]);

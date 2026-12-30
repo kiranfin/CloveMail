@@ -6,7 +6,7 @@ mod code;
 mod reason;
 mod text;
 
-pub use assess::{Choice, Facts, Verdict, assess};
+pub use assess::{Choice, Facts, Verdict, assess, named_day};
 pub use code::LoginCode;
 pub use reason::{IMPORTANT, Reason};
 pub(crate) use text::{is_no_reply, words};

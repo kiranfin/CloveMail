@@ -36,7 +36,29 @@ fn reason_name(reason: Reason) -> String {
     name.to_owned()
 }
 
-const fn kind_number(kind: Kind) -> u8 {
+/// The sign that was stored under `name`.
+pub(crate) fn reason_named(name: &str) -> Option<Reason> {
+    if let Some(day) = name.strip_prefix("deadline ") {
+        return day.parse().ok().map(Reason::Deadline);
+    }
+    let all = [
+        Reason::Starred,
+        Reason::AlwaysImportant,
+        Reason::NeverImportant,
+        Reason::Spam,
+        Reason::ReplyToMine,
+        Reason::KnownSender,
+        Reason::OnlyMe,
+        Reason::Question,
+        Reason::Urgent,
+        Reason::CopyOnly,
+        Reason::List,
+        Reason::NoReply,
+    ];
+    all.into_iter().find(|&reason| reason_name(reason) == name)
+}
+
+pub(crate) const fn kind_number(kind: Kind) -> u8 {
     match kind {
         Kind::Collaboration => 0,
         Kind::Personal => 1,
@@ -47,7 +69,7 @@ const fn kind_number(kind: Kind) -> u8 {
 }
 
 /// The day of a second since 1970 where the user is.
-fn day_of(second: i64, zone: &TimeZone) -> Date {
+pub(crate) fn day_of(second: i64, zone: &TimeZone) -> Date {
     let time = Timestamp::from_second(second).unwrap_or_default();
     zone.to_datetime(time).date()
 }
@@ -133,7 +155,7 @@ impl MailStore {
     }
 
     /// What a reader would see, `None` while the content is not loaded.
-    fn readable_text(&self, key: MessageKey) -> Result<Option<String>> {
+    pub(crate) fn readable_text(&self, key: MessageKey) -> Result<Option<String>> {
         let mut query = self
             .db
             .prepare_cached("SELECT text, html FROM bodies WHERE message = ?1")?;

@@ -10,13 +10,14 @@ use gpui_kit::{
 };
 use jiff::ZonedDateTime;
 
-use super::{Inbox, Load, date::date_label, folder_glyph, folder_label};
+use super::{Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
         ActionButton, ButtonKind, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
         address_color, panel, said, state_screen, surface,
     },
     strings, theme,
+    views::start_page::{kind_glyph, kind_name},
 };
 
 /// Width of the list.
@@ -154,12 +155,13 @@ impl Inbox {
                 ],
             };
         }
-        let (icon, title) = match self.place.folder() {
-            Some(folder) => (
+        let (icon, title) = match &self.place {
+            Place::Folder(folder) => (
                 folder_glyph(folder.role),
                 folder_label(folder.role, &folder.name),
             ),
-            None => ("inbox", strings::INBOX.into()),
+            Place::Waiting(kind, _) => (kind_glyph(*kind), kind_name(*kind).into()),
+            _ => ("inbox", strings::INBOX.into()),
         };
         PanelHeading {
             icon,

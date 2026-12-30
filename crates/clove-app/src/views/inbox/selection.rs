@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use clove_core::mail::{AccountId, MessageKey};
-use gpui_kit::{Context, Modifiers};
+use gpui_kit::{Context, Modifiers, ScrollStrategy};
 
-use super::{Inbox, Load};
+use super::{Inbox, Load, Place};
 
 /// The picked mails of the list.
 #[derive(Default)]
@@ -136,6 +136,31 @@ impl Inbox {
         let mut accounts = keys.iter().filter_map(|&key| self.mail(key));
         let first = accounts.next()?.account;
         accounts.all(|mail| mail.account == first).then_some(first)
+    }
+}
+
+impl Inbox {
+    /// Lists the inboxes with this mail picked, which opens it.
+    pub(crate) fn reveal(&mut self, key: MessageKey, cx: &mut Context<Self>) {
+        self.sought = Some(key);
+        self.show(Place::All, cx);
+        // It may have just arrived.
+        self.restart(cx);
+        self.narrow(cx);
+        cx.notify();
+    }
+
+    /// Picks the mail that is looked for once it is listed.
+    pub(super) fn pick_sought(&mut self) {
+        let Some(key) = self.sought else {
+            return;
+        };
+        let listed = self.listed_keys();
+        if let Some(row) = listed.iter().position(|&one| one == key) {
+            self.sought = None;
+            self.selection.only(Some(key));
+            self.scroll.scroll_to_item(row, ScrollStrategy::Center);
+        }
     }
 }
 

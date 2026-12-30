@@ -20,7 +20,7 @@ mod undo;
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use clove_core::mail::{Account, AccountId, Action, FolderId};
+use clove_core::mail::{Account, AccountId, Action, FolderId, MessageKey};
 use clove_store::{Folder, ListedMail};
 use clove_sync::{SyncError, SyncState};
 use gpui_kit::{
@@ -78,6 +78,8 @@ pub(crate) struct Inbox {
     /// Counts the places that were shown, so that a late read of another is dropped.
     turn: u64,
     selection: selection::Selection,
+    /// A mail to pick as soon as it is listed.
+    sought: Option<MessageKey>,
     /// The last move, while it can be taken back.
     undo: Option<undo::Undo>,
     /// Counts the offers, so that the end of an old one leaves a newer one.
@@ -139,6 +141,7 @@ impl Inbox {
             listed: Vec::new(),
             unread: HashMap::new(),
             selection: selection::Selection::default(),
+            sought: None,
             undo: None,
             offers: 0,
             reading: false,
@@ -170,7 +173,11 @@ impl Inbox {
         if self.place != place {
             let mails = |place: &Place| {
                 let folder = place.folder().map(|folder| folder.id);
-                (folder, matches!(place, Place::Search))
+                let kind = match place {
+                    Place::Waiting(_, keys) => Some(Arc::clone(keys)),
+                    _ => None,
+                };
+                (folder, matches!(place, Place::Search), kind)
             };
             let other_mails = mails(&self.place) != mails(&place);
             if place != Place::Search {
@@ -258,6 +265,7 @@ impl Inbox {
         self.listed = (0..mails.len()).filter(|&i| wanted(&mails[i])).collect();
         let listed = self.listed_keys();
         self.selection.keep(&listed);
+        self.pick_sought();
         self.open_picked(cx);
     }
 

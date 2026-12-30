@@ -13,6 +13,7 @@ mod rules;
 mod search;
 mod send;
 mod spam;
+mod start;
 mod sync;
 mod text;
 
@@ -29,6 +30,7 @@ pub use rules::*;
 pub use search::*;
 pub use send::*;
 pub use spam::*;
+pub use start::*;
 pub use sync::*;
 pub use text::*;
 

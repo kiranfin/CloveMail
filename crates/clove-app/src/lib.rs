@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod app;
 pub mod assets;
+mod clock;
 pub mod components;
 pub mod data;
 pub mod services;

@@ -11,7 +11,7 @@ use clove_sync::{ConnectError, SyncError};
 use gpui_kit::{AppContext as _, Context};
 use std::sync::{Arc, atomic::AtomicBool};
 
-use super::{Check, FolderPlace, Inbox, Load, search::Hit};
+use super::{Check, FolderPlace, Inbox, Load, Place, search::Hit};
 
 /// How many results of a search are listed.
 pub(super) const FOUND_SHOWN: usize = 200;
@@ -34,6 +34,8 @@ enum Wanted {
     Inboxes,
     Folder(FolderId),
     Search(SearchQuery, Vec<MessageKey>, Arc<AtomicBool>),
+    /// Those of the inboxes that are among these.
+    Chosen(Arc<[MessageKey]>),
 }
 
 /// The mails that are wanted, and for a search what else is known of them.
@@ -43,6 +45,11 @@ fn mails(store: &MailStore, wanted: &Wanted) -> clove_store::Result<Mails> {
     Ok(match wanted {
         Wanted::Inboxes => (store.inbox()?, None),
         Wanted::Folder(folder) => (store.folder_mails(*folder)?, None),
+        Wanted::Chosen(keys) => {
+            let mut mails = store.inbox()?;
+            mails.retain(|mail| keys.contains(&mail.key));
+            (mails, None)
+        }
         Wanted::Search(query, also, stop) => {
             let found = store.search_with(query, also, FOUND_SHOWN, stop)?;
             let hits = found.mails.iter().map(|one| {
@@ -135,9 +142,10 @@ impl Inbox {
             let stop = Arc::clone(&search.stop);
             return Wanted::Search(search.query.clone(), search.also.clone(), stop);
         }
-        match self.place.folder() {
-            Some(folder) => Wanted::Folder(folder.id),
-            None => Wanted::Inboxes,
+        match &self.place {
+            Place::Folder(folder) => Wanted::Folder(folder.id),
+            Place::Waiting(_, keys) => Wanted::Chosen(Arc::clone(keys)),
+            _ => Wanted::Inboxes,
         }
     }
 

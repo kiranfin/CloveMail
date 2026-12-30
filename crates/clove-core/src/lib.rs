@@ -16,6 +16,7 @@ mod settings;
 mod shown;
 pub mod spam;
 mod store;
+pub mod today;
 mod ui_language;
 mod window_place;
 

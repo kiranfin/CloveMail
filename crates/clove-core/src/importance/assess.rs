@@ -68,24 +68,10 @@ impl Verdict {
         }
     }
 
-    /// The reason that is named beside the mail: the one that weighs most. Urgency is never
-    /// named, since everybody claims it.
+    /// The reason that is named beside the mail.
     #[must_use]
     pub fn leading(&self) -> Option<Reason> {
-        let decides = |reason: &&Reason| reason.points() == 0;
-        if let Some(reason) = self.reasons.iter().find(decides) {
-            return Some(*reason);
-        }
-        let speaking = self.reasons.iter().copied();
-        let speaking = speaking.filter(|r| r.points() > 0 && *r != Reason::Urgent);
-        // Of two that weigh the same, the first of the table stands.
-        speaking.reduce(|best, next| {
-            if next.points() > best.points() {
-                next
-            } else {
-                best
-            }
-        })
+        Reason::leading(&self.reasons)
     }
 }
 
@@ -120,12 +106,20 @@ fn addressed(facts: &Facts<'_>) -> Option<Reason> {
     }
 }
 
+/// The day a mail names to keep, read from its subject and first lines, as `day` is when it
+/// arrived. `text` is what a reader would see of it.
+#[must_use]
+pub fn named_day(subject: &str, text: &str, day: Date) -> Option<Date> {
+    let new = text::new_text(text);
+    let opening = format!("{subject}\n{}", text::first_lines(&new));
+    dates::deadline(&opening, day)
+}
+
 /// The signs of the text: a day to keep and a question.
 fn written(facts: &Facts<'_>) -> [Option<Reason>; 2] {
     let new = text::new_text(facts.text);
     let subject = &facts.envelope.subject;
-    let opening = format!("{subject}\n{}", text::first_lines(&new));
-    let deadline = dates::deadline(&opening, facts.day).map(Reason::Deadline);
+    let deadline = named_day(subject, facts.text, facts.day).map(Reason::Deadline);
     let asks = text::asks_the_reader(subject) || text::asks_the_reader(&new);
     [deadline, asks.then_some(Reason::Question)]
 }

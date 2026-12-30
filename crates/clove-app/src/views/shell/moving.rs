@@ -88,4 +88,19 @@ impl Shell {
             }));
         Some(toast("moved", text, Some(undo.into_any_element()), cx))
     }
+
+    /// The word about a mail that was just ticked off on the start page.
+    pub(super) fn ticked_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.start.read(cx).ticked()?;
+        let undo = ActionButton::new("undo-done", strings::UNDO, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(|this: &mut Self, _, window, cx| {
+                this.start.update(cx, |start, cx| {
+                    start.take_back(cx);
+                    start.take_keys(window, cx);
+                });
+            }));
+        let text = strings::TICKED_OFF;
+        Some(toast("ticked", text, Some(undo.into_any_element()), cx))
+    }
 }

@@ -19,6 +19,7 @@ mod searching;
 mod send;
 mod server_draft;
 mod spam;
+mod start;
 mod tabs;
 mod toolbar;
 
@@ -43,7 +44,7 @@ use super::{
     outbox::outbox_page,
     reader::forget_opened,
     spam_dialog::SpamDialog,
-    start_page,
+    start_page::StartPage,
 };
 use crate::{
     accounts::AccountBook,
@@ -105,6 +106,7 @@ pub struct Shell {
     pub(super) book: AccountBook,
     pub(super) page: Page,
     pub(super) inbox: Entity<Inbox>,
+    pub(super) start: Entity<StartPage>,
     /// The address whose drafts are shown, `None` for all.
     pub(super) drafts_of: Option<AccountId>,
     pub(super) tree: Tree,
@@ -162,6 +164,7 @@ impl Shell {
         }
         let recovered = services.servers.held_back() > 0;
         let servers = Arc::clone(&services.servers);
+        let start = Self::make_start(database.clone(), window, cx);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
         // "Exit" in the menu closes no window first.
         let quitting = cx.on_app_quit(|this, cx| {
@@ -178,6 +181,7 @@ impl Shell {
             book,
             page: Page::Start,
             inbox,
+            start,
             drafts_of: None,
             tree: Tree::new(cx),
             address_menu: None,
@@ -204,6 +208,7 @@ impl Shell {
         this.look_at_outbox(window, cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
+        this.focus_start(window, cx);
         this
     }
 
@@ -247,16 +252,11 @@ impl Shell {
         .detach();
     }
 
-    /// Hands the inbox what it shows of the addresses.
+    /// Hands the start page and the inbox what they show of the addresses.
     fn inform_inbox(&self, cx: &mut Context<Self>) {
         let book = &self.book;
+        self.start.update(cx, |start, cx| start.follow(book, cx));
         self.inbox.update(cx, |inbox, cx| inbox.follow(book, cx));
-    }
-
-    pub(super) fn show_start(&mut self, cx: &mut Context<Self>) {
-        self.page = Page::Start;
-        self.writing.leave();
-        cx.notify();
     }
 
     /// Shows the drafts of all addresses, or of one.
@@ -298,7 +298,7 @@ impl Shell {
             return composer.clone().into_any_element();
         }
         match self.page {
-            Page::Start => start_page::start_page(self.settings.appearance.scene, &self.book, cx),
+            Page::Start => self.start.clone().into_any_element(),
             Page::Inbox => self.inbox.clone().into_any_element(),
             Page::Drafts => {
                 let drafts = self.writing.drafts.as_deref();
@@ -385,6 +385,7 @@ impl Render for Shell {
             self.quit_question(cx),
         ];
         let (moved, leaving) = (self.moved_toast(cx), self.outbox_toast(cx));
+        let ticked = self.ticked_toast(cx);
         let tools = self.toolbar(cx);
         let body = div()
             .flex_1()
@@ -424,7 +425,7 @@ impl Render for Shell {
             .child(tools)
             .child(body)
             .child(toasts(
-                [notice, note, moved, leaving].into_iter().flatten(),
+                [notice, note, moved, ticked, leaving].into_iter().flatten(),
                 above,
             ))
             .children(questions.into_iter().flatten())

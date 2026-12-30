@@ -52,4 +52,24 @@ impl Reason {
             Self::List => -40,
         }
     }
+
+    /// The one of `reasons` that is named beside a mail: the one that weighs most. Urgency
+    /// is never named, since everybody claims it.
+    #[must_use]
+    pub fn leading(reasons: &[Self]) -> Option<Self> {
+        let decides = |reason: &&Self| reason.points() == 0;
+        if let Some(reason) = reasons.iter().find(decides) {
+            return Some(*reason);
+        }
+        let speaking = reasons.iter().copied();
+        let speaking = speaking.filter(|r| r.points() > 0 && *r != Self::Urgent);
+        // Of two that weigh the same, the first of the table stands.
+        speaking.reduce(|best, next| {
+            if next.points() > best.points() {
+                next
+            } else {
+                best
+            }
+        })
+    }
 }

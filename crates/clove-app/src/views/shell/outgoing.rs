@@ -1,10 +1,7 @@
 //! The mails on their way out as the window knows them: it looks at the outbox while one
 //! moves, says what happened and lets the user take a mail back or try it again.
 
-use std::{
-    collections::HashSet,
-    time::{Duration, Instant},
-};
+use std::{collections::HashSet, time::Duration};
 
 use clove_core::compose::{DraftId, Event, State};
 use clove_store::{LeavingMail, MailStore};
@@ -12,6 +9,7 @@ use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
 
 use super::{Page, Shell, quit::Quit};
 use crate::{
+    clock::Clock,
     components::{ActionButton, ButtonKind, toast},
     strings,
 };
@@ -20,28 +18,6 @@ use crate::{
 const WHILE_MOVING: Duration = Duration::from_millis(500);
 /// The same while only the sent folder is still to be looked at.
 const WHILE_FILING: Duration = Duration::from_secs(3);
-
-/// The time of day in seconds since 1970, read once and counted on by the executor, so that
-/// a test moves it.
-#[derive(Clone, Copy)]
-pub(crate) struct Clock {
-    seconds: i64,
-    started: Instant,
-}
-
-impl Clock {
-    pub(super) fn start(cx: &App) -> Self {
-        Self {
-            seconds: jiff::Timestamp::now().as_second(),
-            started: cx.background_executor().now(),
-        }
-    }
-
-    pub(crate) fn now(self, cx: &App) -> i64 {
-        let passed = cx.background_executor().now() - self.started;
-        self.seconds + i64::try_from(passed.as_secs()).unwrap_or_default()
-    }
-}
 
 /// What the shell keeps about sending.
 pub(super) struct Outbox {

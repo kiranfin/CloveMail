@@ -34,6 +34,7 @@ mod spam_use;
 
 #[cfg(test)]
 mod testing;
+mod today;
 
 use std::{path::Path, time::Duration};
 
@@ -52,6 +53,7 @@ pub use rules::{Logged, Waiting};
 pub use saved_drafts::{Discarded, SavedDraft};
 pub use search::{Found, FoundMail};
 pub use server_drafts::ListedDraft;
+pub use today::{LoginLine, Task, Today, Waiting as KindWaiting};
 
 /// One connection to the database.
 pub struct MailStore {

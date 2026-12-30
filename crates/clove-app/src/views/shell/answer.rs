@@ -113,12 +113,26 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let on_screen = self.page == Page::Inbox && self.writing.front.is_none();
-        if !on_screen || self.busy() || self.writing.fetching {
+        if !on_screen {
             return;
         }
         let Some((key, _)) = self.inbox.read(cx).picked() else {
             return;
         };
+        self.answer_mail(kind, key, window, cx);
+    }
+
+    /// Answers a mail, fetching it first where that is needed.
+    pub(super) fn answer_mail(
+        &mut self,
+        kind: Answer,
+        key: MessageKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy() || self.writing.fetching {
+            return;
+        }
         match self.prepare(kind, key) {
             Ok(Ready::Unfetched(account)) => self.fetch_then_answer(kind, account, key, window, cx),
             prepared => self.open_answer(prepared, window, cx),

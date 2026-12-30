@@ -80,7 +80,7 @@ fn pages(shown: &Shown, cx: &mut Context<Shell>) -> Vec<NavEntry> {
         "nav-start",
         icon("start", text),
         strings::START,
-        cx.listener(|this: &mut Shell, _, _, cx| this.show_start(cx)),
+        cx.listener(|this: &mut Shell, _, window, cx| this.show_start(window, cx)),
     )
     .icon_only(shown.narrow)
     .current(shows(shown, Page::Start));

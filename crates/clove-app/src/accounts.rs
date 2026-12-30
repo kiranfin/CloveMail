@@ -170,6 +170,20 @@ impl AccountBook {
         if known && event.state != SyncState::FoldersChanged {
             self.states.insert(event.account, event.state);
         }
+        if known && matches!(event.state, SyncState::UpToDate { .. }) {
+            self.note_synced(event.account);
+        }
+    }
+
+    /// Keeps when an address was up to date, so that the age of its mails can be said.
+    fn note_synced(&mut self, id: AccountId) {
+        let Some(store) = self.store.as_mut() else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        if let Err(error) = store.set_synced(id, now) {
+            tracing::warn!(%error, "the time of the fetch is not kept");
+        }
     }
 
     /// Has every account kept up to date.

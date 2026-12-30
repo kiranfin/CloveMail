@@ -1,6 +1,11 @@
 //! What the list of mails shows: the inboxes, the inbox of one address, or one folder.
 
-use clove_core::mail::{AccountId, Action, FolderId, FolderRole, clean_name, decode_folder_name};
+use std::sync::Arc;
+
+use clove_core::{
+    kinds::Kind,
+    mail::{AccountId, Action, FolderId, FolderRole, MessageKey, clean_name, decode_folder_name},
+};
 use clove_store::Folder;
 use gpui_kit::SharedString;
 
@@ -43,13 +48,15 @@ pub(crate) enum Place {
     Folder(FolderPlace),
     /// What the search finds.
     Search,
+    /// The new mails of one kind, as the start page counted them.
+    Waiting(Kind, Arc<[MessageKey]>),
 }
 
 impl Place {
     /// The address it belongs to.
     pub(crate) fn account(&self) -> Option<AccountId> {
         match self {
-            Self::All | Self::Search => None,
+            Self::All | Self::Search | Self::Waiting(..) => None,
             Self::Address(account) => Some(*account),
             Self::Folder(folder) => Some(folder.account),
         }
