@@ -1,4 +1,4 @@
-//! The added addresses: the database holds them, the Credential Manager their passwords,
+//! The added addresses: the database holds them, the Credential Manager their secrets,
 //! and the two are changed together.
 
 use std::{collections::HashMap, fs, path::Path, sync::Arc};
@@ -8,9 +8,18 @@ use clove_core::{
     mail::{Account, AccountId, AccountSettings, SendSettings},
 };
 use clove_store::{MailStore, StoreError};
-use clove_sync::{SecretString, SyncError, SyncEvent, SyncState};
+use clove_sync::{SecretString, SyncError, SyncEvent, SyncState, Tokens};
 
 use crate::services::Servers;
+
+/// What an account was newly given to log in with.
+#[derive(Clone)]
+pub enum NewSecret {
+    /// A typed password.
+    Password(SecretString),
+    /// A finished Microsoft login.
+    Login(Tokens),
+}
 
 /// Why a change to the addresses did not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,19 +162,19 @@ impl AccountBook {
     }
 
     fn watch(&mut self, account: Account) {
-        if let Ok(Some(password)) = self.servers.password(&account.settings) {
+        if let Ok(Some(proof)) = self.servers.proof(&account.settings) {
             self.states.remove(&account.id);
-            self.servers.watch(account, password);
+            self.servers.watch(account, proof);
         } else {
-            // Without a password nothing is tried, and what ran before must stop.
+            // Without something to log in with nothing is tried, and what ran before must stop.
             self.servers.forget(account.id);
             let none = SyncState::Failed(SyncError::NoPassword);
             self.states.insert(account.id, none);
         }
     }
 
-    /// Saves a new account, or what changed about the account `id`. Without a `password`
-    /// the saved one stays.
+    /// Saves a new account, or what changed about the account `id`. Without a `secret` the
+    /// saved one stays.
     ///
     /// # Errors
     ///
@@ -175,27 +184,33 @@ impl AccountBook {
         id: Option<AccountId>,
         settings: &AccountSettings,
         send: &SendSettings,
-        password: Option<&SecretString>,
+        secret: Option<NewSecret>,
     ) -> Result<(), BookError> {
-        if let Some(password) = password {
-            let saved = self.servers.save_password(settings, password);
-            saved.map_err(|_| BookError::Password)?;
-        }
         let before = self.accounts.iter().find(|a| Some(a.id) == id);
         let before = before.map(|a| a.settings.clone());
+        // Another way to log in leaves nothing of the old one behind.
+        if let Some(before) = before.as_ref().filter(|b| b.sign_in != settings.sign_in) {
+            self.forget_secrets(before);
+        }
+        let saved = match secret {
+            Some(NewSecret::Password(password)) => self.servers.save_password(settings, &password),
+            Some(NewSecret::Login(tokens)) => self.servers.save_login(settings, tokens),
+            None => Ok(()),
+        };
+        saved.map_err(|_| BookError::Password)?;
         let saved = match self.write(id, settings, send) {
             Ok(saved) => saved,
             Err(error) => {
                 tracing::warn!(%error, "the account cannot be saved");
                 // A password without its account would stay behind unseen.
                 if before.is_none() {
-                    self.forget_password(settings);
+                    self.forget_secrets(settings);
                 }
                 return Err(BookError::Database);
             }
         };
         if let Some(before) = before.filter(|before| !before.shares_login(settings)) {
-            self.forget_password(&before);
+            self.forget_secrets(&before);
             self.forget_mails(saved)?;
         }
         self.reload()?;
@@ -216,7 +231,7 @@ impl AccountBook {
         let Some(account) = self.accounts.iter().find(|a| a.id == id) else {
             return Ok(());
         };
-        let deleted = self.servers.delete_password(&account.settings);
+        let deleted = self.servers.delete_secrets(&account.settings);
         deleted.map_err(|_| BookError::Password)?;
         let store = self.store.as_mut().ok_or(BookError::Database)?;
         store.remove_account(id).map_err(|error| {
@@ -263,9 +278,9 @@ impl AccountBook {
         Ok(id)
     }
 
-    fn forget_password(&self, account: &AccountSettings) {
-        if let Err(error) = self.servers.delete_password(account) {
-            tracing::warn!(%error, "an unused password stays");
+    fn forget_secrets(&self, account: &AccountSettings) {
+        if let Err(error) = self.servers.delete_secrets(account) {
+            tracing::warn!(%error, "an unused secret stays");
         }
     }
 

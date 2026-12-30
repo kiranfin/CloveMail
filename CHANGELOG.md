@@ -2,8 +2,14 @@
 
 ## 0.4.0
 
-Microsoft login, in work. Nothing of it shows in the app yet.
+Microsoft login, in work.
 
+- Outlook, Hotmail, Live and MSN addresses sign in through the browser. For other domains, such as
+  those of universities, "Sign in with Microsoft" stands next to the password. A build without
+  `CLOVE_MS_CLIENT_ID` has no such login.
+- Problems are explained in the dialog: not allowed (with a text for the administrator), not
+  finished, no connection, IMAP switched off, sending refused, another account picked.
+- The database remembers how an account signs in (version 7).
 - Login through the browser with PKCE and a port on this PC that is open only while it runs.
 - The refresh token lives in the Credential Manager, in pieces where it is too long for one
   entry, and the access token is renewed five minutes before it ends.

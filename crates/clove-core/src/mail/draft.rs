@@ -4,7 +4,7 @@ use thiserror::Error;
 
 use super::{
     AccountError, AccountSettings, AddressColor, AddressError, AddressSymbol, EmailAddress, Preset,
-    Server, Tls, clean_name, preset_for,
+    Server, SignIn, Tls, clean_name, microsoft_servers, preset_for,
 };
 
 /// Why what is typed makes no account.
@@ -36,6 +36,8 @@ pub struct AccountDraft<'a> {
     pub tls: Tls,
     /// Who logs in.
     pub user: &'a str,
+    /// With what. Microsoft has fixed servers, so what was typed about them is not used.
+    pub sign_in: SignIn,
 }
 
 impl AccountDraft<'_> {
@@ -50,10 +52,7 @@ impl AccountDraft<'_> {
         symbol: AddressSymbol,
     ) -> Result<AccountSettings, DraftError> {
         let address = EmailAddress::parse(self.address)?;
-        if preset_for(&address) == Preset::NeedsMicrosoftLogin {
-            return Err(DraftError::MicrosoftLogin);
-        }
-        let port = self.port.trim().parse().map_err(|_| AccountError::Port)?;
+        let (server, user) = self.login(&address)?;
         let mut name = clean_name(self.name);
         if name.is_empty() {
             address.as_str().clone_into(&mut name);
@@ -63,15 +62,29 @@ impl AccountDraft<'_> {
             name,
             color,
             symbol,
-            server: Server {
-                host: self.host.trim().to_ascii_lowercase(),
-                port,
-                tls: self.tls,
-            },
-            user: self.user.trim().to_owned(),
+            server,
+            user,
+            sign_in: self.sign_in,
         };
         settings.check()?;
         Ok(settings)
+    }
+
+    /// The server and the user name to log in with.
+    fn login(&self, address: &EmailAddress) -> Result<(Server, String), DraftError> {
+        if self.sign_in == SignIn::Microsoft {
+            return Ok((microsoft_servers(address).0, address.as_str().to_owned()));
+        }
+        if preset_for(address) == Preset::NeedsMicrosoftLogin {
+            return Err(DraftError::MicrosoftLogin);
+        }
+        let port = self.port.trim().parse().map_err(|_| AccountError::Port)?;
+        let server = Server {
+            host: self.host.trim().to_ascii_lowercase(),
+            port,
+            tls: self.tls,
+        };
+        Ok((server, self.user.trim().to_owned()))
     }
 }
 
@@ -86,6 +99,7 @@ mod tests {
         port: "993",
         tls: Tls::Direct,
         user: " jo@example.org ",
+        sign_in: SignIn::Password,
     };
 
     fn made(draft: AccountDraft) -> Result<AccountSettings, DraftError> {
@@ -100,6 +114,24 @@ mod tests {
         assert_eq!(account.server.host, "imap.example.org");
         assert_eq!(account.user, "jo@example.org");
         assert_eq!(account.symbol, AddressSymbol::Club);
+    }
+
+    #[test]
+    fn the_microsoft_login_brings_its_own_server_and_user() {
+        let draft = AccountDraft {
+            address: "jo@outlook.de",
+            host: "",
+            port: "",
+            user: "",
+            sign_in: SignIn::Microsoft,
+            ..TYPED
+        };
+
+        let account = made(draft).unwrap();
+
+        assert_eq!(account.server.host, "outlook.office365.com");
+        assert_eq!(account.user, "jo@outlook.de");
+        assert_eq!(account.sign_in, SignIn::Microsoft);
     }
 
     #[test]

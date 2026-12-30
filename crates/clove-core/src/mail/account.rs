@@ -157,6 +157,16 @@ pub enum AccountError {
     User,
 }
 
+/// How an account proves who it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SignIn {
+    /// With a password or app password.
+    #[default]
+    Password,
+    /// With the Microsoft login in the browser.
+    Microsoft,
+}
+
 /// What the user decides about an account. The password is not part of it: it lives in the
 /// Credential Manager only.
 #[derive(Clone, PartialEq, Eq)]
@@ -173,6 +183,8 @@ pub struct AccountSettings {
     pub server: Server,
     /// Who logs in there.
     pub user: String,
+    /// What it logs in with.
+    pub sign_in: SignIn,
 }
 
 impl AccountSettings {
@@ -227,6 +239,7 @@ mod tests {
                 tls: Tls::Direct,
             },
             user: "jo@example.org".to_owned(),
+            sign_in: SignIn::Password,
         }
     }
 

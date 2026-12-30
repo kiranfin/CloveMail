@@ -15,7 +15,8 @@ mod preset;
 mod send_settings;
 
 pub use account::{
-    Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, Tls,
+    Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, SignIn,
+    Tls,
 };
 pub use address::{AddressError, EmailAddress, Mailbox};
 pub use clean::{clean_name, clean_subject, preview};
@@ -28,5 +29,5 @@ pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, ReplyHeaders, inbox_order,
 };
-pub use preset::{Preset, Provider, preset_for, sending_server};
+pub use preset::{Preset, Provider, microsoft_servers, preset_for, sending_server};
 pub use send_settings::{SendSettings, parse_aliases};

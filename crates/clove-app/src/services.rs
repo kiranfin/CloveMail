@@ -2,18 +2,28 @@
 //! Manager. A test puts its own in their place, so that it never touches a real one.
 
 use std::{
+    collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey, Server},
+    mail::{Account, AccountId, AccountSettings, MessageKey, Server, SignIn},
 };
 use clove_sync::{
-    ConnectError, Connector, Events, Fetched, FetchedFiles, Loaded, SecretString, Syncer,
-    Uploading, Vault, VaultError, WebPicture,
+    ConnectError, Connector, Events, Fetched, FetchedFiles, Loaded, LoginError, PendingLogin,
+    Proof, Provider, SecretString, Syncer, TokenKeeper, Tokens, Uploading, Vault, VaultError,
+    WebPicture,
 };
+
+/// How Microsoft knows the app. Put in at build time; a build without it offers no
+/// Microsoft login. GitHub hands an unset variable over as an empty one.
+const MICROSOFT_CLIENT: Option<&str> = option_env!("CLOVE_MS_CLIENT_ID");
+
+fn microsoft_client() -> Option<&'static str> {
+    MICROSOFT_CLIENT.filter(|id| !id.is_empty())
+}
 
 /// Mail servers and saved passwords.
 pub trait Servers: Send + Sync {
@@ -22,8 +32,7 @@ pub trait Servers: Send + Sync {
     /// # Errors
     ///
     /// Says why there is no login.
-    fn check(&self, account: &AccountSettings, password: &SecretString)
-    -> Result<(), ConnectError>;
+    fn check(&self, account: &AccountSettings, proof: &Proof) -> Result<(), ConnectError>;
 
     /// Logs in at the server for sending and out again, without sending anything. May take
     /// long, so it is not for the window thread.
@@ -35,7 +44,7 @@ pub trait Servers: Send + Sync {
         &self,
         account: &AccountSettings,
         server: &Server,
-        password: &SecretString,
+        proof: &Proof,
     ) -> Result<(), ConnectError>;
 
     /// Saves the password of an account.
@@ -56,15 +65,39 @@ pub trait Servers: Send + Sync {
     /// If it cannot be read.
     fn password(&self, account: &AccountSettings) -> Result<Option<SecretString>, VaultError>;
 
-    /// Removes the password of an account.
+    /// Removes the password and the Microsoft login of an account.
     ///
     /// # Errors
     ///
-    /// If it cannot be removed.
-    fn delete_password(&self, account: &AccountSettings) -> Result<(), VaultError>;
+    /// If they cannot be removed.
+    fn delete_secrets(&self, account: &AccountSettings) -> Result<(), VaultError>;
+
+    /// Whether this build can log in at Microsoft.
+    fn offers_microsoft(&self) -> bool;
+
+    /// Starts the Microsoft login for `address`; `page` is what the browser says at the end.
+    ///
+    /// # Errors
+    ///
+    /// If it cannot be started.
+    fn sign_in(&self, address: &str, page: &str) -> Result<PendingLogin, LoginError>;
+
+    /// Saves a finished Microsoft login.
+    ///
+    /// # Errors
+    ///
+    /// If it cannot be saved.
+    fn save_login(&self, account: &AccountSettings, tokens: Tokens) -> Result<(), VaultError>;
+
+    /// What a saved account logs in with, `None` if nothing is saved for it.
+    ///
+    /// # Errors
+    ///
+    /// If it cannot be read.
+    fn proof(&self, account: &AccountSettings) -> Result<Option<Proof>, VaultError>;
 
     /// Keeps the inbox of an account up to date from now on.
-    fn watch(&self, account: Account, password: SecretString);
+    fn watch(&self, account: Account, proof: Proof);
 
     /// Stops doing so.
     fn forget(&self, account: AccountId);
@@ -106,6 +139,8 @@ pub struct Live {
     vault: Vault,
     syncer: Syncer,
     events: Mutex<Option<Events>>,
+    /// One per Microsoft account, by user and server, so that two never renew at once.
+    logins: Mutex<HashMap<String, Arc<TokenKeeper>>>,
 }
 
 impl Live {
@@ -117,26 +152,50 @@ impl Live {
             vault: Vault::named(service),
             syncer: Syncer::start(database, sender),
             events: Mutex::new(Some(events)),
+            logins: Mutex::default(),
         }
+    }
+
+    fn logins(&self) -> MutexGuard<'_, HashMap<String, Arc<TokenKeeper>>> {
+        self.logins.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The login of a saved account, `None` without one or in a build that cannot use it.
+    fn keeper(&self, account: &AccountSettings) -> Result<Option<Arc<TokenKeeper>>, VaultError> {
+        if let Some(keeper) = self.logins().get(&login_name(account)) {
+            return Ok(Some(Arc::clone(keeper)));
+        }
+        let Some(client) = microsoft_client() else {
+            return Ok(None);
+        };
+        if self.vault.load_token(account)?.is_none() {
+            return Ok(None);
+        }
+        let provider = Provider::microsoft(client);
+        let keeper = TokenKeeper::new(provider, self.vault.clone(), account.clone());
+        let keeper = Arc::new(keeper);
+        self.logins()
+            .insert(login_name(account), Arc::clone(&keeper));
+        Ok(Some(keeper))
     }
 }
 
+fn login_name(account: &AccountSettings) -> String {
+    format!("{} at {}", account.user, account.server.host)
+}
+
 impl Servers for Live {
-    fn check(
-        &self,
-        account: &AccountSettings,
-        password: &SecretString,
-    ) -> Result<(), ConnectError> {
-        Connector::new()?.check(account, &password.clone().into())
+    fn check(&self, account: &AccountSettings, proof: &Proof) -> Result<(), ConnectError> {
+        Connector::new()?.check(account, proof)
     }
 
     fn check_sending(
         &self,
         account: &AccountSettings,
         server: &Server,
-        password: &SecretString,
+        proof: &Proof,
     ) -> Result<(), ConnectError> {
-        Connector::new()?.check_sending(account, server, &password.clone().into())
+        Connector::new()?.check_sending(account, server, proof)
     }
 
     fn save_password(
@@ -151,12 +210,40 @@ impl Servers for Live {
         self.vault.load(account)
     }
 
-    fn delete_password(&self, account: &AccountSettings) -> Result<(), VaultError> {
-        self.vault.delete(account)
+    fn delete_secrets(&self, account: &AccountSettings) -> Result<(), VaultError> {
+        self.logins().remove(&login_name(account));
+        self.vault.delete(account)?;
+        self.vault.delete_token(account)
     }
 
-    fn watch(&self, account: Account, password: SecretString) {
-        self.syncer.watch(account, password);
+    fn offers_microsoft(&self) -> bool {
+        microsoft_client().is_some()
+    }
+
+    fn sign_in(&self, address: &str, page: &str) -> Result<PendingLogin, LoginError> {
+        let client = microsoft_client().ok_or(LoginError::Refused)?;
+        clove_sync::sign_in(Provider::microsoft(client), address, page)
+    }
+
+    fn save_login(&self, account: &AccountSettings, tokens: Tokens) -> Result<(), VaultError> {
+        // Only a build with the client id got these tokens.
+        let client = microsoft_client().unwrap_or_default();
+        let provider = Provider::microsoft(client);
+        let vault = self.vault.clone();
+        let keeper = TokenKeeper::after_login(provider, vault, account.clone(), tokens)?;
+        self.logins().insert(login_name(account), Arc::new(keeper));
+        Ok(())
+    }
+
+    fn proof(&self, account: &AccountSettings) -> Result<Option<Proof>, VaultError> {
+        Ok(match account.sign_in {
+            SignIn::Password => self.vault.load(account)?.map(Proof::from),
+            SignIn::Microsoft => self.keeper(account)?.map(Proof::Login),
+        })
+    }
+
+    fn watch(&self, account: Account, proof: Proof) {
+        self.syncer.watch(account, proof);
     }
 
     fn forget(&self, account: AccountId) {

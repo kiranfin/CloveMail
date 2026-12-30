@@ -6,17 +6,22 @@ use std::time::Duration;
 
 use oauth2::{
     AuthUrl, AuthorizationCode, ClientId, EndpointNotSet, EndpointSet, HttpRequest, HttpResponse,
-    PkceCodeVerifier, RedirectUrl, RefreshToken, RequestTokenError, Scope, TokenResponse, TokenUrl,
-    basic::{BasicClient, BasicErrorResponse, BasicErrorResponseType, BasicTokenResponse},
+    PkceCodeVerifier, RedirectUrl, RefreshToken, RequestTokenError, Scope, StandardRevocableToken,
+    StandardTokenResponse, TokenResponse, TokenUrl,
+    basic::{
+        BasicErrorResponse, BasicErrorResponseType, BasicRevocationErrorResponse,
+        BasicTokenIntrospectionResponse, BasicTokenType,
+    },
     http,
 };
 use secrecy::{ExposeSecret, SecretString};
+use serde::{Deserialize, Serialize};
 use ureq::{
     Agent,
     tls::{RootCerts, TlsConfig},
 };
 
-use super::Provider;
+use super::{Provider, identity};
 use crate::connect::provider as cryptography;
 
 /// How long one request may take.
@@ -32,7 +37,27 @@ pub(super) struct Given {
     /// A new refresh token, if it sent one.
     pub(super) refresh: Option<SecretString>,
     pub(super) lasts: Duration,
+    /// Who signed in, if it was said.
+    pub(super) account: Option<String>,
 }
+
+/// What an answer holds beyond the tokens of OAuth.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Extra {
+    #[serde(skip_serializing)]
+    id_token: Option<String>,
+}
+
+// Written by hand, since the id token names a person.
+impl std::fmt::Debug for Extra {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Extra")
+    }
+}
+
+impl oauth2::ExtraTokenFields for Extra {}
+
+type Answer = StandardTokenResponse<Extra, BasicTokenType>;
 
 /// Why it gave nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,14 +68,24 @@ pub(super) enum Failure {
     Refused,
 }
 
-pub(super) type Client =
-    BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
+pub(super) type Client = oauth2::Client<
+    BasicErrorResponse,
+    Answer,
+    BasicTokenIntrospectionResponse,
+    StandardRevocableToken,
+    BasicRevocationErrorResponse,
+    EndpointSet,
+    EndpointNotSet,
+    EndpointNotSet,
+    EndpointNotSet,
+    EndpointSet,
+>;
 
-type Sent = Result<BasicTokenResponse, RequestTokenError<ureq::Error, BasicErrorResponse>>;
+type Sent = Result<Answer, RequestTokenError<ureq::Error, BasicErrorResponse>>;
 
 /// The app as the provider knows it. `None` if an address of the provider is none.
 pub(super) fn client(provider: &Provider) -> Option<Client> {
-    let client = BasicClient::new(ClientId::new(provider.client_id.clone()));
+    let client = oauth2::Client::new(ClientId::new(provider.client_id.clone()));
     Some(
         client
             .set_auth_uri(AuthUrl::new(provider.authorize.clone()).ok()?)
@@ -97,6 +132,7 @@ fn given(answer: Sent) -> Result<Given, Failure> {
         access: answer.access_token().secret().clone().into(),
         refresh: answer.refresh_token().map(|t| t.secret().clone().into()),
         lasts: answer.expires_in().unwrap_or(USUAL),
+        account: (answer.extra_fields().id_token.as_deref()).and_then(identity::address_of),
     })
 }
 

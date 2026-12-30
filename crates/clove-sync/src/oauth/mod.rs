@@ -2,14 +2,17 @@
 //! flow with PKCE and a listener on this PC, and the renewal of what it yields.
 
 mod exchange;
+mod identity;
 mod keeper;
 mod listener;
 mod login;
+mod pending;
 
 use thiserror::Error;
 
 pub use keeper::TokenKeeper;
 pub use login::{LOGIN_PATIENCE, Login, Tokens};
+pub use pending::{PendingLogin, sign_in};
 
 /// The provider of a login, and how this app is known to it.
 #[derive(Clone)]

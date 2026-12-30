@@ -2,8 +2,8 @@
 //! and the server that takes the mails.
 
 use clove_core::mail::{
-    Account, AccountError, AccountSettings, EmailAddress, SendSettings, Server, Tls, clean_name,
-    parse_aliases, sending_server,
+    Account, AccountError, AccountSettings, EmailAddress, SendSettings, Server, SignIn, Tls,
+    clean_name, microsoft_servers, parse_aliases, sending_server,
 };
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription,
@@ -171,10 +171,14 @@ impl AccountDialog {
         settings: &AccountSettings,
         cx: &Context<Self>,
     ) -> Result<SendSettings, (Option<Field>, Text)> {
-        let server = self.typed_server(cx).map_err(|error| match error {
-            AccountError::Port => (Some(Field::SmtpPort), strings::WRONG_PORT),
-            _ => (Some(Field::SmtpHost), strings::WRONG_HOST),
-        })?;
+        let server = if settings.sign_in == SignIn::Microsoft {
+            Some(microsoft_servers(&settings.address).1)
+        } else {
+            self.typed_server(cx).map_err(|error| match error {
+                AccountError::Port => (Some(Field::SmtpPort), strings::WRONG_PORT),
+                _ => (Some(Field::SmtpHost), strings::WRONG_HOST),
+            })?
+        };
         let aliases = parse_aliases(&text(&self.sending.aliases, cx), &settings.address)
             .map_err(|_| (Some(Field::Alias), strings::WRONG_ALIAS))?;
         let signature = self.sending.signature.read(cx).value();
@@ -192,7 +196,8 @@ impl AccountDialog {
             .editing
             .as_ref()
             .and_then(|(account, send)| known_server(account, send));
-        self.typed_server(cx).is_ok_and(|now| now != before)
+        // Microsoft has fixed servers, whatever stands in the fields.
+        !self.uses_microsoft(cx) && self.typed_server(cx).is_ok_and(|now| now != before)
     }
 
     /// Unfolds the sender group, to show what is wrong in it.

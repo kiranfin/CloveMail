@@ -76,14 +76,20 @@ impl AccountDialog {
         } else {
             strings::ADD_ADDRESS_HINT
         };
-        let label = match (self.checking(), self.needs_check(cx)) {
-            (true, _) => strings::CHECKING,
-            (false, true) => strings::CHECK_AND_SAVE,
-            (false, false) => strings::SAVE,
+        let label = if self.checking() {
+            strings::CHECKING
+        } else if self.waiting_for_browser() {
+            strings::WAITING_FOR_BROWSER
+        } else if self.must_sign_in(cx) && !self.cannot_sign_in(cx) {
+            strings::SIGN_IN
+        } else if self.needs_check(cx) {
+            strings::CHECK_AND_SAVE
+        } else {
+            strings::SAVE
         };
         let save = on_dialog(&this, |this, _, cx| this.submit(cx));
         let save = button("account-save", label, ButtonKind::Primary, save)
-            .enabled(!self.checking() && !self.needs_microsoft(cx));
+            .enabled(!self.checking() && !self.waiting_for_browser() && !self.cannot_sign_in(cx));
         let leave = on_dialog(&this, |_, _, cx| cx.emit(AccountEvent::Cancel));
         let leave = button(
             "account-cancel",
@@ -93,15 +99,16 @@ impl AccountDialog {
         );
         let mut dialog = Dialog::new(title, &self.focus, cancel)
             .width(WIDTH)
-            .child(self.login_fields());
+            .child(self.login_fields(cx));
         // Right below the login, where it is seen without scrolling.
         if let Some((_, text)) = self.trouble {
-            let detail = self
+            let mut detail: Vec<AnyElement> = self
                 .trouble_place
                 .into_iter()
                 .chain([text])
                 .map(|line| said(line).into_any_element())
                 .collect();
+            detail.extend(self.trouble_help(cx));
             let heading = strings::NOT_SAVED;
             dialog = dialog.child(message(MessageKind::Warning, heading, detail, cx));
         }
@@ -110,8 +117,10 @@ impl AccountDialog {
         }
         dialog = dialog
             .child(self.mark_fields(cx))
-            .child(self.sender_fields(cx))
-            .child(self.server_fields(cx));
+            .child(self.sender_fields(cx));
+        if !self.uses_microsoft(cx) {
+            dialog = dialog.child(self.server_fields(cx));
+        }
         if self.editing.is_some() {
             dialog = dialog.child(remove_link(cx));
         }
@@ -122,7 +131,7 @@ impl AccountDialog {
         matches!(self.trouble, Some((Some(at), _)) if at == field)
     }
 
-    fn login_fields(&self) -> AnyElement {
+    fn login_fields(&self, cx: &mut Context<Self>) -> AnyElement {
         let fields = &self.fields;
         let address = TextField::new("account-address", strings::ADDRESS, &fields.address)
             .wrong(self.wrong(Field::Address))
@@ -136,37 +145,35 @@ impl AccountDialog {
             password
         };
         let name = TextField::new("account-name", strings::NAME, &fields.name).in_row();
+        let password = (!self.uses_microsoft(cx)).then_some(password);
         div()
             .flex()
             .flex_col()
             .flex_shrink_0()
             .gap(px(10.))
             .child(address)
-            .child(password)
+            .children(password)
             .child(name)
+            .children(self.login_link(cx))
             .into_any_element()
     }
 
     /// What the provider of the typed address needs, if anything.
     fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (kind, heading, detail) = match self.preset(cx)? {
-            Preset::NeedsMicrosoftLogin => (
-                MessageKind::Warning,
-                strings::MICROSOFT_HELP,
-                strings::MICROSOFT_DETAIL,
-            ),
-            Preset::Password { provider, .. } => {
-                let (heading, detail) = match provider {
-                    Provider::Gmx => (strings::GMX_HELP, strings::IMAP_HELP),
-                    Provider::WebDe => (strings::WEBDE_HELP, strings::IMAP_HELP),
-                    Provider::Gmail => (strings::GMAIL_HELP, strings::APP_PASSWORD_HELP),
-                    Provider::Other => return None,
-                };
-                (MessageKind::Question, heading, detail)
-            }
+        if self.uses_microsoft(cx) {
+            return Some(self.microsoft_help(cx));
+        }
+        let Preset::Password { provider, .. } = self.preset(cx)? else {
+            return None;
+        };
+        let (heading, detail) = match provider {
+            Provider::Gmx => (strings::GMX_HELP, strings::IMAP_HELP),
+            Provider::WebDe => (strings::WEBDE_HELP, strings::IMAP_HELP),
+            Provider::Gmail => (strings::GMAIL_HELP, strings::APP_PASSWORD_HELP),
+            Provider::Other => return None,
         };
         let detail = said(detail).into_any_element();
-        Some(message(kind, heading, vec![detail], cx))
+        Some(message(MessageKind::Question, heading, vec![detail], cx))
     }
 
     fn mark_fields(&self, cx: &mut Context<Self>) -> AnyElement {

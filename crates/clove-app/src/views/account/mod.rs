@@ -2,22 +2,23 @@
 //! before it says that something may be saved, and leaves the saving to the window.
 
 mod form;
+mod microsoft;
 mod sender;
 mod submit;
+mod trouble;
 
-pub(super) use submit::connect_text;
+pub(super) use trouble::connect_text;
 
 use std::sync::Arc;
 
 use clove_core::mail::{
     Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider,
-    SendSettings, Tls, preset_for,
+    SendSettings, SignIn, Tls, preset_for,
 };
-use clove_sync::SecretString;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window};
 
 use crate::{
-    accounts::BookError,
+    accounts::{BookError, NewSecret},
     components::{FieldEvent, FieldState, field_state},
     services::Servers,
     strings::{self, Text},
@@ -27,11 +28,11 @@ use crate::{
 pub(super) enum AccountEvent {
     /// Close it and change nothing.
     Cancel,
-    /// Save these settings. Without a password the saved one stays.
+    /// Save these settings. Without a secret the saved one stays.
     Save {
         settings: Box<AccountSettings>,
         send: Box<SendSettings>,
-        password: Option<SecretString>,
+        secret: Option<NewSecret>,
     },
     /// Remove the address it was opened for.
     Remove,
@@ -94,6 +95,7 @@ pub(super) struct AccountDialog {
     own_user: bool,
     /// The server fields are folded in or out as the user last chose.
     server_open: Option<bool>,
+    microsoft: microsoft::Microsoft,
     /// The question before removing is on screen.
     removing: bool,
     /// What went wrong, and at which field.
@@ -138,6 +140,7 @@ impl AccountDialog {
             own_server: false,
             own_user: false,
             server_open: None,
+            microsoft: microsoft::Microsoft::default(),
             removing: false,
             trouble: None,
             trouble_place: None,
@@ -200,7 +203,11 @@ impl AccountDialog {
         self.trouble = None;
         match field {
             Some(Field::SmtpHost | Field::SmtpPort) => self.own_sending_server(),
-            Some(Field::Address) => self.follow_preset(window, cx),
+            Some(Field::Address) => {
+                // Another address needs another login.
+                self.microsoft = microsoft::Microsoft::default();
+                self.follow_preset(window, cx);
+            }
             Some(Field::Host | Field::Port) => self.own_server = true,
             Some(Field::User) => self.own_user = true,
             _ => {}
@@ -216,10 +223,6 @@ impl AccountDialog {
             .map(|address| preset_for(&address))
     }
 
-    fn needs_microsoft(&self, cx: &Context<Self>) -> bool {
-        self.preset(cx) == Some(Preset::NeedsMicrosoftLogin)
-    }
-
     /// Server fields are folded away as long as they are known to be right.
     fn server_shown(&self, cx: &Context<Self>) -> bool {
         let guessed = matches!(
@@ -229,7 +232,7 @@ impl AccountDialog {
                 ..
             })
         );
-        self.server_open.unwrap_or(guessed)
+        !self.uses_microsoft(cx) && self.server_open.unwrap_or(guessed)
     }
 
     /// Fills in the server and the user name for the address, where the user has not.
@@ -280,6 +283,7 @@ impl AccountDialog {
         self.color = settings.color;
         self.symbol = settings.symbol;
         self.tls = settings.server.tls;
+        self.microsoft.chosen = settings.sign_in == SignIn::Microsoft;
         self.own_server = true;
         self.own_user = true;
         self.fill_sending(&account, &send, window, cx);

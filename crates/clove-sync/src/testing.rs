@@ -11,7 +11,9 @@ use std::{
     time::Duration,
 };
 
-use clove_core::mail::{AccountSettings, AddressColor, AddressSymbol, EmailAddress, Server, Tls};
+use clove_core::mail::{
+    AccountSettings, AddressColor, AddressSymbol, EmailAddress, Server, SignIn, Tls,
+};
 use clove_store::MailStore;
 use rustls::RootCertStore;
 
@@ -71,6 +73,7 @@ pub(crate) fn account(port: u16, tls: Tls) -> AccountSettings {
             tls,
         },
         user: "jo@example.org".to_owned(),
+        sign_in: SignIn::Password,
     }
 }
 

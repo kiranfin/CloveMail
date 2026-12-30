@@ -105,7 +105,7 @@ fn failed(error: Error) -> VaultError {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress, Server, Tls};
+    use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress, Server, SignIn, Tls};
 
     use super::*;
 
@@ -121,6 +121,7 @@ mod tests {
                 tls: Tls::Direct,
             },
             user: user.to_owned(),
+            sign_in: SignIn::Password,
         }
     }
 

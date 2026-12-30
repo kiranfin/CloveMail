@@ -10,7 +10,9 @@
 
 use std::{env, error::Error, process::Command, sync::Arc};
 
-use clove_core::mail::{AccountSettings, AddressColor, AddressSymbol, EmailAddress, Server, Tls};
+use clove_core::mail::{
+    AccountSettings, AddressColor, AddressSymbol, EmailAddress, Server, SignIn, Tls,
+};
 use clove_sync::{Connector, LOGIN_PATIENCE, Login, Proof, Provider, TokenKeeper, Vault};
 use tokio::runtime::{self, Runtime};
 
@@ -53,6 +55,7 @@ fn trial() -> Outcome<Trial> {
         symbol: AddressSymbol::Home,
         server: server("outlook.office365.com", 993, Tls::Direct),
         user: address.clone(),
+        sign_in: SignIn::Microsoft,
     };
     Ok(Trial {
         provider,

@@ -80,8 +80,8 @@ impl Shell {
             AccountEvent::Save {
                 settings,
                 send,
-                password,
-            } => self.book.save(id, settings, send, password.as_ref()),
+                secret,
+            } => self.book.save(id, settings, send, secret.clone()),
             AccountEvent::Remove => match id {
                 Some(id) => self.book.remove(id),
                 None => Ok(()),

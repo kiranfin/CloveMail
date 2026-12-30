@@ -1,80 +1,43 @@
 //! What happens on "save": the fields are checked, then the server is asked if anything
 //! about the login is new.
 
-use clove_core::mail::{
-    AccountDraft, AccountError, AccountSettings, DraftError, SendSettings, Server,
-};
-use clove_sync::{ConnectError, SecretString};
+use clove_core::mail::{AccountDraft, AccountSettings, DraftError, SendSettings, Server, SignIn};
+use clove_sync::{ConnectError, Proof, SecretString};
 use gpui_kit::{AppContext as _, Context};
 
-use super::{AccountDialog, AccountEvent, Field, sender::known_server, text};
-use crate::strings::{self, Text};
+use super::{
+    AccountDialog, AccountEvent, Field,
+    microsoft::LoginStep,
+    sender::known_server,
+    text,
+    trouble::{connect_trouble, draft_trouble, sending_trouble},
+};
+use crate::{
+    accounts::NewSecret,
+    strings::{self, Text},
+};
 
-/// Where a wrong input is, and what to say about it.
-fn draft_trouble(error: DraftError) -> (Option<Field>, Text) {
-    match error {
-        DraftError::Address(_) => (Some(Field::Address), strings::WRONG_ADDRESS),
-        DraftError::MicrosoftLogin => (Some(Field::Address), strings::MICROSOFT_DETAIL),
-        DraftError::Account(error) => account_trouble(error),
-    }
-}
-
-fn account_trouble(error: AccountError) -> (Option<Field>, Text) {
-    match error {
-        AccountError::Host => (Some(Field::Host), strings::WRONG_HOST),
-        AccountError::Port => (Some(Field::Port), strings::WRONG_PORT),
-        AccountError::User => (Some(Field::User), strings::WRONG_USER),
-    }
-}
-
-/// What to say when the server gave no login.
-fn connect_trouble(error: ConnectError) -> (Option<Field>, Text) {
-    match error {
-        ConnectError::Settings(error) => account_trouble(error),
-        ConnectError::Rejected => (Some(Field::Password), connect_text(error)),
-        _ => (None, connect_text(error)),
-    }
-}
-
-/// The same for the server for sending, whose fields are others.
-fn sending_trouble(error: ConnectError) -> (Option<Field>, Text) {
-    match connect_trouble(error) {
-        (Some(Field::Host), text) => (Some(Field::SmtpHost), text),
-        (Some(Field::Port), text) => (Some(Field::SmtpPort), text),
-        (field, _) if error == ConnectError::Rejected => (field, strings::SEND_REJECTED),
-        other => other,
-    }
-}
-
-/// What the servers are asked about.
+/// What is to be saved, and what the servers are asked about before.
 struct Question {
     settings: AccountSettings,
     send: SendSettings,
-    password: Option<SecretString>,
+    ask: Option<Ask>,
 }
 
-/// Why there is no login, in words.
-pub(in crate::views) fn connect_text(error: ConnectError) -> Text {
-    match error {
-        ConnectError::Settings(error) => account_trouble(error).1,
-        ConnectError::Unreachable(_) => strings::UNREACHABLE,
-        ConnectError::Timeout => strings::TIMEOUT,
-        ConnectError::Certificate => strings::CERTIFICATE,
-        ConnectError::Tls | ConnectError::NoStartTls => strings::NO_ENCRYPTION,
-        ConnectError::Refused => strings::REFUSED,
-        ConnectError::Rejected => strings::REJECTED,
-        ConnectError::Lost => strings::LOST,
-    }
+/// What to try the servers with, and what of it is new and has to be saved.
+struct Ask {
+    proof: Proof,
+    keep: Option<NewSecret>,
 }
 
 /// Whether the server or the login differs from what was saved.
 fn login_changed(before: &AccountSettings, now: &AccountSettings) -> bool {
-    !before.shares_login(now) || before.server != now.server
+    !before.shares_login(now) || before.server != now.server || before.sign_in != now.sign_in
 }
 
 impl AccountDialog {
     /// The account as the fields describe it right now.
-    fn typed(&self, cx: &Context<Self>) -> Result<AccountSettings, DraftError> {
+    pub(super) fn typed(&self, cx: &Context<Self>) -> Result<AccountSettings, DraftError> {
         let fields = &self.fields;
         let [address, name, host, port, user] = [
             &fields.address,
@@ -91,6 +54,7 @@ impl AccountDialog {
             port: &port,
             tls: self.tls,
             user: &user,
+            sign_in: self.sign_in_kind(cx),
         };
         draft.settings(self.color, self.symbol)
     }
@@ -100,7 +64,11 @@ impl AccountDialog {
         let Some((before, _)) = &self.editing else {
             return true;
         };
-        !text(&self.fields.password, cx).is_empty()
+        let new_secret = match self.sign_in_kind(cx) {
+            SignIn::Password => !text(&self.fields.password, cx).is_empty(),
+            SignIn::Microsoft => matches!(self.microsoft.step, LoginStep::Done(_)),
+        };
+        new_secret
             || self.sending_changed(cx)
             || self
                 .typed(cx)
@@ -113,47 +81,86 @@ impl AccountDialog {
 
     /// Checks what was typed and asks the window to save, after the server agreed.
     pub(super) fn submit(&mut self, cx: &mut Context<Self>) {
-        if self.checking() || self.needs_microsoft(cx) {
+        if self.checking() || self.waiting_for_browser() || self.cannot_sign_in(cx) {
             return;
         }
         match self.prepare(cx) {
             Ok(Question {
                 settings,
                 send,
-                password: None,
+                ask: None,
             }) => cx.emit(AccountEvent::Save {
                 settings: Box::new(settings),
                 send: Box::new(send),
-                password: None,
+                secret: None,
             }),
-            Ok(question) => self.ask_server(question, cx),
-            Err((field, said)) => {
+            Ok(Question {
+                settings,
+                send,
+                ask: Some(ask),
+            }) => self.ask_server(settings, send, ask, cx),
+            Err(None) => self.start_login(cx),
+            Err(Some((field, said))) => {
                 self.trouble_place = None;
                 self.complain(field, said, cx);
             }
         }
     }
 
-    /// What is typed, and the password to ask the servers with if they have to be asked.
-    fn prepare(&self, cx: &Context<Self>) -> Result<Question, (Option<Field>, Text)> {
+    /// What is typed and what to ask the servers with. An error of `None` means that the
+    /// browser has to be asked first.
+    fn prepare(&self, cx: &Context<Self>) -> Result<Question, Option<(Option<Field>, Text)>> {
         let settings = self.typed(cx).map_err(draft_trouble)?;
         let twice = self
             .others
             .iter()
             .any(|other| other.address == settings.address || other.shares_login(&settings));
         if twice {
-            return Err((Some(Field::Address), strings::ALREADY_ADDED));
+            return Err(Some((Some(Field::Address), strings::ALREADY_ADDED)));
         }
         let send = self.typed_sending(&settings, cx)?;
-        let password = if self.needs_check(cx) {
-            Some(self.password_for(&settings, send.server.as_ref(), cx)?)
+        if self.must_sign_in(cx) {
+            return Err(None);
+        }
+        let ask = if self.needs_check(cx) {
+            Some(self.ask_for(&settings, send.server.as_ref(), cx)?)
         } else {
             None
         };
         Ok(Question {
             settings,
             send,
-            password,
+            ask,
+        })
+    }
+
+    fn ask_for(
+        &self,
+        settings: &AccountSettings,
+        sending: Option<&Server>,
+        cx: &Context<Self>,
+    ) -> Result<Ask, (Option<Field>, Text)> {
+        if settings.sign_in == SignIn::Password {
+            let password = self.password_for(settings, sending, cx)?;
+            // A password that was not typed is saved already.
+            let typed = !text(&self.fields.password, cx).is_empty();
+            let keep = typed.then(|| NewSecret::Password(password.clone()));
+            let proof = Proof::Password(password);
+            return Ok(Ask { proof, keep });
+        }
+        if let LoginStep::Done(tokens) = &self.microsoft.step {
+            return Ok(Ask {
+                proof: Proof::Token(tokens.access().clone()),
+                keep: Some(NewSecret::Login(tokens.clone())),
+            });
+        }
+        let gone = (None, strings::LOGIN_GONE);
+        let (before, _) = self.editing.as_ref().ok_or(gone)?;
+        let saved = self.servers.proof(&before.settings);
+        let proof = saved.map_err(|_| (None, strings::VAULT_FAILED))?;
+        Ok(Ask {
+            proof: proof.ok_or(gone)?,
+            keep: None,
         })
     }
 
@@ -183,27 +190,24 @@ impl AccountDialog {
             .ok_or(missing)
     }
 
-    fn ask_server(&mut self, question: Question, cx: &mut Context<Self>) {
-        let Question {
-            settings,
-            send,
-            password: Some(password),
-        } = question
-        else {
-            return;
-        };
-        // A password that was not typed is saved already.
-        let typed = !text(&self.fields.password, cx).is_empty();
+    fn ask_server(
+        &mut self,
+        settings: AccountSettings,
+        send: SendSettings,
+        ask: Ask,
+        cx: &mut Context<Self>,
+    ) {
+        let Ask { proof, keep } = ask;
         let servers = self.servers.clone();
         self.trouble = None;
         self.running = Some(cx.spawn(async move |this, cx| {
-            let (asked, secret) = (settings.clone(), password.clone());
+            let asked = settings.clone();
             let sending = send.server.clone();
             let answer = cx
                 .background_spawn(async move {
-                    servers.check(&asked, &secret).map_err(|e| (e, false))?;
+                    servers.check(&asked, &proof).map_err(|e| (e, false))?;
                     if let Some(server) = sending {
-                        let answer = servers.check_sending(&asked, &server, &secret);
+                        let answer = servers.check_sending(&asked, &server, &proof);
                         answer.map_err(|e| (e, true))?;
                     }
                     Ok(())
@@ -211,7 +215,7 @@ impl AccountDialog {
                 .await;
             // The dialog is gone if it was closed meanwhile; then nothing is to be done.
             let _ = this.update(cx, |this, cx| {
-                this.answered(answer, settings, send, typed.then_some(password), cx);
+                this.answered(answer, settings, send, keep, cx);
             });
         }));
         cx.notify();
@@ -222,7 +226,7 @@ impl AccountDialog {
         answer: Result<(), (ConnectError, bool)>,
         mut settings: AccountSettings,
         mut send: SendSettings,
-        password: Option<SecretString>,
+        secret: Option<NewSecret>,
         cx: &mut Context<Self>,
     ) {
         self.running = None;
@@ -243,16 +247,21 @@ impl AccountDialog {
                 cx.emit(AccountEvent::Save {
                     settings: Box::new(settings),
                     send: Box::new(send),
-                    password,
+                    secret,
                 });
                 cx.notify();
             }
             Err((error, sending)) => {
                 tracing::info!(%error, sending, "no login");
-                let (field, said) = if sending {
-                    sending_trouble(error)
-                } else {
-                    connect_trouble(error)
+                let (field, said) = match (settings.sign_in, error) {
+                    (SignIn::Microsoft, ConnectError::Rejected) if sending => {
+                        (None, strings::MICROSOFT_SEND_REJECTED)
+                    }
+                    (SignIn::Microsoft, ConnectError::Rejected) => {
+                        (None, strings::MICROSOFT_REJECTED)
+                    }
+                    _ if sending => sending_trouble(error),
+                    _ => connect_trouble(error),
                 };
                 self.trouble_place = sending.then_some(strings::SENDING_FAILED);
                 self.complain(field, said, cx);
@@ -260,7 +269,7 @@ impl AccountDialog {
         }
     }
 
-    fn complain(&mut self, field: Option<Field>, text: Text, cx: &mut Context<Self>) {
+    pub(super) fn complain(&mut self, field: Option<Field>, text: Text, cx: &mut Context<Self>) {
         // What is wrong with the server has to be seen to be put right.
         let server = matches!(
             field,

@@ -26,7 +26,10 @@ mod testing;
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
 pub use foreign::{ForeignDraft, ForeignFile, read_draft};
-pub use oauth::{LOGIN_PATIENCE, Login, LoginError, Provider, TokenError, TokenKeeper, Tokens};
+pub use oauth::{
+    LOGIN_PATIENCE, Login, LoginError, PendingLogin, Provider, TokenError, TokenKeeper, Tokens,
+    sign_in,
+};
 pub use proof::Proof;
 pub use secrecy::SecretString;
 pub use send::{

@@ -12,6 +12,7 @@ mod attachments;
 mod compose;
 mod inbox;
 mod mail;
+mod microsoft;
 mod reader;
 mod recipients;
 mod send;

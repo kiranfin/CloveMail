@@ -8,7 +8,7 @@ use std::{
 
 use clove_core::mail::{
     AccountId, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Envelope, Flags,
-    FolderId, FolderRole, Mailbox, MessageKey, Server, Tls,
+    FolderId, FolderRole, Mailbox, MessageKey, Server, SignIn, Tls,
 };
 
 use crate::{MailStore, NewMessage};
@@ -84,6 +84,7 @@ pub(crate) fn settings() -> AccountSettings {
             tls: Tls::Direct,
         },
         user: "jo@example.org".to_owned(),
+        sign_in: SignIn::Password,
     }
 }
 

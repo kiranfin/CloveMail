@@ -14,6 +14,8 @@ pub enum Proof {
     Password(SecretString),
     /// A login through the browser, shared by every connection of the account.
     Login(Arc<TokenKeeper>),
+    /// The access token of a login that is only being tried and not saved yet.
+    Token(SecretString),
 }
 
 impl From<SecretString> for Proof {
@@ -40,6 +42,7 @@ impl Proof {
     pub(crate) async fn secret(&self) -> Result<Secret, ConnectError> {
         match self {
             Self::Password(password) => Ok(Secret::Password(password.clone())),
+            Self::Token(token) => Ok(Secret::Token(token.clone())),
             Self::Login(keeper) => match keeper.access().await {
                 Ok(token) => Ok(Secret::Token(token)),
                 Err(TokenError::Offline) => {

@@ -5,11 +5,12 @@ use std::{collections::HashMap, sync::Mutex};
 use clove_app::services::Servers;
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey, Server},
+    mail::{Account, AccountId, AccountSettings, MessageKey, Server, SignIn},
 };
 use clove_sync::{
-    ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, Loaded, SecretString,
-    SyncError, SyncEvent, SyncState, Uploading, VaultError, WebPicture,
+    ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, Loaded, LoginError,
+    PendingLogin, Proof, SecretString, SyncError, SyncEvent, SyncState, Tokens, Uploading,
+    VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -23,6 +24,17 @@ pub struct Asked {
 }
 
 type Delivery = Box<dyn Fn(MessageKey) + Send>;
+
+type LoginAnswer = tokio::sync::oneshot::Sender<Result<Tokens, LoginError>>;
+
+/// What a server got to log in with, as text: a password, or `token <access token>`.
+fn shown(proof: &Proof) -> String {
+    match proof {
+        Proof::Password(password) => password.expose_secret().to_owned(),
+        Proof::Token(token) => format!("token {}", token.expose_secret()),
+        Proof::Login(_) => "saved login".to_owned(),
+    }
+}
 
 #[derive(Default)]
 pub struct FakeServers {
@@ -64,6 +76,14 @@ pub struct FakeServers {
     pub held_back: Mutex<usize>,
     /// How often server copies were said to wait for removal.
     pub tidied: Mutex<usize>,
+    /// The build has no Microsoft login.
+    pub no_microsoft: Mutex<bool>,
+    /// Each address a login was started for.
+    pub sign_ins: Mutex<Vec<String>>,
+    /// The end of the last login that was started, for the test to send.
+    pub browser: Mutex<Option<LoginAnswer>>,
+    /// Saved logins by user and host: the refresh token of each.
+    pub logins: Mutex<HashMap<String, String>>,
     /// Where the window that runs listens.
     news: Mutex<Option<EventSender>>,
 }
@@ -85,16 +105,12 @@ impl FakeServers {
 }
 
 impl Servers for FakeServers {
-    fn check(
-        &self,
-        account: &AccountSettings,
-        password: &SecretString,
-    ) -> Result<(), ConnectError> {
+    fn check(&self, account: &AccountSettings, proof: &Proof) -> Result<(), ConnectError> {
         self.asked.lock().unwrap().push(Asked {
             user: account.user.clone(),
             host: account.server.host.clone(),
             port: account.server.port,
-            password: password.expose_secret().to_owned(),
+            password: shown(proof),
         });
         match *self.refuses.lock().unwrap() {
             Some(error) => Err(error),
@@ -106,13 +122,13 @@ impl Servers for FakeServers {
         &self,
         account: &AccountSettings,
         server: &Server,
-        password: &SecretString,
+        proof: &Proof,
     ) -> Result<(), ConnectError> {
         self.asked_sending.lock().unwrap().push(Asked {
             user: account.user.clone(),
             host: server.host.clone(),
             port: server.port,
-            password: password.expose_secret().to_owned(),
+            password: shown(proof),
         });
         match *self.refuses_sending.lock().unwrap() {
             Some(error) => Err(error),
@@ -138,13 +154,39 @@ impl Servers for FakeServers {
         Ok(saved.map(SecretString::from))
     }
 
-    fn delete_password(&self, account: &AccountSettings) -> Result<(), VaultError> {
+    fn delete_secrets(&self, account: &AccountSettings) -> Result<(), VaultError> {
         self.passwords.lock().unwrap().remove(&login(account));
+        self.logins.lock().unwrap().remove(&login(account));
         Ok(())
     }
 
-    fn watch(&self, account: Account, password: SecretString) {
-        let secret = password.expose_secret().to_owned();
+    fn offers_microsoft(&self) -> bool {
+        !*self.no_microsoft.lock().unwrap()
+    }
+
+    fn sign_in(&self, address: &str, _: &str) -> Result<PendingLogin, LoginError> {
+        self.sign_ins.lock().unwrap().push(address.to_owned());
+        let (pending, answer) = PendingLogin::new("https://login.example/".to_owned());
+        *self.browser.lock().unwrap() = Some(answer);
+        Ok(pending)
+    }
+
+    fn save_login(&self, account: &AccountSettings, _: Tokens) -> Result<(), VaultError> {
+        let mut logins = self.logins.lock().unwrap();
+        logins.insert(login(account), "refresh".to_owned());
+        Ok(())
+    }
+
+    fn proof(&self, account: &AccountSettings) -> Result<Option<Proof>, VaultError> {
+        if account.sign_in == SignIn::Password {
+            return Ok(self.password(account)?.map(Proof::from));
+        }
+        let saved = self.logins.lock().unwrap().contains_key(&login(account));
+        Ok(saved.then(|| Proof::Token("saved".into())))
+    }
+
+    fn watch(&self, account: Account, proof: Proof) {
+        let secret = shown(&proof);
         self.watched.lock().unwrap().push((account.id.0, secret));
     }
 

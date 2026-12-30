@@ -93,6 +93,7 @@ DELETE FROM bodies;
     include_str!("migrations/v4.sql"),
     include_str!("migrations/v5.sql"),
     include_str!("migrations/v6.sql"),
+    include_str!("migrations/v7.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {
@@ -147,7 +148,7 @@ pub(crate) fn upgrade(
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::MessageKey;
+    use clove_core::mail::{MessageKey, SignIn};
 
     use super::*;
     use crate::{MailStore, testing::Scratch};
@@ -197,17 +198,17 @@ mod tests {
     #[test]
     fn contents_of_the_first_version_are_fetched_again_with_their_pictures() {
         let scratch = Scratch::new();
-        let mut store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
-        let (_, folder) = crate::testing::inbox(&mut store);
+        let store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
         // Written in SQL, since saving today needs the tables of today.
         store
             .db
-            .execute_batch(&format!(
-                "INSERT INTO messages VALUES (1, {}, 1, NULL, NULL, '', '', '', '', '', 1, 1,
+            .execute_batch(
+                "INSERT INTO accounts VALUES (1, 'a@example.org', 'A', 0, 0, 'h', 993, 0, 'a');
+                 INSERT INTO folders VALUES (1, 1, 0, 'INBOX', 0);
+                 INSERT INTO messages VALUES (1, 1, 1, NULL, NULL, '', '', '', '', '', 1, 1,
                      0, 0, 0, '');
                  INSERT INTO bodies (message, text) VALUES (1, 'x');",
-                folder.0
-            ))
+            )
             .unwrap();
         let key = MessageKey(1);
         drop(store);
@@ -216,6 +217,23 @@ mod tests {
 
         assert_eq!(store.body(key).unwrap(), None);
         assert!(store.message(key).unwrap().is_some());
+    }
+
+    #[test]
+    fn an_account_from_before_the_microsoft_login_uses_its_password() {
+        let scratch = Scratch::new();
+        let old = MailStore::open_as(&scratch.file(), &MIGRATIONS[..6]).unwrap();
+        old.db
+            .execute_batch(
+                "INSERT INTO accounts (address, name, color, symbol, host, port, tls, user)
+                 VALUES ('a@example.org', 'A', 0, 0, 'h', 993, 0, 'a');",
+            )
+            .unwrap();
+        drop(old);
+
+        let accounts = MailStore::open(&scratch.file()).unwrap().accounts();
+
+        assert_eq!(accounts.unwrap()[0].settings.sign_in, SignIn::Password);
     }
 
     #[test]

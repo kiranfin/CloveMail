@@ -16,10 +16,44 @@ use super::{
 pub const LOGIN_PATIENCE: Duration = Duration::from_mins(5);
 
 /// What a finished login yields.
+#[derive(Clone)]
 pub struct Tokens {
     pub(super) access: SecretString,
     pub(super) refresh: SecretString,
     pub(super) lasts: Duration,
+    account: Option<String>,
+}
+
+impl Tokens {
+    /// Tokens as a login yields them.
+    #[must_use]
+    pub fn new(access: SecretString, refresh: SecretString, lasts: Duration) -> Self {
+        Self {
+            access,
+            refresh,
+            lasts,
+            account: None,
+        }
+    }
+
+    /// The same, saying who signed in.
+    #[must_use]
+    pub fn signed_in_as(mut self, account: &str) -> Self {
+        self.account = Some(account.to_owned());
+        self
+    }
+
+    /// Who signed in, as the provider says. Untrusted text, only to be shown.
+    #[must_use]
+    pub fn account(&self) -> Option<&str> {
+        self.account.as_deref()
+    }
+
+    /// The token to try the account with before it is saved.
+    #[must_use]
+    pub fn access(&self) -> &SecretString {
+        &self.access
+    }
 }
 
 /// A login that waits for the browser. Dropping it gives it up and closes the port.
@@ -52,6 +86,8 @@ impl Login {
         let asked = client
             .authorize_url(CsrfToken::new_random)
             .add_scopes(scopes)
+            // To be told who signed in, when it was not the address typed.
+            .add_scopes(["openid", "email", "profile"].map(|s| Scope::new(s.to_owned())))
             .set_pkce_challenge(challenge)
             .add_extra_param("login_hint", address)
             // Or the browser takes whoever is signed in there.
@@ -97,6 +133,7 @@ impl Login {
             // Without one the login would be over within the hour.
             refresh: given.refresh.ok_or(LoginError::Refused)?,
             lasts: given.lasts,
+            account: given.account,
         })
     }
 }

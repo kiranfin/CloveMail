@@ -119,17 +119,6 @@ pub const APP_PASSWORD_HELP: Text = Text::new(
     "Dein normales Passwort geht hier nicht. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter \"App-Passwörter\" eines für Clove Mail.",
     "Your usual password does not work here. Turn on 2-Step Verification in your Google account and create one for Clove Mail under \"App passwords\".",
 );
-/// Heading for Microsoft addresses.
-pub const MICROSOFT_HELP: Text = Text::new(
-    "Diese Adresse geht noch nicht",
-    "This address does not work yet",
-);
-/// Why Microsoft addresses cannot be added.
-pub const MICROSOFT_DETAIL: Text = Text::new(
-    "Outlook und Hotmail erlauben keine Passwörter mehr. Die Anmeldung bei Microsoft kommt in einer späteren Version.",
-    "Outlook and Hotmail no longer take passwords. Signing in with Microsoft comes in a later version.",
-);
-
 /// Heading of what went wrong.
 pub const NOT_SAVED: Text = Text::new("Nicht gespeichert", "Not saved");
 /// The address field.
