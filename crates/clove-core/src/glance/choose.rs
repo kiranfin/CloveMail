@@ -22,6 +22,8 @@ const CONTRACT: &[&str] = &[
     "beitrag*|*beitrag",
     "abo|abonnement",
     "miete|gebühr*",
+    "konto*|*konto|account",
+    "entgelt*|*entgelt",
 ];
 /// Words that lead to the new value of a change, so that the next sentence is not needed.
 const NEW_VALUE: &[&str] = &["auf|to|statt|instead"];

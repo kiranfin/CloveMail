@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+Better sentences at a glance.
+
+- "Auf einen Blick" knows more wordings, in German and English: something that is due, ends or
+  expires, a delay, a closure or a cancelled lesson, a new monthly amount, an acceptance and
+  something ready to collect. Stored mails are judged again once.
+
 ## 0.7.0
 
 The sentences of a mail that matter, at a glance. A database of 0.6.0 is upgraded, with a copy of

@@ -4,6 +4,7 @@
 
 mod choose;
 mod facts;
+mod patterns;
 mod read;
 mod signs;
 mod words;

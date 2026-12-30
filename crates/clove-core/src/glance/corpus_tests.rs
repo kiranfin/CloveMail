@@ -5,9 +5,10 @@
 use super::{Situation, glance};
 use crate::mail_html::from_plain;
 
-const ADJUST: [&str; 2] = [
+const ADJUST: [&str; 3] = [
     include_str!("corpus/trial.txt"),
     include_str!("corpus/adjust.txt"),
+    include_str!("corpus/varied.txt"),
 ];
 const PROOF: [&str; 1] = [include_str!("corpus/proof.txt")];
 
@@ -101,10 +102,11 @@ fn most_mails_to_adjust_with_get_their_sentences() {
 }
 
 #[test]
-#[ignore = "14 of 28 are met and 2 are wrong, the goal is 18 and 1: the user decides how to go on"]
+#[ignore = "15 of 28 are met and 2 are wrong, the goal is 18 and 1: see the plan of 0.8.0"]
 fn most_mails_held_back_get_their_sentences() {
     let outcome = judged(&PROOF);
 
-    assert!(outcome.met >= 18, "met {}", outcome.met);
-    assert!(outcome.wrong <= 1, "wrong {}", outcome.wrong);
+    let Outcome { met, wrong, .. } = outcome;
+
+    assert!(met >= 18 && wrong <= 1, "met {met}, wrong {wrong}");
 }

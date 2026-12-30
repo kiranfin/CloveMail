@@ -6,7 +6,7 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.7.0 receives, reads, writes and sends mail for addresses that log in with
+**Early days.** Version 0.8.0 receives, reads, writes and sends mail for addresses that log in with
 a password or through Microsoft, keeps it in order with folders, rules, search and a spam
 filter, and shows what matters today and in a longer mail.
 

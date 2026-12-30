@@ -186,3 +186,46 @@ fn thanks_advertising_and_mere_politeness_weigh_against() {
         ],
     );
 }
+
+#[test]
+fn what_ends_or_has_to_be_paid_in_both_languages() {
+    shows(
+        Sign::Due,
+        &[
+            "Der Betrag ist am 10. Januar fällig.",
+            "Die Domain läuft am 19. Januar ab.",
+            "Das Paket liegt nur noch bis Freitag dort.",
+            "Your password will expire on 4 January.",
+            "All three books are due on 7 January.",
+        ],
+    );
+    lacks(Sign::Due, &["Der Zug läuft pünktlich ein."]);
+}
+
+#[test]
+fn a_yes_the_reader_waited_for_in_both_languages() {
+    shows(
+        Sign::Acceptance,
+        &[
+            "Ihre Brille ist abholbereit.",
+            "Ihr Antrag wurde gestern bewilligt.",
+            "We are pleased to offer you the position.",
+            "Your glasses are ready for collection.",
+        ],
+    );
+    lacks(Sign::Acceptance, &["Wir freuen uns auf Sie."]);
+}
+
+#[test]
+fn delays_and_closures_count_as_refusals() {
+    shows(
+        Sign::Refusal,
+        &[
+            "Am Freitag entfällt der Unterricht.",
+            "Morgen wird das Wasser abgestellt.",
+            "Die Lieferung verzögert sich.",
+            "The shipment has been delayed.",
+            "You will stop receiving new messages.",
+        ],
+    );
+}

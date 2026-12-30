@@ -13,7 +13,7 @@ pub(crate) use text::{asks_the_reader, ends_here, is_no_reply, words};
 
 /// The version of these rules and of those of `glance`, whose strongest sentence is stored
 /// with the verdict. A verdict stored with another one is calculated again.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 #[cfg(test)]
 mod corpus_tests;
