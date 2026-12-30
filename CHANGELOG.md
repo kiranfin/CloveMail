@@ -2,7 +2,8 @@
 
 ## 0.6.0
 
-Not released yet.
+What matters today, a look of your own and notifications. A database of 0.5.0 is upgraded, with a
+copy of before kept beside it (database version 18).
 
 - Windows notifications for new mails, by default only for important ones, with sender and
   subject and the buttons "Gelesen" and "Archivieren". A click opens the mail. More than three
@@ -44,7 +45,7 @@ Not released yet.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
 - Every mail is judged in the background and the result is kept with it, again after a star,
   an answer, the content, the spam filter, your addresses or the rules themselves change it.
-  A database of 0.5.0 is upgraded (database version 18). Mails saved before do not say whether
+  Mails saved before the update do not say whether
   they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0

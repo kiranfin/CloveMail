@@ -6,9 +6,9 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.5.0 receives, reads, writes and sends mail for addresses that log in with
-a password or through Microsoft, and keeps it in order with folders, rules, search and a spam
-filter.
+**Early days.** Version 0.6.0 receives, reads, writes and sends mail for addresses that log in with
+a password or through Microsoft, keeps it in order with folders, rules, search and a spam
+filter, and shows what matters today.
 
 ## What works
 
@@ -31,9 +31,6 @@ filter.
 - Drafts that survive a crash and go to the server, a few seconds to take a sent mail back, and
   an outbox that never sends a mail twice by itself.
 - Passwords and login tokens in the Windows Credential Manager.
-
-## In the making (0.6.0, not released yet)
-
 - A start page that shows what matters today, decided by rules on your PC: important mails to tick
   off, codes to sign in, and the rest counted by kind. What you tick off is only kept on this PC,
   since not every mail server has such a mark.
