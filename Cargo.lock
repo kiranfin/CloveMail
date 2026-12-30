@@ -1188,6 +1188,7 @@ dependencies = [
  "clove-core",
  "rusqlite",
  "thiserror 2.0.27",
+ "tracing",
 ]
 
 [[package]]

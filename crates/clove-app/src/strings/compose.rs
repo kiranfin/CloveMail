@@ -124,3 +124,46 @@ pub const FORWARDED: Text = Text::new("Weitergeleitete Nachricht:", "Forwarded m
 pub const DATE: Text = Text::new("Datum", "Date");
 /// Takes the quote out of an answer.
 pub const REMOVE_QUOTE: Text = Text::new("Zitat entfernen", "Remove quote");
+
+/// Toolbar button.
+pub const ATTACH: Text = Text::new("Anhängen", "Attach");
+/// The cross of a file.
+pub const REMOVE_FILE: Text = Text::new("Anhang entfernen", "Remove attachment");
+/// Before the name of a file that could not be attached.
+pub const NOT_ATTACHED: Text =
+    Text::new("Konnte nicht angehängt werden:", "Could not be attached:");
+/// Before the name of a file that is far too large.
+pub const FAR_TOO_LARGE: Text = Text::new(
+    "Nicht angehängt, weil größer als 100 MB:",
+    "Not attached, as it is larger than 100 MB:",
+);
+/// Before the size the server takes at most.
+pub const OVER_LIMIT: Text = Text::new(
+    "Diese Mail ist größer, als dein Server annimmt. Höchstens:",
+    "This mail is larger than your server takes. At most:",
+);
+/// The mail is large and the server has not said what it takes.
+pub const LARGE_MAIL: Text = Text::new(
+    "Mails über 25 MB nehmen viele Server nicht an.",
+    "Many servers do not take mails over 25 MB.",
+);
+/// Name of a pasted picture, before its ending.
+pub const PASTED_PICTURE: Text = Text::new("Bild", "Picture");
+/// Menu entry.
+pub const FORWARD_AS_FILE: Text = Text::new("Als Anhang weiterleiten", "Forward as attachment");
+/// Name of an attached mail without a subject.
+pub const ATTACHED_MAIL: Text = Text::new("Nachricht", "Message");
+
+/// Title of the question before a draft of another program is opened.
+pub const AS_TEXT_TITLE: Text = Text::new("Als Text öffnen?", "Open as text?");
+/// The question itself.
+pub const AS_TEXT_DETAIL: Text = Text::new(
+    "Der Entwurf wurde woanders mit Formatierung geschrieben. Änderst du ihn hier, bleibt nur \
+     der Text, und die Fassung auf dem Server wird ersetzt.",
+    "The draft was written elsewhere with formatting. If you change it here, only the text \
+     remains, and the version on the server is replaced.",
+);
+/// Takes the draft over.
+pub const AS_TEXT: Text = Text::new("Als Text öffnen", "Open as text");
+/// Leaves it as it is.
+pub const CANCEL_OPEN: Text = Text::new("Abbrechen", "Cancel");

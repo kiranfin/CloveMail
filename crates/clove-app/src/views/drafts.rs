@@ -1,7 +1,7 @@
-//! The list of the drafts that are not open anywhere else than here.
+//! The list of the drafts: those written here, then those only the server has.
 
 use clove_core::mail::{Account, Mailbox};
-use clove_store::SavedDraft;
+use clove_store::{ListedDraft, SavedDraft};
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, base::TestSupportExt as _, div, px,
@@ -49,30 +49,61 @@ fn row(
         or(&names.join(", "), strings::NO_RECIPIENT),
         or(&draft.subject, strings::NO_SUBJECT),
         date_label(saved.changed, now),
-        discard,
+        open,
+    )
+    .action(discard)
+    .into_any_element()
+}
+
+/// A draft that only the server has yet.
+fn server_row(
+    listed: &ListedDraft,
+    account: &Account,
+    now: &ZonedDateTime,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    let number = u64::try_from(listed.key.0).unwrap_or_default();
+    let names: Vec<_> = listed.to.iter().map(Mailbox::shown_as).collect();
+    let settings = &account.settings;
+    let taken = listed.clone();
+    let open = cx.listener(move |this: &mut Shell, _, window, cx| {
+        this.open_server_draft(taken.clone(), window, cx);
+    });
+    DraftRow::new(
+        ("server-draft", number),
+        address_mark(settings.symbol, settings.color, cx),
+        or(&names.join(", "), strings::NO_RECIPIENT),
+        or(&listed.subject, strings::NO_SUBJECT),
+        date_label(listed.changed, now),
         open,
     )
     .into_any_element()
 }
 
-/// The page of `drafts`, which is `None` if they cannot be read.
+/// The page of `drafts`, which is `None` if they cannot be read, and of those only the
+/// server has.
 pub(super) fn drafts_page(
     drafts: Option<&[SavedDraft]>,
+    elsewhere: &[ListedDraft],
     accounts: &[Account],
     cx: &mut Context<Shell>,
 ) -> AnyElement {
     let content = match drafts {
         None => notice(strings::DRAFTS_UNREADABLE, true, None, cx),
-        Some([]) => notice(strings::NO_DRAFTS, false, None, cx),
+        Some([]) if elsewhere.is_empty() => notice(strings::NO_DRAFTS, false, None, cx),
         Some(drafts) => {
             let now = ZonedDateTime::now();
-            let rows: Vec<_> = drafts
+            let mut rows: Vec<_> = drafts
                 .iter()
                 .filter_map(|saved| {
                     let account = accounts.iter().find(|a| a.id == saved.draft.account)?;
                     Some(row(saved, account, &now, cx))
                 })
                 .collect();
+            rows.extend(elsewhere.iter().filter_map(|listed| {
+                let account = accounts.iter().find(|a| a.id == listed.account)?;
+                Some(server_row(listed, account, &now, cx))
+            }));
             let rows = div()
                 .flex()
                 .flex_col()

@@ -16,12 +16,19 @@ fn folder(database: &Path) -> PathBuf {
     database.with_file_name("originals")
 }
 
-/// Removes the files of the run before, which hold mails in readable form.
-pub(crate) fn forget_originals(database: &Path) {
-    if let Err(error) = fs::remove_dir_all(folder(database))
-        && error.kind() != io::ErrorKind::NotFound
-    {
-        tracing::warn!(kind = ?error.kind(), "files of mails stay");
+/// Where an opened file of a mail is put, beside the database.
+pub(super) fn opened_folder(database: &Path) -> PathBuf {
+    database.with_file_name("opened")
+}
+
+/// Removes the files of the run before, which hold mails and their files in readable form.
+pub(crate) fn forget_opened(database: &Path) {
+    for folder in [folder(database), opened_folder(database)] {
+        if let Err(error) = fs::remove_dir_all(folder)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            tracing::warn!(kind = ?error.kind(), "files of mails stay");
+        }
     }
 }
 

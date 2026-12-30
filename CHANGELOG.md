@@ -12,8 +12,18 @@ Write and send. In progress.
   thrown away.
 - "Reply" (`Ctrl+R`), "Reply to all" (`Ctrl+Shift+R`) and "Forward" (`Ctrl+Shift+F`) for the
   picked mail. An answer is written from the address the mail came to, follows "Reply-To" and
-  mailing lists and quotes the text below, which one click removes. Attached files are not
-  taken along yet.
+  mailing lists and quotes the text below, which one click removes. A forwarded mail takes its
+  files along, and "Forward as attachment" in the File menu sends the whole mail as one file.
+- Files are attached with "Attach", by dropping them onto the composer or by pasting them, a
+  picture from the clipboard included. They are copied at once and go with the draft to the
+  server. A mail larger than the server takes, or over 25 MB while that is unknown, is said so.
+  Files over 100 MB are not taken.
+- A click on a file of a received mail opens documents, pictures, sound and video from a
+  temporary copy that carries the Windows mark for files from the internet. Everything else,
+  programs and scripts above all, is only saved, with the button beside it. The copies are
+  removed at the next start.
+- Drafts written on another device are listed with the drafts and can be written on. If one has
+  formatting that would be lost, the app asks first.
 - A mail that was saved before 0.3.0 is fetched once more before it is answered, to read where
   the answer belongs.
 - The copy on the server is renewed when a draft is closed and at most once a minute while it

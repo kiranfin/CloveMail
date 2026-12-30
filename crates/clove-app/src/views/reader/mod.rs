@@ -13,7 +13,7 @@ use clove_sync::{ConnectError, SyncError};
 use files::Saving;
 use gpui_kit::{AppContext as _, AsyncApp, Context, EventEmitter, WeakEntity};
 
-pub(crate) use original::forget_originals;
+pub(crate) use original::forget_opened;
 use read::{Found, Letter, read};
 
 use crate::{

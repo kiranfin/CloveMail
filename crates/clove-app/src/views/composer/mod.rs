@@ -1,5 +1,6 @@
 //! A mail while it is written: its fields, and saving them as they change.
 
+mod files;
 mod page;
 mod recipients;
 mod save;
@@ -7,12 +8,15 @@ mod save;
 use std::{path::PathBuf, rc::Rc};
 
 use clove_core::{
-    compose::{Draft, DraftId, Format, format, identities, resigned, to_html, without_quote},
+    compose::{
+        Draft, DraftFile, DraftId, Format, format, identities, resigned, to_html, without_quote,
+    },
     mail::{Account, AccountId, Mailbox, SendSettings},
     mail_html::{self, Document},
 };
 use gpui_kit::{
-    AppContext as _, Context, Entity, EventEmitter, Focusable as _, Subscription, Window,
+    AppContext as _, Context, Entity, EventEmitter, Focusable as _, SharedString, Subscription,
+    Window,
 };
 
 use crate::{
@@ -49,6 +53,11 @@ pub(crate) struct Composer {
     subject: Entity<FieldState>,
     text: Entity<AreaState>,
     copies_shown: bool,
+    files: Vec<DraftFile>,
+    /// A file that could not be attached.
+    file_trouble: Option<SharedString>,
+    /// The most bytes the server of the account takes, if it said.
+    limit: Option<u64>,
     /// The text as it will be read, while that is shown instead of it.
     preview: Option<Rc<Document>>,
     saving: save::Saving,
@@ -91,6 +100,9 @@ impl Composer {
         typing.push(cx.subscribe(&subject, |this, _, event, cx| this.on_typed(event, cx)));
         typing.push(cx.subscribe(&text, |this, _, event, cx| this.on_typed(event, cx)));
         Self {
+            limit: files::size_limit(&database, draft.account),
+            files: draft.files.clone(),
+            file_trouble: None,
             database,
             senders,
             id,
@@ -160,6 +172,7 @@ impl Composer {
         draft.text = text.value().to_string();
         draft.cursor = text.cursor();
         draft.thread = self.written.thread.clone();
+        draft.files.clone_from(&self.files);
         draft
     }
 
@@ -189,6 +202,7 @@ impl Composer {
     ) {
         let old = self.signature();
         (self.account, self.from) = (account, from);
+        self.limit = files::size_limit(&self.database, account);
         let new = self.signature();
         self.text.update(cx, |area, cx| {
             if let Some(text) = resigned(&area.value(), &old, &new) {

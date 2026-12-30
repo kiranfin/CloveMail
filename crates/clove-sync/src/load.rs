@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use clove_core::mail::{Account, FolderRole, MessageKey};
+use clove_core::mail::{Account, MessageKey};
 use clove_store::MailStore;
 use secrecy::SecretString;
 use tokio::{sync::oneshot, task::spawn_local};
@@ -20,17 +20,16 @@ async fn fetch(
     password: &SecretString,
     key: MessageKey,
 ) -> Result<Option<Vec<u8>>, SyncError> {
-    let mut store = MailStore::open(surroundings.database())?;
+    let store = MailStore::open(surroundings.database())?;
     let Some(mail) = store.message(key)? else {
         return Ok(None);
     };
-    let folder = store.folder(account.id, FolderRole::Inbox, "INBOX")?;
-    if mail.folder != folder.id {
+    let Some(folder) = store.folder_by_id(account.id, mail.folder)? else {
         return Ok(None);
-    }
+    };
     let mut session = surroundings.session(account, password).await?;
     // With another numbering the number would name another mail.
-    let raw = if session.open("INBOX", false).await? == folder.uidvalidity {
+    let raw = if session.open(&folder.name, false).await? == folder.uidvalidity {
         session.whole(mail.uid).await?
     } else {
         None
@@ -60,16 +59,28 @@ pub(crate) async fn content(
     Ok(())
 }
 
-/// The file in `part` of the mail `key`.
-pub(crate) async fn file(
+/// The files in `parts` of the mail `key`, in that order.
+pub(crate) async fn files(
     surroundings: Rc<Surroundings>,
     account: Account,
     password: SecretString,
-    (key, part): (MessageKey, u32),
+    (key, parts): (MessageKey, Vec<u32>),
+) -> Result<Vec<Vec<u8>>, SyncError> {
+    let raw = fetch(&surroundings, &account, &password, key).await?;
+    let raw = raw.ok_or(SyncError::Gone)?;
+    let files = parts.into_iter().map(|part| read::file(&raw, part));
+    files.collect::<Option<_>>().ok_or(SyncError::Gone)
+}
+
+/// The mail `key` as the server has it.
+pub(crate) async fn whole(
+    surroundings: Rc<Surroundings>,
+    account: Account,
+    password: SecretString,
+    key: MessageKey,
 ) -> Result<Vec<u8>, SyncError> {
     let raw = fetch(&surroundings, &account, &password, key).await?;
-    raw.and_then(|raw| read::file(&raw, part))
-        .ok_or(SyncError::Gone)
+    raw.ok_or(SyncError::Gone)
 }
 
 /// Runs `job` for a watched account beside the watching and sends its answer.

@@ -5,6 +5,7 @@ mod change;
 mod connect;
 mod error;
 mod follow;
+mod foreign;
 mod imap;
 mod load;
 mod pass;
@@ -22,6 +23,7 @@ mod testing;
 
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
+pub use foreign::{ForeignDraft, ForeignFile, read_draft};
 pub use secrecy::SecretString;
 pub use send::{
     BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,
@@ -30,5 +32,6 @@ pub use vault::Vault;
 pub use web::{WebPicture, web_pictures};
 pub(crate) use worker::Surroundings;
 pub use worker::{
-    EventSender, Events, Fetched, Loaded, SyncEvent, SyncState, Syncer, Uploading, events,
+    EventSender, Events, Fetched, FetchedFiles, Loaded, SyncEvent, SyncState, Syncer, Uploading,
+    events,
 };

@@ -72,6 +72,9 @@ async fn send(
     }
     let delivery = attempt(around, &store, id, account, password).await?;
     store.note_refused(id, &delivery.refused)?;
+    if let Some(limit) = delivery.limit {
+        store.set_size_limit(account.id, (limit > 0).then_some(limit))?;
+    }
     store.move_mail(id, delivery.event, now())?;
     Ok(())
 }

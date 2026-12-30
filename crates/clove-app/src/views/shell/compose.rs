@@ -7,7 +7,7 @@ use clove_core::{
     compose::{Draft, DraftId, new_mail_sender, resigned},
     mail::AccountId,
 };
-use clove_store::{MailStore, SavedDraft};
+use clove_store::{ListedDraft, MailStore, SavedDraft};
 use clove_sync::DraftUpload;
 use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, ScrollHandle, Subscription, Window};
 
@@ -15,6 +15,7 @@ use super::{
     super::composer::{Closed, Composer, ComposerEvent},
     Page, Shell,
     discard::Question,
+    server_draft::Taking,
 };
 use crate::strings;
 
@@ -36,6 +37,10 @@ pub(super) struct Writing {
     pub(super) scroll: ScrollHandle,
     /// The saved drafts, `None` if they cannot be read.
     pub(super) drafts: Option<Vec<SavedDraft>>,
+    /// The drafts only the server has.
+    pub(super) elsewhere: Vec<ListedDraft>,
+    /// Such a draft while the user is asked whether to open it.
+    pub(super) taking: Option<Taking>,
     /// The draft the user is asked about, and where the keyboard of the question is.
     pub(super) asking: Option<(Question, FocusHandle)>,
     /// A word about something that happened by itself.
@@ -86,7 +91,7 @@ impl Shell {
 
     /// Whether a question or a dialog has the keyboard.
     pub(super) fn busy(&self) -> bool {
-        self.dialog.is_some() || self.writing.asking.is_some()
+        self.dialog.is_some() || self.writing.asking.is_some() || self.writing.taking.is_some()
     }
 
     /// Brings a saved draft to the front, opening it first if it has no tab.
@@ -236,10 +241,15 @@ impl Shell {
     }
 
     pub(super) fn reload_drafts(&mut self, cx: &mut Context<Self>) {
-        let read = MailStore::open(&self.database).and_then(|store| store.drafts());
-        self.writing.drafts = read
-            .inspect_err(|error| tracing::warn!(%error, "the drafts cannot be read"))
-            .ok();
+        let read = MailStore::open(&self.database)
+            .and_then(|store| Ok((store.drafts()?, store.server_drafts()?)));
+        let read = read.inspect_err(|error| tracing::warn!(%error, "the drafts cannot be read"));
+        let (drafts, elsewhere) = match read {
+            Ok((drafts, elsewhere)) => (Some(drafts), elsewhere),
+            Err(_) => (None, Vec::new()),
+        };
+        self.writing.drafts = drafts;
+        self.writing.elsewhere = elsewhere;
         cx.notify();
     }
 

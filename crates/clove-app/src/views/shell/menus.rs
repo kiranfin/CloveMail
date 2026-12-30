@@ -102,7 +102,7 @@ impl Shell {
         self.focus.focus(window, cx);
         let shell = cx.entity().downgrade();
         let lines = match which {
-            Which::File => self.file_lines(&shell),
+            Which::File => self.file_lines(&shell, cx),
             Which::View => self.view_lines(&shell),
             Which::Design => self.design_lines(&shell),
         };
@@ -120,7 +120,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn file_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
+    fn file_lines(&self, shell: &WeakEntity<Shell>, cx: &App) -> Vec<MenuLine> {
         let quit = MenuLine::Item(MenuItem::new(strings::QUIT, |_, cx| cx.quit()));
         if self.book.broken().is_some() {
             return vec![quit];
@@ -132,6 +132,11 @@ impl Shell {
         let mut lines = vec![add];
         if !self.book.accounts().is_empty() {
             lines.push(self.edit_lines(shell));
+        }
+        if self.can_forward(cx) {
+            let forward = on_shell(shell, Shell::forward_as_file);
+            let item = MenuItem::new(strings::FORWARD_AS_FILE, forward);
+            lines.extend([MenuLine::Separator, MenuLine::Item(item)]);
         }
         lines.extend([MenuLine::Separator, quit]);
         lines

@@ -62,9 +62,14 @@ impl Showcase {
             "Max Beispiel",
             t("Termine nächste Woche", "Dates next week"),
             "08:04",
-            IconButton::new("sample-discard", "trash", strings::DISCARD, |_, _, _| {}),
             |_, _, _| {},
-        );
+        )
+        .action(IconButton::new(
+            "sample-discard",
+            "trash",
+            strings::DISCARD,
+            |_, _, _| {},
+        ));
         vec![
             row(chips.into()),
             self.sample_recipients().into_any_element(),

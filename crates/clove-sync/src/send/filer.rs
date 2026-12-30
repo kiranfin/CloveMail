@@ -7,7 +7,7 @@ use std::{collections::HashSet, rc::Rc, time::Duration};
 
 use clove_core::{
     compose::{DraftId, Event, State},
-    mail::{Account, FolderRole},
+    mail::{Account, AccountId, FolderRole},
 };
 use clove_store::{MailStore, OutboxMail, Unsettled};
 use secrecy::SecretString;
@@ -86,7 +86,9 @@ pub(super) async fn remove_discarded(
                 continue;
             }
         }
-        MailStore::open(around.database())?.forget_discarded(discarded.id)?;
+        let mut store = MailStore::open(around.database())?;
+        store.forget_listed(discarded.account, discarded.copy)?;
+        store.forget_discarded(discarded.id)?;
     }
     Ok(())
 }
@@ -151,7 +153,7 @@ async fn settle(
         if !found {
             upload_copy(&mut session, &store, &sent, id, &out).await?;
         }
-        remove_draft(&mut session, &mut store, id).await?;
+        remove_draft(&mut session, &mut store, account.id, id).await?;
     }
     store.settle(id)?;
     if let Err(error) = session.logout().await {
@@ -178,10 +180,12 @@ async fn upload_copy(
 async fn remove_draft(
     session: &mut Session,
     store: &mut MailStore,
+    account: AccountId,
     id: DraftId,
 ) -> Result<(), SyncError> {
     if let Some(old) = store.server_draft(id)? {
         remove_copy(session, old).await?;
+        store.forget_listed(account, old)?;
         store.set_server_draft(id, None)?;
     }
     Ok(())

@@ -187,10 +187,29 @@ fn attachment() -> AnyElement {
         "file",
         t("Jahresabrechnung_2026.pdf", "Annual_statement_2026.pdf"),
         "214 KB",
+        t("Anhang öffnen", "Open attachment"),
+        |_, _, _| {},
+    );
+    let save = IconButton::new(
+        "sample-save",
+        "download",
         t("Anhang speichern", "Save attachment"),
         |_, _, _| {},
     );
-    div().child(chip).into_any_element()
+    let written =
+        AttachmentChip::still("sample-file", "Plan.pdf", "48 KB").beside(IconButton::new(
+            "sample-remove",
+            "close",
+            t("Entfernen", "Remove"),
+            |_, _, _| {},
+        ));
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(8.))
+        .child(chip.beside(save))
+        .child(written)
+        .into_any_element()
 }
 
 /// A panel with rows that scroll; each row is read as one sentence.

@@ -256,6 +256,22 @@ async fn a_draft_on_the_server_is_replaced_by_the_new_one() {
 }
 
 #[tokio::test]
+async fn the_files_of_a_draft_go_to_the_server_with_it() {
+    let desk = Desk::new().await;
+    let mut draft = desk.draft();
+    let store = desk.scratch.store();
+    draft.files = vec![store.keep_file("plan.txt", None, b"the plan").unwrap()];
+    let id = desk.save(&draft);
+
+    assert_eq!(desk.upload(id).await, Ok(DraftUpload::Saved));
+
+    let copy = desk.server().in_folder(DRAFTS)[0].raw.clone();
+    let read = crate::read_draft(copy.as_bytes()).unwrap();
+    assert_eq!(read.files[0].name, "plan.txt");
+    assert_eq!(read.files[0].data, b"the plan");
+}
+
+#[tokio::test]
 async fn a_draft_changed_elsewhere_is_left_beside_the_one_from_here() {
     let desk = Desk::new().await;
     let id = desk.save(&desk.draft());

@@ -44,6 +44,9 @@ pub(super) struct Delivery {
     pub(super) event: Event,
     /// Recipients the server would not take.
     pub(super) refused: Vec<String>,
+    /// The most bytes the server said it takes, zero for no limit. `None` if it was not
+    /// asked.
+    pub(super) limit: Option<u64>,
 }
 
 impl From<Event> for Delivery {
@@ -51,6 +54,7 @@ impl From<Event> for Delivery {
         Self {
             event,
             refused: Vec::new(),
+            limit: None,
         }
     }
 }
@@ -101,9 +105,22 @@ async fn hand_over(
     patience: Duration,
     parcel: &Parcel<'_>,
 ) -> Delivery {
-    if let Err(event) = announce(line, patience, parcel).await {
-        return event.into();
-    }
+    let mut limit = None;
+    let announced = announce(line, patience, parcel, &mut limit).await;
+    let mut delivery = match announced {
+        Ok(()) => to_each(line, patience, parcel).await,
+        Err(event) => event.into(),
+    };
+    delivery.limit = limit;
+    delivery
+}
+
+/// The recipients, then the text.
+async fn to_each(
+    line: &mut AsyncSmtpConnection,
+    patience: Duration,
+    parcel: &Parcel<'_>,
+) -> Delivery {
     let (refused, none) = match recipients(line, patience, &parcel.recipients).await {
         Ok(answers) => answers,
         Err(event) => return event.into(),
@@ -112,7 +129,11 @@ async fn hand_over(
         Some(event) => event,
         None => text(line, patience, parcel.bytes).await,
     };
-    Delivery { event, refused }
+    Delivery {
+        event,
+        refused,
+        limit: None,
+    }
 }
 
 /// `MAIL FROM`, after looking whether the server can carry this mail at all.
@@ -120,10 +141,13 @@ async fn announce(
     line: &mut AsyncSmtpConnection,
     patience: Duration,
     parcel: &Parcel<'_>,
+    limit: &mut Option<u64>,
 ) -> Result<(), Event> {
     // lettre does not tell the size limit, so the greeting is asked for once more.
     let greeting = command(line, patience, Ehlo::new(smtp::hello())).await?;
-    if size_limit(&greeting).is_some_and(|limit| parcel.bytes.len() > limit) {
+    let takes = size_limit(&greeting);
+    *limit = Some(takes.unwrap_or(0));
+    if takes.is_some_and(|takes| parcel.bytes.len() as u64 > takes) {
         return Err(Event::Refused(Failure::TooLarge));
     }
     let knows = |what| line.server_info().supports_feature(what);
@@ -143,7 +167,7 @@ async fn announce(
 }
 
 /// The size a server takes at most. Zero stands for no fixed limit.
-fn size_limit(greeting: &Response) -> Option<usize> {
+fn size_limit(greeting: &Response) -> Option<u64> {
     let limit = greeting.message().find_map(|feature| {
         let (name, value) = feature.split_once(' ')?;
         name.eq_ignore_ascii_case("SIZE")

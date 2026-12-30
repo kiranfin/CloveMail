@@ -14,12 +14,19 @@ use super::{
 use crate::{
     components::{ToolButton, tool_separator},
     strings,
+    views::composer::Composer,
 };
 
 impl Shell {
     fn mail_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.writing.composer().is_some() {
-            return vec![Self::discard_tool(cx)];
+        if let Some(composer) = self.writing.composer() {
+            let composer = composer.downgrade();
+            let attach =
+                ToolButton::new("tool-attach", "clip", strings::ATTACH, move |_, _, cx| {
+                    // The window is closing if the composer is gone.
+                    let _ = composer.update(cx, |_, cx| Composer::pick_files(cx));
+                });
+            return vec![attach.into_any_element(), Self::discard_tool(cx)];
         }
         if self.page != Page::Inbox {
             return Vec::new();

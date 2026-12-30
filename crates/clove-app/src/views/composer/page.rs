@@ -3,8 +3,9 @@
 use std::{collections::HashMap, rc::Rc};
 
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, base::TestSupportExt as _, div, px,
+    AnyElement, Context, ExternalPaths, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Window, base::TestSupportExt as _, base::input::Paste, div,
+    px,
 };
 use jiff::{Timestamp, tz::TimeZone};
 
@@ -175,6 +176,7 @@ impl Render for Composer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let head = self.head(cx);
         let body = self.body(cx);
+        let files = self.files_area(cx);
         let foot = self.foot(cx);
         let theme = theme::current(cx);
         div()
@@ -191,6 +193,18 @@ impl Render for Composer {
             .bg(theme.colors.panel)
             .child(head)
             .child(body)
+            .children(files)
             .child(foot)
+            .on_drop(
+                cx.listener(|this: &mut Self, dropped: &ExternalPaths, _, cx| {
+                    this.add_paths(dropped.paths(), cx);
+                }),
+            )
+            // Before the field with the keyboard, which would only paste text.
+            .capture_action(cx.listener(|this: &mut Self, _: &Paste, _, cx| {
+                if this.paste_files(cx) {
+                    cx.stop_propagation();
+                }
+            }))
     }
 }

@@ -115,7 +115,7 @@ fn a_file_of_a_mail_is_saved_where_the_user_says(cx: &mut TestAppContext) {
     pick(&mut app, key);
     let target = world.originals().with_file_name("saved.pdf");
 
-    app.click(("attachment", 2_u64));
+    app.click(("save-file", 2_u64));
     let chosen = target.clone();
     app.cx.simulate_new_path_selection(|_| Some(chosen));
     app.settle();
@@ -128,7 +128,7 @@ fn a_file_of_a_mail_is_saved_where_the_user_says(cx: &mut TestAppContext) {
 
     *world.servers.file_fails.lock().unwrap() = Some(SyncError::Gone);
     fs::remove_file(&target).unwrap();
-    app.click(("attachment", 2_u64));
+    app.click(("save-file", 2_u64));
     let chosen = target.clone();
     app.cx.simulate_new_path_selection(|_| Some(chosen));
     app.settle();

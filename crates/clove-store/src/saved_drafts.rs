@@ -7,7 +7,9 @@ use clove_core::{
 };
 use rusqlite::{Connection, params};
 
-use crate::{MailStore, Result, ServerDraft, drafts::draft, rows::state_number};
+use crate::{
+    MailStore, Result, ServerDraft, draft_files::files_of, drafts::draft, rows::state_number,
+};
 
 /// A draft in the list of drafts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,7 +71,11 @@ impl MailStore {
                 changed: row.get("changed")?,
             })
         })?;
-        Ok(found.collect::<rusqlite::Result<_>>()?)
+        let mut found: Vec<SavedDraft> = found.collect::<rusqlite::Result<_>>()?;
+        for saved in &mut found {
+            saved.draft.files = files_of(&self.db, saved.id)?;
+        }
+        Ok(found)
     }
 
     /// Throws a draft away, its server copy included. `false` if it is on its way out, and
@@ -89,8 +95,10 @@ impl MailStore {
             return Ok(false);
         }
         drop_copy(&change, id, None)?;
+        let files = files_of(&change, id)?;
         change.execute("DELETE FROM drafts WHERE id = ?1", [id.0])?;
         change.commit()?;
+        self.forget_files(&files);
         Ok(true)
     }
 

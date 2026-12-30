@@ -9,6 +9,28 @@ use crate::mail::{AccountId, Mailbox};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DraftId(pub i64);
 
+/// A file that goes with a draft. Its content is a copy in the data folder, so that a later
+/// change or move of the original does not matter.
+#[derive(Clone, PartialEq, Eq)]
+pub struct DraftFile {
+    /// What it is called in the mail.
+    pub name: String,
+    /// Such as `application/pdf`.
+    pub media_type: String,
+    /// How large the content is, in bytes.
+    pub size: u64,
+    /// The name of the copy in the folder for files of drafts.
+    pub stored: String,
+}
+
+impl fmt::Debug for DraftFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DraftFile")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Everything the composer holds, so that closing, a crash or "undo" bring it back as it was.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Draft {
@@ -30,6 +52,8 @@ pub struct Draft {
     pub cursor: usize,
     /// The conversation it answers.
     pub thread: Thread,
+    /// The files that go with it.
+    pub files: Vec<DraftFile>,
 }
 
 impl Draft {
@@ -46,6 +70,7 @@ impl Draft {
             text: String::new(),
             cursor: 0,
             thread: Thread::default(),
+            files: Vec::new(),
         }
     }
 
@@ -58,6 +83,7 @@ impl Draft {
             && self.bcc.is_empty()
             && self.subject.trim().is_empty()
             && self.text.trim().is_empty()
+            && self.files.is_empty()
     }
 }
 

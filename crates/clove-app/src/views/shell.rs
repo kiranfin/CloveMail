@@ -4,24 +4,27 @@ mod addresses;
 mod answer;
 mod compose;
 mod discard;
+mod forward;
 mod menus;
 mod preferences;
+mod server_draft;
 mod tabs;
 mod toolbar;
 
 use std::{path::PathBuf, sync::Arc};
 
 use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
-use clove_sync::Events;
+use clove_store::MailStore;
+use clove_sync::{Events, SyncState};
 use compose::Writing;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
+    AnyElement, AppContext as _, Context, Div, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
 };
 
 use super::{
-    account::AccountDialog, drafts::drafts_page, inbox::Inbox, reader::forget_originals,
-    side_panel, start_page,
+    account::AccountDialog, drafts::drafts_page, inbox::Inbox, reader::forget_opened, side_panel,
+    start_page,
 };
 use crate::{
     accounts::AccountBook,
@@ -103,7 +106,11 @@ impl Shell {
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
-        forget_originals(&database);
+        forget_opened(&database);
+        // No draft is open yet, so every file without a saved draft is left over.
+        if let Err(error) = MailStore::open(&database).and_then(|store| store.sweep_files()) {
+            tracing::warn!(%error, "old files of drafts stay");
+        }
         let servers = Arc::clone(&services.servers);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
         // "Exit" in the menu closes no window first.
@@ -149,6 +156,10 @@ impl Shell {
                 let noted = shell.update(cx, |shell, cx| {
                     shell.book.note(event);
                     shell.inform_inbox(cx);
+                    // The drafts folder may hold something new, or something less.
+                    if matches!(event.state, SyncState::UpToDate { .. }) {
+                        shell.reload_drafts(cx);
+                    }
                     cx.notify();
                 });
                 if noted.is_err() {
@@ -197,7 +208,7 @@ impl Shell {
             page: self.page,
             only,
             unread,
-            drafts: self.writing.drafts.as_ref().map_or(0, Vec::len),
+            drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
             composing: self.writing.composer().is_some(),
         };
         side_panel::side_panel(&shown, cx)
@@ -212,7 +223,7 @@ impl Shell {
             Page::Inbox => self.inbox.clone().into_any_element(),
             Page::Drafts => {
                 let drafts = self.writing.drafts.as_deref();
-                drafts_page(drafts, self.book.accounts(), cx)
+                drafts_page(drafts, &self.writing.elsewhere, self.book.accounts(), cx)
             }
         }
     }
@@ -230,31 +241,10 @@ impl Shell {
     }
 }
 
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tabs = self.tabs(cx);
-        let bar = title_bar(self.menu_titles(cx), tabs, cx);
-        let question = self.discard_question(cx);
-        let tools = self.toolbar(cx);
-        let body = div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .gap(px(8.))
-            .px(px(8.))
-            .pb(px(8.))
-            .child(self.side_panel(cx))
-            .child(self.page(cx));
-        let c = &theme::current(cx).colors;
-        let typeface = theme::current(cx).appearance.typeface;
-        let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
-        let note = self
-            .writing
-            .note
-            .map(|text| toast("draft-note", text, None, cx));
-        let content = div()
-            .id("shell")
-            .track_focus(&self.focus)
+impl Shell {
+    /// The element the whole window is in, which hears what keys and menus ask for.
+    fn actions(cx: &mut Context<Self>) -> Div {
+        div()
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
                 this.open_address(None, window, cx);
@@ -274,6 +264,36 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
                 this.close_front(window, cx);
             }))
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tabs = self.tabs(cx);
+        let bar = title_bar(self.menu_titles(cx), tabs, cx);
+        let question = self.discard_question(cx);
+        let as_text = self.take_over_question(cx);
+        let tools = self.toolbar(cx);
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .gap(px(8.))
+            .px(px(8.))
+            .pb(px(8.))
+            .child(self.side_panel(cx))
+            .child(self.page(cx));
+        let root = Self::actions(cx);
+        let c = &theme::current(cx).colors;
+        let typeface = theme::current(cx).appearance.typeface;
+        let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
+        let note = self
+            .writing
+            .note
+            .map(|text| toast("draft-note", text, None, cx));
+        let content = root
+            .id("shell")
+            .track_focus(&self.focus)
             .relative()
             .size_full()
             .flex()
@@ -289,6 +309,7 @@ impl Render for Shell {
             .children(notice)
             .children(note)
             .children(question)
+            .children(as_text)
             .children(self.address_menu.as_ref().map(OpenMenu::element))
             .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
         SmoothScroll::new(content)

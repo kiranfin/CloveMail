@@ -1,5 +1,5 @@
-//! Saving a file of a mail: where to, then from the server onto the disk, with the mark
-//! Windows gives files from the internet.
+//! The files of a mail: opening one that is harmless, and saving any of them, from the server
+//! onto the disk with the mark Windows gives files from the internet.
 
 use std::{
     ffi::OsString,
@@ -8,15 +8,16 @@ use std::{
     sync::Arc,
 };
 
-use clove_core::mail::{Attachment, file_size};
+use clove_core::mail::{Attachment, file_size, opens_safely};
+use clove_sync::SyncError;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, IntoElement as _, ParentElement as _, SharedString,
     Styled as _, div, px,
 };
 
-use super::{Reader, reason};
+use super::{Reader, original::opened_folder, reason};
 use crate::{
-    components::{AttachmentChip, banner},
+    components::{AttachmentChip, IconButton, banner},
     data::downloads_folder,
     strings,
 };
@@ -26,19 +27,47 @@ pub(super) enum Saving {
     UnderWay,
     Done(SharedString),
     Failed(strings::Text),
+    /// It is of a kind that is not opened.
+    Blocked,
+    /// Why it was not opened.
+    NotOpened(strings::Text),
 }
 
 /// Writes the file and marks it as one from the internet, so that Windows and Office treat it
-/// with care.
-fn write(path: &Path, data: &[u8]) -> io::Result<()> {
+/// with care. `false` if the drive takes no such marks.
+fn write(path: &Path, data: &[u8]) -> io::Result<bool> {
     fs::write(path, data)?;
     let mut mark = OsString::from(path);
     mark.push(":Zone.Identifier");
-    // A drive without such marks, such as a stick with FAT, still gets the file.
-    if let Err(error) = fs::write(PathBuf::from(mark), "[ZoneTransfer]\r\nZoneId=3\r\n") {
+    let marked = fs::write(PathBuf::from(mark), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    if let Err(error) = &marked {
         tracing::warn!(kind = ?error.kind(), "a saved file has no mark");
     }
-    Ok(())
+    Ok(marked.is_ok())
+}
+
+/// Writes a file to be opened into a folder of its own. Without its mark it is not opened.
+fn write_to_open(folder: &Path, name: &str, data: &[u8]) -> io::Result<PathBuf> {
+    fs::create_dir_all(folder)?;
+    let path = folder.join(name);
+    if write(&path, data)? {
+        Ok(path)
+    } else {
+        fs::remove_file(&path)?;
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// The one file that was asked for, or why it is not there, in words.
+fn arrived(
+    answer: Result<Result<Vec<Vec<u8>>, SyncError>, impl Sized>,
+) -> Result<Vec<u8>, strings::Text> {
+    match answer {
+        Ok(Ok(files)) => files.into_iter().next().ok_or(strings::MAIL_GONE),
+        Ok(Err(error)) => Err(reason(error)),
+        // A dropped answer means the sync thread is gone.
+        Err(_) => Err(strings::MAIL_OFFLINE),
+    }
 }
 
 impl Reader {
@@ -61,20 +90,59 @@ impl Reader {
                 .into();
             // The window is closing if the reader is gone; the file is saved all the same.
             let _ = reader.update(cx, |this, cx| this.saved(Saving::UnderWay, cx));
-            let saved = match servers.file(account, key, part).await {
-                Ok(Ok(data)) => {
+            let fetched = arrived(servers.files(account, key, vec![part]).await);
+            let saved = match fetched {
+                Ok(data) => {
                     let written = cx.background_spawn(async move { write(&path, &data) });
                     written.await.map_err(|error| {
                         tracing::warn!(kind = ?error.kind(), "a file was not saved");
                         strings::FILE_NOT_WRITTEN
                     })
                 }
-                Ok(Err(error)) => Err(reason(error)),
-                // A dropped answer means the sync thread is gone.
-                Err(_) => Err(strings::MAIL_OFFLINE),
+                Err(why) => Err(why),
             };
-            let saved = saved.map_or_else(Saving::Failed, |()| Saving::Done(name));
+            let saved = saved.map_or_else(Saving::Failed, |_| Saving::Done(name));
             let _ = reader.update(cx, |this, cx| this.saved(saved, cx));
+        })
+        .detach();
+    }
+
+    /// Fetches the file in `part` and hands it to the program Windows has for it.
+    fn open_file(&mut self, part: u32, name: String, cx: &mut Context<Self>) {
+        let Some((key, account)) = &self.shown else {
+            return;
+        };
+        let (key, account) = (*key, account.id);
+        if !opens_safely(&name) {
+            self.saved(Saving::Blocked, cx);
+            return;
+        }
+        let folder = opened_folder(&self.database).join(format!("{}-{part}", key.0));
+        let fetched = self.servers.files(account, key, vec![part]);
+        self.saved(Saving::UnderWay, cx);
+        cx.spawn(async move |reader, cx| {
+            let opened = match arrived(fetched.await) {
+                Ok(data) => {
+                    let written =
+                        cx.background_spawn(async move { write_to_open(&folder, &name, &data) });
+                    written.await.map_err(|error| {
+                        tracing::warn!(kind = ?error.kind(), "a file was not opened");
+                        strings::FILE_NOT_OPENED
+                    })
+                }
+                Err(why) => Err(why),
+            };
+            // The window is closing if the reader is gone.
+            let _ = reader.update(cx, |this, cx| {
+                match opened {
+                    Ok(path) => {
+                        this.saving = None;
+                        cx.open_with_system(&path);
+                    }
+                    Err(why) => this.saving = Some(Saving::NotOpened(why)),
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -100,25 +168,45 @@ impl Reader {
                 };
                 ("warn", text.into())
             }
+            Saving::Blocked => ("warn", strings::FILE_BLOCKED.into()),
+            Saving::NotOpened(why) => {
+                let text = if *why == strings::FILE_NOT_OPENED {
+                    why.get().to_owned()
+                } else {
+                    format!("{} {why}", strings::FILE_NOT_OPENED)
+                };
+                ("warn", text.into())
+            }
         };
         Some(banner("file-line", glyph, text, None, cx))
     }
 
-    /// A chip for each file of the mail.
+    /// A chip for each file of the mail: a click opens it, the button beside saves it.
     pub(super) fn chips(files: &[Attachment], cx: &mut Context<Self>) -> Vec<AnyElement> {
         let decimal = strings::DECIMAL_SIGN.get().chars().next().unwrap_or('.');
         let chips = files.iter().map(|file| {
             let (part, name) = (file.part, file.name.clone());
-            let save = cx.listener(move |this: &mut Self, _, _, cx| {
-                this.save_file(part, &name, cx);
+            let open = cx.listener(move |this: &mut Self, _, _, cx| {
+                this.open_file(part, name.clone(), cx);
             });
+            let (reader, name) = (cx.entity().downgrade(), file.name.clone());
+            let save = IconButton::new(
+                ("save-file", u64::from(part)),
+                "download",
+                strings::SAVE_FILE,
+                move |_, _, cx| {
+                    // The window is closing if the reader is gone.
+                    let _ = reader.update(cx, |this, cx| this.save_file(part, &name, cx));
+                },
+            );
             let size = file_size(file.size, decimal);
             let id = ("attachment", u64::from(part));
-            let chip = AttachmentChip::new(id, file.name.clone(), size, strings::SAVE_FILE, save);
+            let does = strings::OPEN_FILE;
+            let chip = AttachmentChip::new(id, file.name.clone(), size, does, open);
             div()
                 .min_w_0()
                 .max_w(px(420.))
-                .child(chip)
+                .child(chip.beside(save))
                 .into_any_element()
         });
         chips.collect()

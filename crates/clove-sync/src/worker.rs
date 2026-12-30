@@ -99,8 +99,10 @@ const PACE: Pace = Pace {
 
 /// Says once how the loading of one mail went.
 pub type Loaded = oneshot::Receiver<Result<(), SyncError>>;
-/// Brings one file of a mail, or why there is none.
+/// Brings a whole mail, or why there is none.
 pub type Fetched = oneshot::Receiver<Result<Vec<u8>, SyncError>>;
+/// Brings some files of a mail, or why there are none.
+pub type FetchedFiles = oneshot::Receiver<Result<Vec<Vec<u8>>, SyncError>>;
 /// Says once how the upload of a draft went.
 pub type Uploading = oneshot::Receiver<Result<DraftUpload, SyncError>>;
 
@@ -111,9 +113,14 @@ enum Order {
         MessageKey,
         oneshot::Sender<Result<(), SyncError>>,
     ),
-    File(
+    Files(
         AccountId,
-        (MessageKey, u32),
+        (MessageKey, Vec<u32>),
+        oneshot::Sender<Result<Vec<Vec<u8>>, SyncError>>,
+    ),
+    Whole(
+        AccountId,
+        MessageKey,
         oneshot::Sender<Result<Vec<u8>, SyncError>>,
     ),
     Push(AccountId),
@@ -184,11 +191,19 @@ impl Syncer {
         answer
     }
 
-    /// Fetches the file in one part of a mail.
+    /// Fetches the files in some parts of a mail.
     #[must_use]
-    pub fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched {
+    pub fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {
         let (done, answer) = oneshot::channel();
-        self.order(Order::File(account, (key, part), done));
+        self.order(Order::Files(account, (key, parts), done));
+        answer
+    }
+
+    /// Fetches a mail as the server has it, to pass it on or to write on in it.
+    #[must_use]
+    pub fn whole(&self, account: AccountId, key: MessageKey) -> Fetched {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Whole(account, key, done));
         answer
     }
 
@@ -259,10 +274,16 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                     load::content(around, account, password, key)
                 });
             }
-            Order::File(id, which, done) => {
+            Order::Files(id, which, done) => {
                 let around = Rc::clone(&surroundings);
                 load::beside(watched.get(&id), done, |account, password| {
-                    load::file(around, account, password, which)
+                    load::files(around, account, password, which)
+                });
+            }
+            Order::Whole(id, key, done) => {
+                let around = Rc::clone(&surroundings);
+                load::beside(watched.get(&id), done, |account, password| {
+                    load::whole(around, account, password, key)
                 });
             }
             // A change made before the watching started is sent by its first look.

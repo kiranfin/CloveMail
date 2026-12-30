@@ -196,9 +196,9 @@ async fn a_file_is_fetched_from_the_server_when_it_is_saved() {
     let key = running.scratch.store().inbox().unwrap()[0].key;
     let account = running.account.id;
 
-    let body = running.syncer.file(account, key, 0).await.unwrap();
-    let none = running.syncer.file(account, key, 9).await.unwrap();
+    let body = running.syncer.files(account, key, vec![0]).await.unwrap();
+    let none = running.syncer.files(account, key, vec![9]).await.unwrap();
 
-    assert_eq!(body.unwrap(), b"Hallo eins\r\n");
+    assert_eq!(body.unwrap(), [b"Hallo eins\r\n".to_vec()]);
     assert_eq!(none, Err(SyncError::Gone));
 }

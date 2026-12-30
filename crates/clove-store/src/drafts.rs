@@ -9,6 +9,7 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use crate::{
     MailStore, Result,
+    draft_files::{files_of, note_files},
     rows::{joined, split, state_number},
     saved_drafts::drop_copy,
 };
@@ -86,6 +87,9 @@ impl MailStore {
             ],
         )?;
         let saved = id.unwrap_or_else(|| DraftId(change.last_insert_rowid()));
+        if written > 0 {
+            note_files(&change, saved, &draft.files)?;
+        }
         change.commit()?;
         Ok((written > 0).then_some(saved))
     }
@@ -99,7 +103,11 @@ impl MailStore {
         let found = self
             .db
             .query_row("SELECT * FROM drafts WHERE id = ?1", [id.0], draft);
-        Ok(found.optional()?)
+        let Some(mut found) = found.optional()? else {
+            return Ok(None);
+        };
+        found.files = files_of(&self.db, id)?;
+        Ok(Some(found))
     }
 }
 

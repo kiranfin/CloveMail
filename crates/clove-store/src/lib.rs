@@ -5,6 +5,7 @@ mod accounts;
 mod actions;
 mod bodies;
 mod contacts;
+mod draft_files;
 mod drafts;
 mod error;
 mod filing;
@@ -19,6 +20,7 @@ mod schema;
 #[cfg(test)]
 mod schema_upgrade_tests;
 mod send_settings;
+mod server_drafts;
 
 #[cfg(test)]
 mod testing;
@@ -35,6 +37,7 @@ pub use list::ListedMail;
 pub use messages::NewMessage;
 pub use outbox::{OutboxMail, WaitingMail};
 pub use saved_drafts::{Discarded, SavedDraft};
+pub use server_drafts::ListedDraft;
 
 /// One connection to the database.
 pub struct MailStore {

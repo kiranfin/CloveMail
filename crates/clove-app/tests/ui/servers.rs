@@ -8,8 +8,8 @@ use clove_core::{
     mail::{Account, AccountId, AccountSettings, MessageKey, Server},
 };
 use clove_sync::{
-    ConnectError, DraftUpload, EventSender, Events, Fetched, Loaded, SecretString, SyncError,
-    SyncEvent, SyncState, Uploading, VaultError, WebPicture,
+    ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, Loaded, SecretString,
+    SyncError, SyncEvent, SyncState, Uploading, VaultError, WebPicture,
 };
 use secrecy::ExposeSecret;
 
@@ -47,8 +47,11 @@ pub struct FakeServers {
     pub pushed: Mutex<Vec<i64>>,
     /// Each file that was asked for, by mail and part.
     pub files_asked: Mutex<Vec<(i64, u32)>>,
-    /// What every file holds, unless fetching it shall fail.
+    /// Why fetching a file or a mail fails, if it shall. Every file holds "content".
     pub file_fails: Mutex<Option<SyncError>>,
+    /// Each mail that was asked for as it is, and what the server has of it.
+    pub whole_asked: Mutex<Vec<i64>>,
+    pub mail: Mutex<Vec<u8>>,
     /// Each time pictures were asked for, with their addresses.
     pub pictures_asked: Mutex<Vec<Vec<String>>>,
     /// Each draft whose server copy was asked for.
@@ -168,12 +171,22 @@ impl Servers for FakeServers {
         self.pushed.lock().unwrap().push(account.0);
     }
 
-    fn file(&self, _: AccountId, key: MessageKey, part: u32) -> Fetched {
-        self.files_asked.lock().unwrap().push((key.0, part));
+    fn files(&self, _: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {
+        let mut asked = self.files_asked.lock().unwrap();
+        asked.extend(parts.iter().map(|part| (key.0, *part)));
         let (done, answer) = tokio::sync::oneshot::channel();
         let outcome = *self.file_fails.lock().unwrap();
-        done.send(outcome.map_or_else(|| Ok(b"content".to_vec()), Err))
-            .unwrap();
+        let content = || Ok(vec![b"content".to_vec(); parts.len()]);
+        done.send(outcome.map_or_else(content, Err)).unwrap();
+        answer
+    }
+
+    fn whole(&self, _: AccountId, key: MessageKey) -> Fetched {
+        self.whole_asked.lock().unwrap().push(key.0);
+        let (done, answer) = tokio::sync::oneshot::channel();
+        let outcome = *self.file_fails.lock().unwrap();
+        let mail = self.mail.lock().unwrap().clone();
+        done.send(outcome.map_or(Ok(mail), Err)).unwrap();
         answer
     }
 

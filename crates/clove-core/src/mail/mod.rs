@@ -6,6 +6,7 @@ mod account;
 mod address;
 mod clean;
 mod draft;
+mod file_kind;
 mod file_name;
 mod file_size;
 mod folders;
@@ -19,6 +20,7 @@ pub use account::{
 pub use address::{AddressError, EmailAddress, Mailbox};
 pub use clean::{clean_name, clean_subject, preview};
 pub use draft::{AccountDraft, DraftError};
+pub use file_kind::{media_type_of, opens_safely};
 pub use file_name::safe_file_name;
 pub use file_size::file_size;
 pub use folders::{ServerFolder, SpecialUse, folder_for, new_folder_name};

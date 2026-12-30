@@ -9,7 +9,7 @@ use clove_core::{
 };
 use clove_store::{MailStore, ServerDraft};
 
-use super::{Outgoing, message::draft_copy, new_message_id, senders::Senders};
+use super::{Outgoing, OutgoingFile, message::draft_copy, new_message_id, senders::Senders};
 use crate::{ConnectError, Session, Surroundings, SyncError, push::Targets};
 
 /// How an upload went.
@@ -37,15 +37,28 @@ pub(super) async fn remove_copy(
     Ok(true)
 }
 
+/// The files of a draft as they go into its mail.
+fn attached(store: &MailStore, draft: &Draft) -> Result<Vec<OutgoingFile>, SyncError> {
+    let files = draft.files.iter().map(|file| {
+        Ok(OutgoingFile {
+            name: file.name.clone(),
+            media_type: file.media_type.clone(),
+            data: store.file_content(file)?,
+        })
+    });
+    files.collect()
+}
+
 /// A draft as a mail, with a new id to find it by.
 fn written(store: &MailStore, draft: &Draft) -> Result<(String, Vec<u8>), SyncError> {
     let sender_name = store.send_settings(draft.account)?.sender_name;
     let unwritable = |_| SyncError::Unwritable;
     let message_id = new_message_id(&draft.from).map_err(unwritable)?;
+    let files = attached(store, draft)?;
     let bytes = draft_copy(&Outgoing {
         draft,
         sender_name: &sender_name,
-        files: &[],
+        files: &files,
         message_id: &message_id,
         date: SystemTime::now(),
     });
@@ -96,10 +109,11 @@ pub(super) async fn upload_draft(
         return Err(SyncError::Gone);
     }
     let mut outcome = DraftUpload::Saved;
-    if let Some(old) = old
-        && !remove_copy(&mut session, old).await?
-    {
-        outcome = DraftUpload::KeptBoth;
+    if let Some(old) = old {
+        if !remove_copy(&mut session, old).await? {
+            outcome = DraftUpload::KeptBoth;
+        }
+        store.forget_listed(draft.account, old)?;
     }
     if let Err(error) = session.logout().await {
         tracing::info!(%error, "no goodbye from the server");

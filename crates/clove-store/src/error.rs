@@ -20,6 +20,9 @@ pub enum StoreError {
     /// The copy before an upgrade could not be made.
     #[error("the database could not be copied")]
     Copy(#[source] io::Error),
+    /// A file of a draft could not be written or read.
+    #[error("a file of a draft could not be used")]
+    File(#[source] io::Error),
     /// Anything else SQLite reports, such as a full disk.
     #[error("the database failed")]
     Sqlite(#[source] rusqlite::Error),

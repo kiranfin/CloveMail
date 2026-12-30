@@ -3,7 +3,7 @@
 
 use clove_core::{
     compose::{Answer, Answered, Draft, answer, in_intro},
-    mail::{AccountId, Body, Mailbox, Message, MessageKey, ReplyHeaders},
+    mail::{AccountId, Attachment, Body, Mailbox, Message, MessageKey, ReplyHeaders},
     mail_html,
 };
 use clove_store::MailStore;
@@ -19,6 +19,8 @@ use crate::{
 /// What the database has for an answer.
 enum Ready {
     Draft(Box<Draft>),
+    /// A draft that forwards a mail with files, which have to come first.
+    WithFiles(AccountId, MessageKey, Box<Draft>, Vec<Attachment>),
     /// The content or its headers are still missing.
     Unfetched(AccountId),
     /// The mail or every address is gone.
@@ -89,7 +91,18 @@ impl Shell {
             intro: &intro,
         };
         let draft = answer(kind, &answered, &self.book.identities());
-        Ok(draft.map_or(Ready::Nothing, |draft| Ready::Draft(Box::new(draft))))
+        let Some(draft) = draft.map(Box::new) else {
+            return Ok(Ready::Nothing);
+        };
+        let files = match kind {
+            Answer::Forward => store.attachments(key)?,
+            Answer::Reply | Answer::ReplyAll => Vec::new(),
+        };
+        Ok(if files.is_empty() {
+            Ready::Draft(draft)
+        } else {
+            Ready::WithFiles(mail.account, key, draft, files)
+        })
     }
 
     /// Answers the mail picked in the inbox, while the inbox is on screen.
@@ -122,6 +135,10 @@ impl Shell {
             Ok(Ready::Draft(mut draft)) => {
                 self.sign(&mut draft);
                 self.open_tab(None, *draft, false, window, cx);
+            }
+            Ok(Ready::WithFiles(account, key, mut draft, files)) => {
+                self.sign(&mut draft);
+                self.forward_files(account, key, *draft, files, window, cx);
             }
             // Still without its headers after fetching: it is gone on the server.
             Ok(Ready::Unfetched(_)) => self.tell(strings::MAIL_GONE, cx),

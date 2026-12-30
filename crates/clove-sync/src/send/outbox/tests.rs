@@ -210,6 +210,9 @@ async fn a_mail_over_the_size_limit_is_not_even_started() {
 
     assert_eq!(desk.state(id), State::Failed(Failure::TooLarge));
     assert!(!room.lock().unwrap().heard("MAIL"));
+    let store = desk.scratch.store();
+    let account = store.accounts().unwrap()[0].id;
+    assert_eq!(store.size_limit(account).unwrap(), Some(100));
 }
 
 #[tokio::test]

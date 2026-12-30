@@ -8,6 +8,7 @@ mod servers;
 
 mod addresses;
 mod answer;
+mod attachments;
 mod compose;
 mod inbox;
 mod mail;

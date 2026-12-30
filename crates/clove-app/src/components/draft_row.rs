@@ -10,7 +10,7 @@ use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// The row opens the draft; `action` stands at its end and does something else with it.
+/// The row opens the draft; an action may stand at its end and do something else with it.
 #[derive(IntoElement)]
 pub struct DraftRow {
     id: ElementId,
@@ -18,7 +18,7 @@ pub struct DraftRow {
     recipient: SharedString,
     subject: SharedString,
     date: SharedString,
-    action: AnyElement,
+    action: Option<AnyElement>,
     on_click: ClickHandler,
 }
 
@@ -30,7 +30,6 @@ impl DraftRow {
         recipient: impl Into<SharedString>,
         subject: impl Into<SharedString>,
         date: impl Into<SharedString>,
-        action: impl IntoElement,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
@@ -39,9 +38,16 @@ impl DraftRow {
             recipient: shown(recipient.into()),
             subject: shown(subject.into()),
             date: date.into(),
-            action: action.into_any_element(),
+            action: None,
             on_click: Box::new(on_click),
         }
+    }
+
+    /// Something else to do with the draft, at the end of the row.
+    #[must_use]
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.action = Some(action.into_any_element());
+        self
     }
 }
 
@@ -77,11 +83,9 @@ impl RenderOnce for DraftRow {
             .child(self.mark)
             .child(lines)
             .child(div().flex_shrink_0().text_color(c.muted).child(self.date));
-        div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(open)
-            .child(self.action)
+        div().flex().items_center().gap(px(4.)).child(open).child(
+            self.action
+                .unwrap_or_else(|| div().size(px(26.)).into_any_element()),
+        )
     }
 }

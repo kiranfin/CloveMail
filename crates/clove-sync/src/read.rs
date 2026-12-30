@@ -22,7 +22,7 @@ pub(crate) struct Content {
     pub(crate) preview: String,
 }
 
-fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
+pub(crate) fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
     let all = list.into_iter().flat_map(|list| list.mailboxes());
     all.map(|one| {
         Mailbox::new(
@@ -79,7 +79,10 @@ fn reply_headers(message: &Message<'_>) -> ReplyHeaders {
 
 /// The text of the first part that is of the wanted kind. The parser would otherwise make
 /// HTML of plain text and the other way round.
-fn part_text<'m>(parts: impl Iterator<Item = MessagePart<'m>>, html: bool) -> Option<String> {
+pub(crate) fn part_text<'m>(
+    parts: impl Iterator<Item = MessagePart<'m>>,
+    html: bool,
+) -> Option<String> {
     let mut wanted = parts.filter(|part| match part.kind() {
         PartKind::Html => html,
         PartKind::Text => !html,
@@ -94,7 +97,7 @@ fn part_text<'m>(parts: impl Iterator<Item = MessagePart<'m>>, html: bool) -> Op
     text.map(std::borrow::Cow::into_owned)
 }
 
-fn attachment(part: MessagePart<'_>) -> Attachment {
+pub(crate) fn attachment(part: MessagePart<'_>) -> Attachment {
     let kind = part.content_type();
     let media_type = kind.and_then(|kind| {
         let subtype = kind.subtype()?;

@@ -11,8 +11,8 @@ use clove_core::{
     mail::{Account, AccountId, AccountSettings, MessageKey, Server},
 };
 use clove_sync::{
-    ConnectError, Connector, Events, Fetched, Loaded, SecretString, Syncer, Uploading, Vault,
-    VaultError, WebPicture,
+    ConnectError, Connector, Events, Fetched, FetchedFiles, Loaded, SecretString, Syncer,
+    Uploading, Vault, VaultError, WebPicture,
 };
 
 /// Mail servers and saved passwords.
@@ -78,8 +78,11 @@ pub trait Servers: Send + Sync {
     /// Says that changes wait in the database for the server of an account.
     fn push(&self, account: AccountId);
 
-    /// Fetches the file in one part of a mail.
-    fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched;
+    /// Fetches the files in some parts of a mail.
+    fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles;
+
+    /// Fetches a mail as the server has it.
+    fn whole(&self, account: AccountId, key: MessageKey) -> Fetched;
 
     /// Puts a saved draft into the drafts folder of its account.
     fn upload_draft(&self, draft: DraftId) -> Uploading;
@@ -167,8 +170,12 @@ impl Servers for Live {
         self.syncer.push(account);
     }
 
-    fn file(&self, account: AccountId, key: MessageKey, part: u32) -> Fetched {
-        self.syncer.file(account, key, part)
+    fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {
+        self.syncer.files(account, key, parts)
+    }
+
+    fn whole(&self, account: AccountId, key: MessageKey) -> Fetched {
+        self.syncer.whole(account, key)
     }
 
     fn upload_draft(&self, draft: DraftId) -> Uploading {
