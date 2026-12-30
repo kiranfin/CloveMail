@@ -8,6 +8,7 @@ mod expired;
 mod forward;
 mod menus;
 mod outgoing;
+mod panel;
 mod preferences;
 mod quit;
 mod send;
@@ -27,8 +28,13 @@ use gpui_kit::{
 };
 
 use super::{
-    account::AccountDialog, drafts::drafts_page, inbox::Inbox, outbox::outbox_page,
-    reader::forget_opened, side_panel, start_page,
+    account::AccountDialog,
+    drafts::drafts_page,
+    folders::Tree,
+    inbox::{Inbox, Place},
+    outbox::outbox_page,
+    reader::forget_opened,
+    start_page,
 };
 use crate::{
     accounts::AccountBook,
@@ -77,9 +83,12 @@ pub(crate) enum Page {
 /// The main window.
 pub struct Shell {
     store: Store,
-    book: AccountBook,
-    page: Page,
-    inbox: Entity<Inbox>,
+    pub(super) book: AccountBook,
+    pub(super) page: Page,
+    pub(super) inbox: Entity<Inbox>,
+    /// The address whose drafts are shown, `None` for all.
+    pub(super) drafts_of: Option<AccountId>,
+    pub(super) tree: Tree,
     /// The menu of an address, while it is open.
     address_menu: Option<OpenMenu>,
     /// The dialog of an address, while it is open.
@@ -142,6 +151,8 @@ impl Shell {
             book,
             page: Page::Start,
             inbox,
+            drafts_of: None,
+            tree: Tree::new(cx),
             address_menu: None,
             dialog: None,
             settings,
@@ -201,38 +212,25 @@ impl Shell {
         cx.notify();
     }
 
-    pub(super) fn show_drafts(&mut self, cx: &mut Context<Self>) {
+    /// Shows the drafts of all addresses, or of one.
+    pub(super) fn show_drafts(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
         self.page = Page::Drafts;
+        self.drafts_of = only;
         self.writing.leave();
         self.reload_drafts(cx);
     }
 
     /// Shows the inbox of all addresses, or of one.
     pub(super) fn show_inbox(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
-        self.page = Page::Inbox;
-        self.writing.leave();
-        self.inbox.update(cx, |inbox, cx| inbox.show(only, cx));
-        cx.notify();
+        self.show_mails(only.map_or(Place::All, Place::Address), cx);
     }
 
-    fn side_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let inbox = self.inbox.read(cx);
-        let accounts = self.book.accounts().to_vec();
-        let only = inbox.only();
-        let unread = accounts.iter().map(|a| inbox.unread(a.id)).collect();
-        let shown = side_panel::Shown {
-            narrow: self.settings.sidebar_narrow,
-            accounts: &accounts,
-            known: self.book.broken().is_none(),
-            page: self.page,
-            only,
-            unread,
-            expired: self.book.expired().map(|a| a.id).collect(),
-            drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
-            outgoing: self.outbox.pending().count(),
-            composing: self.writing.composer().is_some(),
-        };
-        side_panel::side_panel(&shown, cx)
+    /// Shows the list of the mails at `place`.
+    pub(super) fn show_mails(&mut self, place: Place, cx: &mut Context<Self>) {
+        self.page = Page::Inbox;
+        self.writing.leave();
+        self.inbox.update(cx, |inbox, cx| inbox.show(place, cx));
+        cx.notify();
     }
 
     /// The page, below what has to be said on every page.
@@ -257,7 +255,14 @@ impl Shell {
             Page::Inbox => self.inbox.clone().into_any_element(),
             Page::Drafts => {
                 let drafts = self.writing.drafts.as_deref();
-                drafts_page(drafts, &self.writing.elsewhere, self.book.accounts(), cx)
+                let accounts = self.book.accounts();
+                drafts_page(
+                    drafts,
+                    &self.writing.elsewhere,
+                    accounts,
+                    self.drafts_of,
+                    cx,
+                )
             }
             Page::Outbox => {
                 let known = self.outbox.mails.is_some();
@@ -311,7 +316,7 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tabs = self.tabs(cx);
         let bar = title_bar(self.menu_titles(cx), tabs, cx);
         let question = self.discard_question(cx);
@@ -327,7 +332,7 @@ impl Render for Shell {
             .gap(px(8.))
             .px(px(8.))
             .pb(px(8.))
-            .child(self.side_panel(cx))
+            .child(self.side_panel(window, cx))
             .child(self.beside_panel(cx));
         let root = Self::actions(cx);
         let c = &theme::current(cx).colors;

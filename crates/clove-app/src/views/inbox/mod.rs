@@ -6,23 +6,21 @@ mod actions;
 mod date;
 mod keys;
 mod list;
+mod place;
+mod reading;
 mod states;
 
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use clove_core::mail::{Account, AccountId, Action, MessageKey};
-use clove_store::{ListedMail, MailStore};
-use clove_sync::SyncState;
+use clove_core::mail::{Account, AccountId, Action, FolderId, MessageKey};
+use clove_store::{Folder, ListedMail};
+use clove_sync::{SyncError, SyncState};
 use gpui_kit::{
     AppContext as _, Context, Entity, FocusHandle, ScrollStrategy, UniformListScrollHandle,
 };
 
 pub(crate) use date::{date_label, full_date, long_date};
+pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label};
 
 use super::reader::{Reader, Shown};
 use crate::{
@@ -30,23 +28,6 @@ use crate::{
     components::OpenMenu,
     services::Servers,
 };
-
-/// The least time between two reads, as a first sync has news for every mail.
-const PAUSE: Duration = Duration::from_millis(500);
-
-/// What was read from the database.
-struct Read {
-    mails: Vec<ListedMail>,
-    unread: HashMap<AccountId, usize>,
-}
-
-fn read(database: &Path) -> clove_store::Result<Read> {
-    let store = MailStore::open(database)?;
-    Ok(Read {
-        mails: store.inbox()?,
-        unread: store.unread()?.into_iter().collect(),
-    })
-}
 
 /// How far the reading is.
 enum Load {
@@ -58,19 +39,34 @@ enum Load {
     Failed,
 }
 
-/// The inbox of all addresses.
+/// What became of the look at an opened folder.
+enum Check {
+    /// It is under way.
+    Running,
+    /// It is done, and what it found is being read.
+    Landing,
+    /// It failed.
+    Failed(SyncError),
+}
+
+/// The list of mails: the inboxes, or one folder.
 pub(crate) struct Inbox {
     database: PathBuf,
     servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
     states: HashMap<AccountId, SyncState>,
     broken: Option<Broken>,
-    /// The address the list is narrowed to.
-    only: Option<AccountId>,
+    place: Place,
     load: Load,
     /// Which of the mails read are listed, by their place.
     listed: Vec<usize>,
     unread: HashMap<AccountId, usize>,
+    /// The folders of each address as last read.
+    folders: HashMap<AccountId, Vec<Folder>>,
+    folder_unread: HashMap<FolderId, usize>,
+    check: Option<Check>,
+    /// Counts the places that were shown, so that a late read of another is dropped.
+    turn: u64,
     selected: Option<MessageKey>,
     reading: bool,
     /// Something changed while reading.
@@ -109,7 +105,11 @@ impl Inbox {
             accounts: Vec::new(),
             states: HashMap::new(),
             broken: None,
-            only: None,
+            place: Place::All,
+            folders: HashMap::new(),
+            folder_unread: HashMap::new(),
+            check: None,
+            turn: 0,
             load: Load::Waiting,
             listed: Vec::new(),
             unread: HashMap::new(),
@@ -129,27 +129,74 @@ impl Inbox {
         self.states = states
             .filter_map(|account| Some((account.id, book.state(account.id)?)))
             .collect();
-        if self.only.is_some_and(|only| !self.knows(only)) {
-            self.only = None;
+        if self.place.account().is_some_and(|only| !self.knows(only)) {
+            self.show(Place::All, cx);
         }
         self.narrow(cx);
         self.refresh(cx);
         cx.notify();
     }
 
-    /// Lists the mails of one address, or of all.
-    pub(crate) fn show(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
-        if self.only != only {
-            self.only = only;
+    /// Lists what is at `place`. An opened folder is looked at, also when it is shown
+    /// already.
+    pub(crate) fn show(&mut self, place: Place, cx: &mut Context<Self>) {
+        if self.place != place {
+            let folder = |place: &Place| place.folder().map(|folder| folder.id);
+            let other_mails = folder(&self.place) != folder(&place);
+            self.place = place;
             self.selected = None;
+            self.check = None;
+            if other_mails {
+                self.load = Load::Waiting;
+                self.restart(cx);
+            }
             self.narrow(cx);
             self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        if !matches!(self.check, Some(Check::Running)) {
+            self.check_opened(cx);
         }
         cx.notify();
     }
 
+    pub(crate) fn place(&self) -> &Place {
+        &self.place
+    }
+
+    /// The address whose mails are listed.
     pub(crate) fn only(&self) -> Option<AccountId> {
-        self.only
+        self.place.account()
+    }
+
+    /// The folders of an address, none before its first sync.
+    pub(crate) fn folders(&self, account: AccountId) -> &[Folder] {
+        self.folders.get(&account).map_or(&[], Vec::as_slice)
+    }
+
+    /// How many mails of a folder are unread.
+    pub(crate) fn folder_unread(&self, folder: FolderId) -> usize {
+        self.folder_unread.get(&folder).copied().unwrap_or_default()
+    }
+
+    /// Goes back to the inbox of the address if the shown folder is gone, and takes over a
+    /// new name or use of it.
+    fn follow_folder(&mut self, cx: &mut Context<Self>) {
+        let Some(shown) = self.place.folder() else {
+            return;
+        };
+        let found = self
+            .folders(shown.account)
+            .iter()
+            .find(|f| f.id == shown.id);
+        let Some(found) = found else {
+            let account = shown.account;
+            self.show(Place::Address(account), cx);
+            return;
+        };
+        let role = found.role;
+        if let Place::Folder(shown) = &mut self.place {
+            shown.role = role;
+        }
     }
 
     /// How many mails of an address are unread.
@@ -170,7 +217,7 @@ impl Inbox {
             self.open_picked(cx);
             return;
         };
-        let wanted = |mail: &ListedMail| match self.only {
+        let wanted = |mail: &ListedMail| match self.place.account() {
             Some(only) => mail.account == only,
             None => self.knows(mail.account),
         };
@@ -193,59 +240,5 @@ impl Inbox {
             Some((key, account.clone()))
         });
         self.reader.update(cx, |reader, cx| reader.show(picked, cx));
-    }
-
-    /// Reads the mails anew, at once or right after the read that is under way.
-    fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.broken.is_some() {
-            return;
-        }
-        if self.reading {
-            self.stale = true;
-            return;
-        }
-        self.reading = true;
-        self.stale = false;
-        let (database, changes) = (self.database.clone(), self.changes);
-        cx.spawn(async move |inbox, cx| {
-            let found = cx.background_spawn(async move { read(&database) }).await;
-            // The window is closing if the inbox is gone; then there is nothing to do.
-            let taken = inbox.update(cx, |this, cx| {
-                if this.changes == changes {
-                    this.take(found, cx);
-                } else {
-                    this.stale = true;
-                }
-            });
-            if taken.is_err() {
-                return;
-            }
-            cx.background_executor().timer(PAUSE).await;
-            let _ = inbox.update(cx, |this, cx| {
-                this.reading = false;
-                if this.stale {
-                    this.refresh(cx);
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn take(&mut self, found: clove_store::Result<Read>, cx: &mut Context<Self>) {
-        match found {
-            Ok(found) => {
-                self.load = Load::Ready(found.mails.into());
-                self.unread = found.unread;
-            }
-            Err(error) => {
-                tracing::warn!(%error, "the mails cannot be read");
-                // What was read before stays on screen.
-                if !matches!(self.load, Load::Ready(_)) {
-                    self.load = Load::Failed;
-                }
-            }
-        }
-        self.narrow(cx);
-        cx.notify();
     }
 }

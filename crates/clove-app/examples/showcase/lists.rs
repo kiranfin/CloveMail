@@ -82,6 +82,7 @@ impl Showcase {
             .into_any_element(),
             entry("e-private", "start", c.addr_koralle, "Privat")
                 .count(3)
+                .fold(true, |_, _, _| {})
                 .into_any_element(),
             entry(
                 "e-bills",
@@ -89,7 +90,7 @@ impl Showcase {
                 c.addr_koralle,
                 t("Rechnungen", "Bills"),
             )
-            .indented(true)
+            .depth(1)
             .into_any_element(),
             entry("e-cursor", "cap", c.addr_blau, "Studium")
                 .listed(true)

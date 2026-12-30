@@ -253,3 +253,31 @@ async fn the_other_folders_are_read_beside_the_watched_inbox() {
         .await
         .expect("read in time");
 }
+
+#[tokio::test]
+async fn an_opened_folder_is_looked_at_without_waiting_for_the_next_round() {
+    let mut running = running(true, None, PASSWORD).await;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        server.folders.push(("", "Rechnungen".to_owned()));
+    }
+    running.until(mails(1)).await;
+    // The list first, then what is in the folders.
+    running.until(SyncState::FoldersChanged).await;
+    running.until(SyncState::FoldersChanged).await;
+    let store = running.scratch.store();
+    let folders = store.folders(running.account.id).unwrap();
+    let bills = folders.iter().find(|folder| folder.name == "Rechnungen");
+    let bills = bills.expect("listed").id;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        let new = vec![Mail::new(1, "Strom")];
+        server.boxes.insert("Rechnungen".to_owned(), new);
+    }
+
+    let answer = running.syncer.check_folder(running.account.id, bills);
+
+    let answer = time::timeout(FOR_A_TEST, answer).await.expect("in time");
+    assert_eq!(answer.expect("answered"), Ok(()));
+    assert_eq!(store.uids(bills).unwrap(), [1]);
+}

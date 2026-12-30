@@ -11,20 +11,22 @@ use super::{
     icon::{hint, icon},
     shown::shown,
 };
-use crate::theme;
+use crate::{
+    strings,
+    theme::{self, Palette},
+};
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 
-/// How much of the entry there is room for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Shape {
-    /// Icon and name.
-    Named,
-    /// The same, set in below the entry it belongs to.
-    Indented,
-    /// Only the icon.
-    Icon,
+/// How far each level below an address is set in, and the first one.
+const FIRST_LEVEL: f32 = 28.;
+const LEVEL: f32 = 16.;
+
+/// The button that shows what belongs below an entry.
+struct Fold {
+    open: bool,
+    on_toggle: ClickHandler,
 }
 
 /// An icon and a name, with the number of unread mails. In a folded panel the name is the
@@ -38,7 +40,11 @@ pub struct NavEntry {
     /// Something about it needs a look, in words.
     mark: Option<SharedString>,
     current: bool,
-    shape: Shape,
+    /// Only the icon.
+    narrow: bool,
+    /// How many levels it is set in below the entry it belongs to.
+    depth: u8,
+    fold: Option<Fold>,
     /// One entry of a list that is one stop of the keyboard, and whether the keys are on
     /// it.
     listed: Option<bool>,
@@ -61,7 +67,9 @@ impl NavEntry {
             count: None,
             mark: None,
             current: false,
-            shape: Shape::Named,
+            narrow: false,
+            depth: 0,
+            fold: None,
             listed: None,
             on_click: Box::new(on_click),
             on_menu: None,
@@ -109,20 +117,54 @@ impl NavEntry {
     /// Shows only the icon, for a folded panel.
     #[must_use]
     pub fn icon_only(mut self, icon_only: bool) -> Self {
-        if icon_only {
-            self.shape = Shape::Icon;
-        }
+        self.narrow = icon_only;
         self
     }
 
-    /// Sets the entry in, below the one it belongs to; a folded panel has none.
+    /// Sets the entry in by levels below the one it belongs to; a folded panel has none.
     #[must_use]
-    pub fn indented(mut self, indented: bool) -> Self {
-        if indented && self.shape == Shape::Named {
-            self.shape = Shape::Indented;
-        }
+    pub fn depth(mut self, depth: u8) -> Self {
+        self.depth = depth;
         self
     }
+
+    /// Adds the button at the end that shows or hides what belongs below; `on_toggle` does
+    /// it. A folded panel has none.
+    #[must_use]
+    pub fn fold(
+        mut self,
+        open: bool,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.fold = Some(Fold {
+            open,
+            on_toggle: Box::new(on_toggle),
+        });
+        self
+    }
+}
+
+/// The arrow of an entry with more below it. Its click is not one on the entry.
+fn arrow(id: ElementId, fold: Fold, c: &Palette) -> Button {
+    let (glyph, label) = if fold.open {
+        ("down", strings::HIDE_FOLDERS)
+    } else {
+        ("chevron", strings::SHOW_FOLDERS)
+    };
+    let on_toggle = fold.on_toggle;
+    let hover = c.control_hover;
+    Button::new((id, "fold"))
+        .focusable(false)
+        .accessibility_label(label)
+        .size(px(18.))
+        .flex_shrink_0()
+        .rounded(px(4.))
+        .hover(move |style| style.bg(hover))
+        .on_click(move |event, window, cx| {
+            cx.stop_propagation();
+            on_toggle(event, window, cx);
+        })
+        .child(icon(glyph, c.muted).size(px(13.)))
 }
 
 fn on_right_click(entry: Button, on_menu: MenuHandler) -> Button {
@@ -141,8 +183,11 @@ impl RenderOnce for NavEntry {
         let theme = theme::current(cx);
         let current = self.current;
         let (c, radius) = (theme.colors.clone(), theme.radii.row);
-        let narrow = self.shape == Shape::Icon;
-        let indented = self.shape == Shape::Indented;
+        let narrow = self.narrow;
+        let inset =
+            (!narrow && self.depth > 0).then(|| FIRST_LEVEL + LEVEL * f32::from(self.depth - 1));
+        let fold = self.fold.filter(|_| !narrow);
+        let fold = fold.map(|fold| arrow(self.id.clone(), fold, &c));
         let count = self.count.map(|count| count.to_string());
         let said = [Some(&self.label), self.mark.as_ref()];
         let mut said: Vec<&str> = said.into_iter().flatten().map(AsRef::as_ref).collect();
@@ -173,7 +218,7 @@ impl RenderOnce for NavEntry {
             .h(px(30.))
             .flex_shrink_0()
             .when(!narrow, |this| this.justify_start().gap(px(9.)).px(px(9.)))
-            .when(indented, |this| this.pl(px(28.)))
+            .when_some(inset, |this, inset| this.pl(px(inset)))
             .when_some(tip, |this, tip| this.tooltip(hint(tip)))
             .rounded(px(radius))
             .border_1()
@@ -191,6 +236,7 @@ impl RenderOnce for NavEntry {
                 this.child(div().flex_1().min_w_0().truncate().child(self.label))
                     .children(mark)
                     .children(count.map(|count| div().text_color(c.muted).child(count)))
+                    .children(fold)
             })
     }
 }

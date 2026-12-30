@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use clove_core::mail::{Account, MessageKey};
+use clove_core::mail::{Account, FolderRole, Mailbox, MessageKey};
 use clove_store::ListedMail;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use jiff::ZonedDateTime;
 
-use super::{Inbox, Load, date::date_label};
+use super::{Inbox, Load, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
         MailLines, MailRow, OpenMenu, PanelHeading, Scrolled, address_color, address_mark, panel,
@@ -42,8 +42,15 @@ impl Inbox {
     ) -> MailRow {
         let settings = &account.settings;
         let key = mail.key;
+        let sent = self.place.folder().and_then(|f| f.role) == Some(FolderRole::Sent);
+        let sender = if sent {
+            let to: Vec<_> = mail.to.iter().map(Mailbox::shown_as).collect();
+            format!("{}{}", strings::TO_PREFIX, to.join(", ")).into()
+        } else {
+            or(mail.from.shown_as(), strings::NO_SENDER)
+        };
         let lines = MailLines {
-            sender: or(mail.from.shown_as(), strings::NO_SENDER),
+            sender,
             subject: or(&mail.subject, strings::NO_SUBJECT),
             date: date_label(mail.received, now).into(),
             address: settings.name.clone().into(),
@@ -115,15 +122,23 @@ impl Inbox {
 
     fn heading(&self, cx: &Context<Self>) -> PanelHeading {
         let muted = theme::current(cx).colors.muted;
-        let only = self.accounts.iter().find(|a| Some(a.id) == self.only);
+        let only = self.place.account();
+        let only = self.accounts.iter().find(|a| Some(a.id) == only);
         let place = only.map_or_else(
             || strings::ALL_ADDRESSES.into(),
             |account| SharedString::from(account.settings.name.clone()),
         );
         let place = said(place).min_w_0().truncate().text_color(muted);
+        let (icon, title) = match self.place.folder() {
+            Some(folder) => (
+                folder_glyph(folder.role),
+                folder_label(folder.role, &folder.name),
+            ),
+            None => ("inbox", strings::INBOX.into()),
+        };
         PanelHeading {
-            icon: "inbox",
-            title: strings::INBOX.into(),
+            icon,
+            title,
             active: true,
             tools: vec![place.into_any_element()],
         }

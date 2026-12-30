@@ -1,6 +1,6 @@
 //! The list of the drafts: those written here, then those only the server has.
 
-use clove_core::mail::{Account, Mailbox};
+use clove_core::mail::{Account, AccountId, Mailbox};
 use clove_store::{ListedDraft, SavedDraft};
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
@@ -86,16 +86,23 @@ pub(super) fn drafts_page(
     drafts: Option<&[SavedDraft]>,
     elsewhere: &[ListedDraft],
     accounts: &[Account],
+    only: Option<AccountId>,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
-    let content = match drafts {
+    let wanted = |account: AccountId| only.is_none_or(|only| only == account);
+    let drafts: Option<Vec<&SavedDraft>> = drafts.map(|drafts| {
+        let drafts = drafts.iter();
+        drafts.filter(|saved| wanted(saved.draft.account)).collect()
+    });
+    let elsewhere: Vec<&ListedDraft> = elsewhere.iter().filter(|d| wanted(d.account)).collect();
+    let content = match drafts.as_deref() {
         None => notice(strings::DRAFTS_UNREADABLE, true, None, cx),
         Some([]) if elsewhere.is_empty() => notice(strings::NO_DRAFTS, false, None, cx),
         Some(drafts) => {
             let now = ZonedDateTime::now();
             let mut rows: Vec<_> = drafts
                 .iter()
-                .filter_map(|saved| {
+                .filter_map(|&saved| {
                     let account = accounts.iter().find(|a| a.id == saved.draft.account)?;
                     Some(row(saved, account, &now, cx))
                 })

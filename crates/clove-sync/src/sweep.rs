@@ -6,12 +6,12 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use clove_core::mail::{Account, AccountId, FolderRole, ServerFolder, folder_roles};
+use clove_core::mail::{Account, AccountId, FolderId, FolderRole, ServerFolder, folder_roles};
 use clove_store::{Folder, ListedFolder, MailStore};
 use tokio::time;
 
 use crate::{
-    ConnectError, Proof, Session, SyncError,
+    ConnectError, Proof, Session, SyncError, SyncState,
     pass::{RECENT, look},
     worker::Surroundings,
 };
@@ -37,9 +37,50 @@ async fn once(
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(surroundings.database())?;
     let mut session = surroundings.session(account, proof).await?;
+    take_list(&mut session, &mut store, account.id).await?;
+    // The names show before the contents of all of them are there.
+    surroundings.report(account.id, SyncState::FoldersChanged);
+    visit_all(&mut session, &mut store, account.id, now()).await?;
+    surroundings.report(account.id, SyncState::FoldersChanged);
+    if let Err(error) = session.logout().await {
+        tracing::info!(%error, "no goodbye from the server");
+    }
+    Ok(())
+}
+
+fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    let now = since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX));
-    sweep(&mut session, &mut store, account.id, now).await?;
+    since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// Takes over the server's list of folders.
+async fn take_list(
+    session: &mut Session,
+    store: &mut MailStore,
+    account: AccountId,
+) -> Result<(), SyncError> {
+    let there = session.folders().await?;
+    Ok(store.set_folders(account, &listed(there))?)
+}
+
+/// Looks at one folder that was opened, on a connection of its own.
+pub(crate) async fn check(
+    surroundings: Rc<Surroundings>,
+    account: Account,
+    proof: Proof,
+    folder: FolderId,
+) -> Result<(), SyncError> {
+    let mut store = MailStore::open(surroundings.database())?;
+    // One that is gone meanwhile has nothing to look at.
+    let Some(folder) = store.folder_by_id(account.id, folder)? else {
+        return Ok(());
+    };
+    let mut session = surroundings.session(&account, &proof).await?;
+    let refused = visit(&mut session, &mut store, &folder, now()).await?;
+    surroundings.report(account.id, SyncState::FoldersChanged);
+    if refused > 0 {
+        surroundings.report(account.id, SyncState::Refused(refused));
+    }
     if let Err(error) = session.logout().await {
         tracing::info!(%error, "no goodbye from the server");
     }
@@ -48,14 +89,23 @@ async fn once(
 
 /// Takes over the list of folders and reads those that changed. The inbox, the sent mails and
 /// the drafts are left to the watching, which looks at them far more often.
+#[cfg(test)]
 pub(crate) async fn sweep(
     session: &mut Session,
     store: &mut MailStore,
     account: AccountId,
     now: i64,
 ) -> Result<(), SyncError> {
-    let there = session.folders().await?;
-    store.set_folders(account, &listed(there))?;
+    take_list(session, store, account).await?;
+    visit_all(session, store, account, now).await
+}
+
+async fn visit_all(
+    session: &mut Session,
+    store: &mut MailStore,
+    account: AccountId,
+    now: i64,
+) -> Result<(), SyncError> {
     for folder in store.folders(account)? {
         let watched = matches!(
             folder.role,
@@ -65,7 +115,7 @@ pub(crate) async fn sweep(
             continue;
         }
         match visit(session, store, &folder, now).await {
-            Ok(()) => {}
+            Ok(_) => {}
             // A folder the server will not open must not stop the others.
             Err(SyncError::Connect(ConnectError::Refused)) => {
                 tracing::warn!(account = account.0, "a folder was not looked at");
@@ -95,21 +145,23 @@ fn listed(there: Vec<ServerFolder>) -> Vec<ListedFolder> {
     .collect()
 }
 
-/// Reads one folder, if the server says it is not as it was.
+/// Reads one folder, if the server says it is not as it was. Returns how many of the user's
+/// changes the server would not take.
 async fn visit(
     session: &mut Session,
     store: &mut MailStore,
     folder: &Folder,
     now: i64,
-) -> Result<(), SyncError> {
+) -> Result<usize, SyncError> {
     let status = session.status(&folder.name).await?;
     let waiting = !store.pending_actions(folder.id)?.is_empty();
     if !waiting && store.folder_status(folder.id)? == Some(status) {
-        return Ok(());
+        return Ok(0);
     }
-    look(session, store, folder, now - RECENT, &mut |_, _| {}).await?;
+    let found = look(session, store, folder, now - RECENT, &mut |_, _| {}).await?;
     // As it was before the look, so that what changed meanwhile is read the next time.
-    Ok(store.set_folder_status(folder.id, status)?)
+    store.set_folder_status(folder.id, status)?;
+    Ok(found.refused)
 }
 
 #[cfg(test)]

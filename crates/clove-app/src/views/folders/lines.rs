@@ -1,0 +1,195 @@
+//! One line for each address and, below an opened one, for each of its folders.
+
+use std::{
+    collections::HashSet,
+    hash::{DefaultHasher, Hash as _, Hasher as _},
+};
+
+use clove_core::mail::{Account, AccountId, FolderRole, TreeFolder, folder_rows};
+use clove_sync::SyncState;
+use gpui_kit::{Context, SharedString};
+
+use super::Shell;
+use crate::{
+    strings,
+    views::{
+        inbox::{FolderPlace, Place, folder_glyph, folder_label},
+        shell::Page,
+    },
+};
+
+/// Which line, the same after the next read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::views) enum RowKey {
+    Address(AccountId),
+    Folder(AccountId, String),
+    /// What stands in place of the folders of an address.
+    Note(AccountId),
+}
+
+/// What a click or Enter on a line leads to.
+#[derive(Clone)]
+pub(in crate::views) enum Target {
+    Address(AccountId),
+    Folder(FolderPlace),
+    Drafts(AccountId),
+    /// A level that only holds folders.
+    Toggle,
+    Nothing,
+}
+
+/// What a line shows besides its words.
+#[derive(Clone)]
+pub(super) enum Sign {
+    /// The mark of an address, with whether its login expired.
+    Address(Account, bool),
+    Folder(&'static str),
+    None,
+}
+
+/// One line.
+#[derive(Clone)]
+pub(in crate::views) struct Line {
+    pub(super) key: RowKey,
+    /// Tells the entries apart: of the address or folder, or one made from the path of a
+    /// level that is no folder.
+    pub(super) number: u64,
+    pub(super) target: Target,
+    pub(super) sign: Sign,
+    pub(super) label: SharedString,
+    pub(super) count: usize,
+    pub(super) depth: u8,
+    /// Whether what is below shows, `None` if there is nothing below.
+    pub(super) open: Option<bool>,
+    pub(super) current: bool,
+}
+
+impl Shell {
+    /// The lines of the list, without folders in a folded panel.
+    pub(in crate::views) fn lines(&self, narrow: bool, cx: &Context<Self>) -> Vec<Line> {
+        let mut lines = Vec::new();
+        for account in self.book.accounts() {
+            let open = self.tree.open_addresses.contains(&account.id) && !narrow;
+            lines.push(self.address_line(account, open, cx));
+            if open {
+                self.folder_lines(account.id, &mut lines, cx);
+            }
+        }
+        lines
+    }
+
+    fn address_line(&self, account: &Account, open: bool, cx: &Context<Self>) -> Line {
+        let id = account.id;
+        let expired = self.book.expired().any(|a| a.id == id);
+        Line {
+            key: RowKey::Address(id),
+            number: number(id.0),
+            target: Target::Address(id),
+            sign: Sign::Address(account.clone(), expired),
+            label: account.settings.name.clone().into(),
+            count: self.inbox.read(cx).unread(id),
+            depth: 0,
+            open: Some(open),
+            // Opened, the inbox below it is the one that is marked.
+            current: !open && self.lists(&Place::Address(id), cx),
+        }
+    }
+
+    fn folder_lines(&self, account: AccountId, lines: &mut Vec<Line>, cx: &Context<Self>) {
+        let inbox = self.inbox.read(cx);
+        let folders = inbox.folders(account);
+        if folders.is_empty() {
+            lines.push(self.note_line(account));
+            return;
+        }
+        let tree: Vec<TreeFolder> = folders
+            .iter()
+            .map(|folder| TreeFolder {
+                id: folder.id,
+                name: folder.name.clone(),
+                delimiter: folder.delimiter.clone(),
+                role: folder.role,
+                selectable: folder.selectable,
+                unread: inbox.folder_unread(folder.id),
+            })
+            .collect();
+        let open = self.tree.open_folders.iter();
+        let open = open.filter(|(of, _)| *of == account);
+        let open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
+        for row in folder_rows(&tree, &open) {
+            let drafts = row.role == Some(FolderRole::Drafts);
+            let place = row.id.map(|id| FolderPlace {
+                account,
+                id,
+                role: row.role,
+                name: row.label.clone(),
+            });
+            let (target, current) = match (row.role, place) {
+                (Some(FolderRole::Inbox), _) => (
+                    Target::Address(account),
+                    self.lists(&Place::Address(account), cx),
+                ),
+                (Some(FolderRole::Drafts), _) => {
+                    (Target::Drafts(account), self.shows_drafts(account))
+                }
+                (_, Some(place)) => {
+                    let current = self.lists(&Place::Folder(place.clone()), cx);
+                    (Target::Folder(place), current)
+                }
+                (_, None) => (Target::Toggle, false),
+            };
+            lines.push(Line {
+                number: row
+                    .id
+                    .map_or_else(|| level_number(account, &row.path), |id| number(id.0)),
+                key: RowKey::Folder(account, row.path),
+                target,
+                sign: Sign::Folder(folder_glyph(row.role)),
+                label: folder_label(row.role, &row.label),
+                count: if drafts {
+                    self.drafts_of_account(account)
+                } else {
+                    row.unread
+                },
+                depth: row.depth + 1,
+                open: row.open,
+                current,
+            });
+        }
+    }
+
+    /// What stands below an address that has no folders yet.
+    fn note_line(&self, account: AccountId) -> Line {
+        let label = match self.book.state(account) {
+            Some(SyncState::Failed(_)) => strings::FOLDERS_FAILED,
+            Some(SyncState::UpToDate { .. } | SyncState::Refused(_)) => strings::NO_FOLDERS,
+            _ => strings::FOLDERS_LOADING,
+        };
+        Line {
+            key: RowKey::Note(account),
+            number: number(account.0),
+            target: Target::Nothing,
+            sign: Sign::None,
+            label: label.into(),
+            count: 0,
+            depth: 1,
+            open: None,
+            current: false,
+        }
+    }
+
+    fn shows_drafts(&self, account: AccountId) -> bool {
+        !self.composing() && self.page == Page::Drafts && self.drafts_of == Some(account)
+    }
+}
+
+fn number(id: i64) -> u64 {
+    u64::try_from(id).unwrap_or_default()
+}
+
+/// Far from the numbers of the folders, which count up from one.
+fn level_number(account: AccountId, path: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (account.0, path).hash(&mut hasher);
+    hasher.finish() | 1 << 63
+}

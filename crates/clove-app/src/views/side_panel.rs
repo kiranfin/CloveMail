@@ -1,7 +1,6 @@
-//! The panel on the left: the start page, the bundled inbox and the addresses, later with
-//! their folders.
+//! The panel on the left: the start page, the bundled inbox and the addresses with their
+//! folders.
 
-use clove_core::mail::{Account, AccountId};
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
@@ -9,7 +8,7 @@ use gpui_kit::{
 
 use super::{Shell, ToggleSidebar, shell::Page};
 use crate::{
-    components::{IconButton, NavEntry, address_mark, icon, said},
+    components::{IconButton, NavEntry, icon, said},
     strings, theme,
 };
 
@@ -18,41 +17,32 @@ const WIDE: f32 = 196.;
 const NARROW: f32 = 42.;
 
 /// What the panel shows.
-pub(super) struct Shown<'a> {
+pub(super) struct Shown {
     /// Folded to icons.
     pub(super) narrow: bool,
-    pub(super) accounts: &'a [Account],
+    /// Whether there is no address.
+    pub(super) none: bool,
     /// False while the addresses cannot be read; the panel then neither offers to add one
     /// nor says that there is none.
     pub(super) known: bool,
     pub(super) page: Page,
-    /// The address the inbox is narrowed to.
-    pub(super) only: Option<AccountId>,
-    /// How many mails of each address are unread, in the order of the accounts.
-    pub(super) unread: Vec<usize>,
-    /// The addresses whose login expired.
-    pub(super) expired: Vec<AccountId>,
+    /// The page whose entry here is what is on screen. `None` while a mail is written, or
+    /// while the page is narrowed to something of the list below.
+    pub(super) current: Option<Page>,
+    /// How many mails of all inboxes are unread.
+    pub(super) unread: usize,
     /// How many drafts there are.
     pub(super) drafts: usize,
     /// How many mails have not gone out.
     pub(super) outgoing: usize,
-    /// Whether a mail is written where the page would be.
-    pub(super) composing: bool,
+    /// The addresses with their folders.
+    pub(super) list: AnyElement,
 }
 
-pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyElement {
+pub(super) fn side_panel(shown: Shown, cx: &mut Context<Shell>) -> AnyElement {
     let (narrow, known) = (shown.narrow, shown.known);
-    let pages = pages(shown, cx);
-    let entries = shown.accounts.iter().zip(&shown.unread);
-    let entries = entries.map(|(account, &unread)| {
-        let current = shows(shown, Page::Inbox) && shown.only == Some(account.id);
-        let expired = shown.expired.contains(&account.id);
-        let mark = expired.then_some(strings::EXPIRED_MARK);
-        let entry = entry(account, narrow, cx).count(unread).mark(mark);
-        entry.current(current)
-    });
-    let entries: Vec<_> = entries.collect();
-    let none = (!narrow && known && shown.accounts.is_empty()).then(|| {
+    let pages = pages(&shown, cx);
+    let none = (!narrow && known && shown.none).then(|| {
         let muted = theme::current(cx).colors.muted;
         said(strings::NO_ADDRESS)
             .id("no-address")
@@ -66,24 +56,25 @@ pub(super) fn side_panel(shown: &Shown<'_>, cx: &mut Context<Shell>) -> AnyEleme
         .test_support()
         .w(px(if narrow { NARROW } else { WIDE }))
         .flex_shrink_0()
+        .min_h_0()
         .flex()
         .flex_col()
         .gap(px(2.))
         .children(pages)
         .child(heading(narrow, known, cx))
-        .children(entries)
         .children(none)
+        .child(shown.list)
         .into_any_element()
 }
 
 /// Whether `page` is what is on screen.
-fn shows(shown: &Shown<'_>, page: Page) -> bool {
-    !shown.composing && shown.page == page
+fn shows(shown: &Shown, page: Page) -> bool {
+    shown.current == Some(page)
 }
 
 /// The entries above the addresses: the start page, the inbox of all of them, and the drafts
 /// while there are any.
-fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
+fn pages(shown: &Shown, cx: &mut Context<Shell>) -> Vec<NavEntry> {
     let text = theme::current(cx).colors.text;
     let start = NavEntry::new(
         "nav-start",
@@ -100,8 +91,8 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
         cx.listener(|this: &mut Shell, _, _, cx| this.show_inbox(None, cx)),
     )
     .icon_only(shown.narrow)
-    .count(shown.unread.iter().sum())
-    .current(shows(shown, Page::Inbox) && shown.only.is_none());
+    .count(shown.unread)
+    .current(shows(shown, Page::Inbox));
     let mut pages = vec![start, inbox];
     // The page stays reachable while it is on screen, also when the last draft is gone.
     if shown.drafts > 0 || shown.page == Page::Drafts {
@@ -109,7 +100,7 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
             "nav-drafts",
             icon("compose", text),
             strings::DRAFTS,
-            cx.listener(|this: &mut Shell, _, _, cx| this.show_drafts(cx)),
+            cx.listener(|this: &mut Shell, _, _, cx| this.show_drafts(None, cx)),
         )
         .icon_only(shown.narrow)
         .count(shown.drafts)
@@ -129,24 +120,6 @@ fn pages(shown: &Shown<'_>, cx: &mut Context<Shell>) -> Vec<NavEntry> {
         pages.push(outbox);
     }
     pages
-}
-
-/// The entry of an address, which narrows the inbox to it. The right button opens its menu.
-fn entry(account: &Account, narrow: bool, cx: &mut Context<Shell>) -> NavEntry {
-    let id = account.id;
-    let settings = &account.settings;
-    let mark = address_mark(settings.symbol, settings.color, cx);
-    let show = cx.listener(move |this: &mut Shell, _, _, cx| this.show_inbox(Some(id), cx));
-    let shell = cx.entity().downgrade();
-    let number = u64::try_from(id.0).unwrap_or_default();
-    NavEntry::new(("address", number), mark, settings.name.clone(), show)
-        .icon_only(narrow)
-        .on_menu(move |position, window, cx| {
-            // The window is closing if the shell is gone; then there is nothing to do.
-            let _ = shell.update(cx, |this, cx| {
-                this.open_address_menu(id, position, window, cx);
-            });
-        })
 }
 
 /// The word "addresses" with the buttons to add one and to fold the panel.

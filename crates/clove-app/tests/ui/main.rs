@@ -11,6 +11,7 @@ mod answer;
 mod attachments;
 mod compose;
 mod expired;
+mod folders;
 mod inbox;
 mod mail;
 mod microsoft;

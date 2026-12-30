@@ -45,14 +45,16 @@ impl Shell {
         let why = picked.is_none().then(|| strings::PICK_FIRST.into());
         let act = |id, glyph, label: strings::Text, action| {
             let inbox = self.inbox.clone();
+            let barred = self.inbox.read(cx).place().forbids(action);
+            let why = barred.map(Into::into).or_else(|| why.clone());
             ToolButton::new(id, glyph, label, move |_, window, cx| {
                 inbox.update(cx, |inbox, cx| {
                     inbox.act(action, cx);
                     inbox.take_keys(window, cx);
                 });
             })
-            .enabled(picked.is_some())
-            .why(why.clone())
+            .enabled(picked.is_some() && barred.is_none())
+            .why(why)
         };
         let archive = act("tool-archive", "archive", strings::ARCHIVE, Action::Archive)
             .keys(Some(strings::ARCHIVE_KEY.into()));

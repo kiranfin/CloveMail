@@ -3,10 +3,13 @@
 
 use std::fmt;
 
-use clove_core::mail::{AccountId, FolderRole, Mailbox, MessageKey};
+use clove_core::mail::{AccountId, FolderId, FolderRole, Mailbox, MessageKey};
 use rusqlite::Row;
 
-use crate::{MailStore, Result, rows::role_number};
+use crate::{
+    MailStore, Result,
+    rows::{role_number, split},
+};
 
 /// One row of the inbox.
 #[derive(Clone, PartialEq, Eq)]
@@ -23,6 +26,8 @@ pub struct ListedMail {
     pub received: i64,
     /// It was read.
     pub seen: bool,
+    /// Who it went to, only for the sent folder, whose sender is always the user.
+    pub to: Vec<Mailbox>,
 }
 
 impl fmt::Debug for ListedMail {
@@ -44,6 +49,7 @@ pub(crate) fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
         subject: row.get(4)?,
         received: row.get(5)?,
         seen: row.get(6)?,
+        to: Vec::new(),
     })
 }
 
@@ -63,5 +69,75 @@ impl MailStore {
         )?;
         let found = query.query_map([role_number(FolderRole::Inbox)], listed)?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The mails of one folder, the newest first.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn folder_mails(&self, folder: FolderId) -> Result<Vec<ListedMail>> {
+        let mut query = self.db.prepare(
+            "SELECT messages.id, folders.account, sender_name, sender_address, subject,
+                    received, seen, iif(folders.role = ?2, recipients, '')
+             FROM messages JOIN folders ON folders.id = messages.folder
+             WHERE folders.id = ?1
+             ORDER BY received DESC, messages.id DESC",
+        )?;
+        let sent = role_number(FolderRole::Sent);
+        let found = query.query_map([folder.0, i64::from(sent)], |row| {
+            let recipients: String = row.get(7)?;
+            Ok(ListedMail {
+                to: split(&recipients),
+                ..listed(row)?
+            })
+        })?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How many mails of each folder are unread. Folders without any are left out.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn folder_unread(&self) -> Result<Vec<(FolderId, usize)>> {
+        let mut query = self
+            .db
+            .prepare("SELECT folder, count(*) FROM messages WHERE NOT seen GROUP BY folder")?;
+        let found = query.query_map([], |row| {
+            let count: i64 = row.get(1)?;
+            Ok((
+                FolderId(row.get(0)?),
+                usize::try_from(count).unwrap_or_default(),
+            ))
+        })?;
+        Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Scratch, envelope, inbox, save};
+
+    #[test]
+    fn a_folder_lists_its_own_mails_and_the_sent_one_says_to_whom() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (account, inbox) = inbox(&mut store);
+        let sent = store.folder(account, FolderRole::Sent, "Sent").unwrap().id;
+        let mut out = envelope(2, "out");
+        out.envelope.to = vec![Mailbox::new("Anna", "anna@example.org")];
+        save(&mut store, inbox, &envelope(1, "in"));
+        save(&mut store, sent, &out);
+
+        let found = store.folder_mails(sent).unwrap();
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].to[0].shown_as(), "Anna");
+        assert_eq!(store.folder_mails(inbox).unwrap()[0].to, []);
+        let mut unread = store.folder_unread().unwrap();
+        unread.sort_by_key(|(folder, _)| folder.0);
+        assert_eq!(unread, [(inbox, 1), (sent, 1)]);
     }
 }

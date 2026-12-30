@@ -7,7 +7,14 @@ a copy of before kept beside it (database version 9).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other
-  folders, such as "All Mail" of Gmail, are left out. They do not show in the app yet.
+  folders, such as "All Mail" of Gmail, are left out.
+- Each address in the side panel opens to its folders, with their unread mails: inbox, drafts,
+  sent, archive, spam and trash first, then your own as a tree. A click shows the mails of a
+  folder, and the drafts folder shows the drafts of that address. The list is walked with the
+  arrow keys, and only the folders on screen are drawn.
+- A folder that is opened is looked at right away, and so is one where you changed something.
+  The sent folder lists whom each mail went to. In the archive and the trash, the action that
+  would move a mail where it already is stays off.
 - The inbox is still watched live. The other folders are looked through every 15 minutes on a
   connection of their own, and only those that changed are read. Servers with `CONDSTORE` send
   only the flags that changed.

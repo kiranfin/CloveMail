@@ -3,6 +3,7 @@
 mod account;
 mod composer;
 mod drafts;
+mod folders;
 mod inbox;
 mod outbox;
 mod reader;

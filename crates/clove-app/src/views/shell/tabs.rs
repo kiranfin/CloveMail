@@ -1,5 +1,6 @@
 //! The tabs of the open drafts in the title bar.
 
+use clove_core::mail::AccountId;
 use gpui_kit::{AnyElement, Context};
 
 use super::{Shell, compose::Tab};
@@ -9,6 +10,19 @@ use crate::{
 };
 
 impl Shell {
+    /// Whether a mail is written where the page would be.
+    pub(in crate::views) fn composing(&self) -> bool {
+        self.writing.composer().is_some()
+    }
+
+    /// How many drafts an address has, here and only on its server.
+    pub(in crate::views) fn drafts_of_account(&self, account: AccountId) -> usize {
+        let written = self.writing.drafts.iter().flatten();
+        let written = written.filter(|saved| saved.draft.account == account);
+        let elsewhere = self.writing.elsewhere.iter();
+        written.count() + elsewhere.filter(|d| d.account == account).count()
+    }
+
     /// The tabs of the title bar, if any mail is open.
     pub(super) fn tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.writing.tabs.is_empty() {

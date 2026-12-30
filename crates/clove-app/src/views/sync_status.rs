@@ -21,7 +21,8 @@ fn failed(error: SyncError) -> String {
 /// The state of one address in a few words, `None` before anything was heard of it.
 pub(super) fn sync_status(state: Option<SyncState>) -> String {
     match state {
-        None => strings::WAITING.into(),
+        // The book never keeps news about folders.
+        None | Some(SyncState::FoldersChanged) => strings::WAITING.into(),
         Some(SyncState::Connecting) => strings::CONNECTING.into(),
         Some(SyncState::Fetching { done, total }) => {
             format!("{}, {done} {} {total}", strings::FETCHING, strings::OF)

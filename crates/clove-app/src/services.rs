@@ -9,7 +9,7 @@ use std::{
 
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey, Server, SignIn},
+    mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
 };
 use clove_sync::{
     ConnectError, Connector, Events, Fetched, FetchedFiles, Loaded, LoginError, PendingLogin,
@@ -111,6 +111,9 @@ pub trait Servers: Send + Sync {
 
     /// Says that changes wait in the database for the server of an account.
     fn push(&self, account: AccountId);
+
+    /// Looks at one folder of a watched account now.
+    fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded;
 
     /// Fetches the files in some parts of a mail.
     fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles;
@@ -266,6 +269,10 @@ impl Servers for Live {
 
     fn push(&self, account: AccountId) {
         self.syncer.push(account);
+    }
+
+    fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded {
+        self.syncer.check_folder(account, folder)
     }
 
     fn files(&self, account: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {

@@ -3,6 +3,7 @@
 mod account;
 mod actions;
 mod compose;
+mod folders;
 mod inbox;
 mod microsoft;
 mod reader;
@@ -13,6 +14,7 @@ mod text;
 pub use account::*;
 pub use actions::*;
 pub use compose::*;
+pub use folders::*;
 pub use inbox::*;
 pub use microsoft::*;
 pub use reader::*;

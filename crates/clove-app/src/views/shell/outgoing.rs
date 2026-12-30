@@ -269,7 +269,7 @@ impl Shell {
             .small()
             .on_click(cx.listener(|this: &mut Self, _, _, cx| {
                 this.outbox.recovered = false;
-                this.show_drafts(cx);
+                this.show_drafts(None, cx);
             }));
         let show = Some(show.into_any_element());
         Some(toast("recovered", strings::BACK_IN_DRAFTS, show, cx))

@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Mutex};
 use clove_app::services::Servers;
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, AccountSettings, MessageKey, Server, SignIn},
+    mail::{Account, AccountId, AccountSettings, FolderId, MessageKey, Server, SignIn},
 };
 use clove_sync::{
     ConnectError, DraftUpload, EventSender, Events, Fetched, FetchedFiles, Loaded, LoginError,
@@ -24,6 +24,8 @@ pub struct Asked {
 }
 
 type Delivery = Box<dyn Fn(MessageKey) + Send>;
+
+type CheckAnswer = tokio::sync::oneshot::Sender<Result<(), SyncError>>;
 
 type LoginAnswer = tokio::sync::oneshot::Sender<Result<Tokens, LoginError>>;
 
@@ -55,6 +57,13 @@ pub struct FakeServers {
     pub load_fails: Mutex<Option<SyncError>>,
     /// What puts the content into the database, as the sync would.
     pub delivers: Mutex<Option<Delivery>>,
+    /// Each folder that was to be looked at, by account and folder.
+    pub checked: Mutex<Vec<(i64, i64)>>,
+    /// Why that fails, if it shall.
+    pub check_fails: Mutex<Option<SyncError>>,
+    /// Whether the answer is kept back, in `held_check`.
+    pub hold_check: Mutex<bool>,
+    pub held_check: Mutex<Option<CheckAnswer>>,
     /// Each time an account was told that changes wait.
     pub pushed: Mutex<Vec<i64>>,
     /// Each file that was asked for, by mail and part.
@@ -218,6 +227,19 @@ impl Servers for FakeServers {
 
     fn push(&self, account: AccountId) {
         self.pushed.lock().unwrap().push(account.0);
+    }
+
+    fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded {
+        self.checked.lock().unwrap().push((account.0, folder.0));
+        let (done, answer) = tokio::sync::oneshot::channel();
+        if *self.hold_check.lock().unwrap() {
+            *self.held_check.lock().unwrap() = Some(done);
+        } else {
+            let outcome = *self.check_fails.lock().unwrap();
+            // Nobody waits after a change.
+            let _ = done.send(outcome.map_or(Ok(()), Err));
+        }
+        answer
     }
 
     fn files(&self, _: AccountId, key: MessageKey, parts: Vec<u32>) -> FetchedFiles {

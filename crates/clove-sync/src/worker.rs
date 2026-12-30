@@ -13,7 +13,7 @@ use std::{
 
 use clove_core::{
     compose::DraftId,
-    mail::{Account, AccountId, MessageKey},
+    mail::{Account, AccountId, FolderId, MessageKey},
 };
 use clove_store::MailStore;
 use tokio::{
@@ -32,6 +32,7 @@ use crate::{
     load,
     send::{DraftUpload, Senders, file, post},
     slots::Slots,
+    sweep,
 };
 
 /// What the sync of an account is doing.
@@ -56,6 +57,9 @@ pub enum SyncState {
     Refused(usize),
     /// It stopped. Except after a rejected login it tries again by itself.
     Failed(SyncError),
+    /// The folders or what is in one of them changed. It says nothing about the inbox, so
+    /// it does not replace what was said before.
+    FoldersChanged,
 }
 
 /// News about one account.
@@ -127,6 +131,7 @@ enum Order {
         MessageKey,
         oneshot::Sender<Result<Vec<u8>, SyncError>>,
     ),
+    Folder(AccountId, FolderId, oneshot::Sender<Result<(), SyncError>>),
     Push(AccountId),
     Send,
     Upload(DraftId, oneshot::Sender<Result<DraftUpload, SyncError>>),
@@ -233,6 +238,15 @@ impl Syncer {
         answer
     }
 
+    /// Looks at one folder now: what waits for it is sent, and what is new there is
+    /// loaded. For a folder that is opened, as only the inbox is watched.
+    #[must_use]
+    pub fn check_folder(&self, account: AccountId, folder: FolderId) -> Loaded {
+        let (done, answer) = oneshot::channel();
+        self.order(Order::Folder(account, folder, done));
+        answer
+    }
+
     /// Says that changes wait in the database for the server of an account.
     pub fn push(&self, account: AccountId) {
         self.order(Order::Push(account));
@@ -307,6 +321,12 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
                 let around = Rc::clone(&surroundings);
                 load::beside(watched.get(&id), done, |account, proof| {
                     load::whole(around, account, proof, key)
+                });
+            }
+            Order::Folder(id, folder, done) => {
+                let around = Rc::clone(&surroundings);
+                load::beside(watched.get(&id), done, |account, proof| {
+                    sweep::check(around, account, proof, folder)
                 });
             }
             // A change made before the watching started is sent by its first look.

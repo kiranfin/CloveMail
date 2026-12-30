@@ -166,7 +166,8 @@ impl AccountBook {
     /// Takes in news of the sync.
     pub fn note(&mut self, event: SyncEvent) {
         // News about an account that was just removed may still be on their way.
-        if self.accounts.iter().any(|a| a.id == event.account) {
+        let known = self.accounts.iter().any(|a| a.id == event.account);
+        if known && event.state != SyncState::FoldersChanged {
             self.states.insert(event.account, event.state);
         }
     }

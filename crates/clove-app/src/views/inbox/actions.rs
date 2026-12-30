@@ -50,7 +50,7 @@ impl Inbox {
         let Some(mail) = self.mail(key) else {
             return;
         };
-        if action == Action::SetSeen(mail.seen) {
+        if action == Action::SetSeen(mail.seen) || self.place.forbids(action).is_some() {
             return;
         }
         let account = mail.account;
@@ -63,6 +63,10 @@ impl Inbox {
         }
         self.not_saved = false;
         self.servers.push(account);
+        // The watching sends what waits for the inbox, sent mails and drafts only.
+        if let Some(folder) = self.place.folder().filter(|folder| folder.unwatched()) {
+            drop(self.servers.check_folder(account, folder.id));
+        }
         self.changes += 1;
         match action {
             Action::SetSeen(seen) => self.mark(key, seen),
@@ -82,7 +86,10 @@ impl Inbox {
             return;
         };
         mail.seen = seen;
-        let count = self.unread.entry(mail.account).or_default();
+        let count = match self.place.folder() {
+            Some(folder) => self.folder_unread.entry(folder.id).or_default(),
+            None => self.unread.entry(mail.account).or_default(),
+        };
         *count = if seen {
             count.saturating_sub(1)
         } else {
@@ -137,12 +144,17 @@ impl Inbox {
         } else {
             strings::MARK_READ
         };
-        let lines = vec![
+        let mut lines = vec![
             item(mark, strings::SEEN_KEY, Action::SetSeen(!seen)),
             MenuLine::Separator,
-            item(strings::ARCHIVE, strings::ARCHIVE_KEY, Action::Archive),
-            item(strings::DELETE, strings::DELETE_KEY.get(), Action::Trash),
         ];
+        let moves = [
+            (strings::ARCHIVE, strings::ARCHIVE_KEY, Action::Archive),
+            (strings::DELETE, strings::DELETE_KEY.get(), Action::Trash),
+        ];
+        let moves = moves.into_iter();
+        let moves = moves.filter(|&(_, _, action)| self.place.forbids(action).is_none());
+        lines.extend(moves.map(|(label, keys, action)| item(label, keys, action)));
         // The keyboard goes back to the list, so that the menu returns it there.
         self.focus.focus(window, cx);
         let closed = |this: &mut Self, cx: &mut Context<Self>| {

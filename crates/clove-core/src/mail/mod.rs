@@ -10,6 +10,7 @@ mod file_kind;
 mod file_name;
 mod file_size;
 mod folder_name;
+mod folder_tree;
 mod folders;
 mod message;
 mod preset;
@@ -26,6 +27,7 @@ pub use file_kind::{media_type_of, opens_safely};
 pub use file_name::safe_file_name;
 pub use file_size::file_size;
 pub use folder_name::{decode_folder_name, encode_folder_name};
+pub use folder_tree::{FolderRow, TreeFolder, folder_rows};
 pub(crate) use folders::usual_folder_names;
 pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
 pub use message::{
