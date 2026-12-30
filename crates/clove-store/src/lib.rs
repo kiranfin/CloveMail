@@ -12,6 +12,7 @@ mod filing;
 mod folder_status;
 mod folder_uses;
 mod folders;
+mod importance;
 mod index;
 mod leaving;
 mod list;

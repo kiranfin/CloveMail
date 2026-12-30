@@ -8,6 +8,10 @@ Not released yet.
   answer to yours, a known sender, a deadline or a question to you, and keeps the reasons.
 - Dates and deadlines are read in German and English, from the day the mail was sent.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
+- Every mail is judged in the background and the result is kept with it, again after a star,
+  an answer, the content, the spam filter, your addresses or the rules themselves change it.
+  A database of 0.5.0 is upgraded (database version 14). Mails saved before do not say whether
+  they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0
 

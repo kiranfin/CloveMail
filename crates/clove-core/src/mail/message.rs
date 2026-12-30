@@ -107,6 +107,10 @@ pub struct Envelope {
     pub list: Option<String>,
     /// What the provider found when it checked the sender.
     pub checks: Checks,
+    /// It offers to unsubscribe, as newsletters do without a mailing list.
+    pub bulk: bool,
+    /// The sender marked it as urgent.
+    pub urgent: bool,
     /// When the server received it, in seconds since 1970. The date the sender writes can
     /// say anything.
     pub received: i64,

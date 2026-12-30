@@ -1,6 +1,6 @@
 //! What happens to a mail that is new in an inbox, after it is stored. The order is written
-//! down here and nowhere else: the spam check comes first, then the rules, then importance
-//! and notification (0.6.0).
+//! down here and nowhere else: the spam check comes first, then the rules, then importance,
+//! and later the notification (0.6.0).
 
 use clove_core::{
     mail::{AccountId, FolderId, Message},
@@ -8,6 +8,7 @@ use clove_core::{
     rules::{Condition, Facts, Rule, evaluate},
 };
 use clove_store::{Folder, MailStore, Waiting};
+use jiff::tz::TimeZone;
 
 use crate::{ConnectError, Session, SyncError, push::push, read};
 
@@ -110,6 +111,7 @@ pub(crate) async fn arrive(
     }
     let rules = Rules::read(store, account)?;
     let judging = store.spam_ready()?;
+    let zone = TimeZone::system();
     for one in waiting {
         let needed = rules.need_content();
         let there = (needed || judging) && have_content(session, store, one).await?;
@@ -129,6 +131,8 @@ pub(crate) async fn arrive(
         if let Some(mail) = store.message(one.key)? {
             arrived.moved += usize::from(rules.run(store, &mail, now)?);
         }
+        // At once, without waiting for the look at what is left to judge.
+        store.judge_importance(one.key, &zone)?;
     }
     if !store.pending_actions(inbox.id)?.is_empty() {
         session.open(&inbox.name, true).await?;

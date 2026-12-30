@@ -57,8 +57,24 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
         subject: clean_subject(message.subject().unwrap_or_default()),
         list: list_id(&message),
         checks: checks(&message),
+        bulk: message.headers().get("List-Unsubscribe").is_some(),
+        urgent: urgent(&message),
         ..known
     }
+}
+
+/// Whether one of the headers for it says that the mail is urgent.
+fn urgent(message: &Message<'_>) -> bool {
+    let says = |name: &str, marks: &[&str]| {
+        let header = message.headers().get(name);
+        let raw = header.map_or(&[][..], |header| header.raw_value());
+        let value = String::from_utf8_lossy(raw);
+        let value = value.trim().to_ascii_lowercase();
+        marks.iter().any(|mark| value.starts_with(mark))
+    };
+    says("X-Priority", &["1", "2"])
+        || says("Importance", &["high"])
+        || says("Priority", &["urgent"])
 }
 
 /// The name a mailing list gives itself in `List-Id`, without the words around it.
@@ -234,6 +250,22 @@ mod tests {
         assert_eq!(envelope.message_id.as_deref(), Some("two@example.org"));
         assert_eq!(envelope.in_reply_to.as_deref(), Some("one@example.org"));
         assert_eq!((envelope.received, envelope.size), (7, 100));
+    }
+
+    #[test]
+    fn newsletters_and_urgent_mails_say_so_in_their_header() {
+        let news = envelope(b"List-Unsubscribe: <mailto:off@example.org>\r\n\r\n", 0, 0);
+        assert!(news.bulk && !news.urgent);
+        for header in [
+            "X-Priority: 1 (Highest)",
+            "Importance: High",
+            "Priority: urgent",
+        ] {
+            let raw = format!("{header}\r\n\r\n");
+            assert!(envelope(raw.as_bytes(), 0, 0).urgent, "{header}");
+        }
+        let usual = envelope(b"X-Priority: 3\r\nImportance: normal\r\n\r\n", 0, 0);
+        assert!(!usual.urgent && !usual.bulk);
     }
 
     #[test]

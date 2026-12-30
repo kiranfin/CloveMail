@@ -30,6 +30,7 @@ use tokio::{
 use crate::{
     ConnectError, Connector, FolderEdit, Proof, Session, SyncError, folder_edit,
     follow::follow,
+    judge::keep_judging,
     load, search,
     send::{DraftUpload, Senders, file, post},
     slots::Slots,
@@ -331,6 +332,7 @@ fn run(surroundings: Surroundings, orders: UnboundedReceiver<Order>, sends: bool
 async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Order>, sends: bool) {
     let mut watched: HashMap<AccountId, Watched> = HashMap::new();
     let senders = Rc::new(Senders::default());
+    spawn_local(keep_judging(Rc::clone(&surroundings)));
     if sends {
         spawn_local(post(Rc::clone(&surroundings), Rc::clone(&senders)));
         spawn_local(file(Rc::clone(&surroundings), Rc::clone(&senders)));
