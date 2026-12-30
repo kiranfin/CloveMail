@@ -7,6 +7,7 @@ pub mod mail;
 pub mod mail_html;
 #[cfg(test)]
 mod scheme_contrast;
+pub mod search;
 mod settings;
 mod shown;
 mod store;

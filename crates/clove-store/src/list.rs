@@ -34,7 +34,7 @@ impl fmt::Debug for ListedMail {
     }
 }
 
-fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
+pub(crate) fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
     let name: String = row.get(2)?;
     let address: String = row.get(3)?;
     Ok(ListedMail {

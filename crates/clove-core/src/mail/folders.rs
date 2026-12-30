@@ -82,18 +82,33 @@ const SPAM: &[&str] = &[
     "bulk mail",
 ];
 
+const INBOX: &[&str] = &["inbox", "eingang", "posteingang"];
+
+/// What a folder for `role` is usually called in English and German, in small letters.
+pub(crate) const fn usual_folder_names(role: FolderRole) -> &'static [&'static str] {
+    match role {
+        FolderRole::Inbox => INBOX,
+        FolderRole::Trash => TRASH,
+        FolderRole::Archive => ARCHIVE,
+        FolderRole::Sent => SENT,
+        FolderRole::Drafts => DRAFTS,
+        FolderRole::Spam => SPAM,
+    }
+}
+
 /// The folder of `folders` that takes mails for `role`: the one the server marks for it,
 /// otherwise one with a usual name. `None` if there is none, and for the inbox.
 #[must_use]
 pub fn folder_for(role: FolderRole, folders: &[ServerFolder]) -> Option<&str> {
-    let (marks, usual): (&[SpecialUse], _) = match role {
+    let marks: &[SpecialUse] = match role {
         FolderRole::Inbox => return None,
-        FolderRole::Trash => (&[SpecialUse::Trash], TRASH),
-        FolderRole::Archive => (&[SpecialUse::Archive, SpecialUse::All], ARCHIVE),
-        FolderRole::Sent => (&[SpecialUse::Sent], SENT),
-        FolderRole::Drafts => (&[SpecialUse::Drafts], DRAFTS),
-        FolderRole::Spam => (&[SpecialUse::Junk], SPAM),
+        FolderRole::Trash => &[SpecialUse::Trash],
+        FolderRole::Archive => &[SpecialUse::Archive, SpecialUse::All],
+        FolderRole::Sent => &[SpecialUse::Sent],
+        FolderRole::Drafts => &[SpecialUse::Drafts],
+        FolderRole::Spam => &[SpecialUse::Junk],
     };
+    let usual = usual_folder_names(role);
     let open = || folders.iter().filter(|folder| folder.selectable);
     let marked = marks
         .iter()

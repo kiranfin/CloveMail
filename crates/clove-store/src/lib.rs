@@ -21,6 +21,7 @@ mod saved_drafts;
 mod schema;
 #[cfg(test)]
 mod schema_upgrade_tests;
+mod search;
 mod send_settings;
 mod server_drafts;
 
@@ -41,6 +42,7 @@ pub use list::ListedMail;
 pub use messages::NewMessage;
 pub use outbox::{OutboxMail, WaitingMail};
 pub use saved_drafts::{Discarded, SavedDraft};
+pub use search::{Found, FoundMail};
 pub use server_drafts::ListedDraft;
 
 /// One connection to the database.

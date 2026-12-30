@@ -12,6 +12,11 @@ a copy of before kept beside it (database version 9).
   connection of their own, and only those that changed are read. Servers with `CONDSTORE` send
   only the flags that changed.
 - An account has at most three connections open at once.
+- Search over every folder of every address, not yet in the app: by the beginning of words,
+  whatever the accents, with filters typed in German or English (`von:`, `an:`, `betreff:`,
+  `hat:anhang`, `ist:ungelesen`, `ordner:`, `nach:`, `vor:`). A mail in several folders is found
+  once. With 100,000 made up mails an answer takes under 100 ms
+  (`cargo run --release -p clove-store --example search_speed`).
 
 ## 0.4.0
 

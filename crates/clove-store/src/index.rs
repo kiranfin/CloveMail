@@ -1,4 +1,4 @@
-//! The full text index, kept up to date as mails arrive. Searching in it comes later.
+//! The full text index, kept up to date as mails arrive. Searching in it is in `search`.
 
 use clove_core::{mail::MessageKey, mail_html};
 use rusqlite::{Connection, OptionalExtension as _, params};

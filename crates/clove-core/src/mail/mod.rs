@@ -26,6 +26,7 @@ pub use file_kind::{media_type_of, opens_safely};
 pub use file_name::safe_file_name;
 pub use file_size::file_size;
 pub use folder_name::{decode_folder_name, encode_folder_name};
+pub(crate) use folders::usual_folder_names;
 pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
