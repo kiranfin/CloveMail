@@ -2,8 +2,8 @@
 
 ## 0.7.0
 
-Not released yet. A database of 0.6.0 is upgraded, with a copy of before kept beside it (database
-version 19).
+The sentences of a mail that matter, at a glance. A database of 0.6.0 is upgraded, with a copy of
+before kept beside it (database version 19).
 
 - "Auf einen Blick": above a longer mail stand up to three of its sentences that matter, word for
   word and chosen by fixed rules. A click on one scrolls to it and marks it for a moment. None are

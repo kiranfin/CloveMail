@@ -6,9 +6,9 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.6.0 receives, reads, writes and sends mail for addresses that log in with
+**Early days.** Version 0.7.0 receives, reads, writes and sends mail for addresses that log in with
 a password or through Microsoft, keeps it in order with folders, rules, search and a spam
-filter, and shows what matters today.
+filter, and shows what matters today and in a longer mail.
 
 ## What works
 
@@ -34,6 +34,10 @@ filter, and shows what matters today.
 - A start page that shows what matters today, decided by rules on your PC: important mails to tick
   off, codes to sign in, and the rest counted by kind. What you tick off is only kept on this PC,
   since not every mail server has such a mark.
+- "Auf einen Blick": above a longer mail stand up to three of its own sentences that matter, such
+  as an amount with its day or a changed appointment, and the start page shows the strongest one.
+  Fixed rules for German and English choose them, without any AI. They can miss something or pick
+  the wrong sentence, so the mail stays right below. You can switch them off.
 - Putting a mail aside until this evening, tomorrow, next week or a day you pick. It comes back by
   itself or as soon as somebody answers. This too is only kept on this PC, the mail stays where it
   is on the server.
@@ -43,7 +47,7 @@ filter, and shows what matters today.
 - A page to change the look: six moods, or nine color schemes, any accent color, three typefaces,
   icon styles and corners and four pictures, each one by itself.
 - A page of settings (`Ctrl+,`): addresses, how long a sent mail can be taken back, rules and the
-  spam filter, notifications, the senders you decided about, language and motion.
+  spam filter, notifications, "Auf einen Blick", the senders you decided about, language and motion.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.
