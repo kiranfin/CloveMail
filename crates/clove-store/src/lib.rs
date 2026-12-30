@@ -28,6 +28,7 @@ mod schema_upgrade_tests;
 mod search;
 mod send_settings;
 mod server_drafts;
+mod spam;
 
 #[cfg(test)]
 mod testing;

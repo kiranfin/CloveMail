@@ -1,6 +1,6 @@
 //! What happens to a mail that is new in an inbox, after it is stored. The order is written
-//! down here and nowhere else: the spam check comes first (step 9 of 0.5.0), then the rules,
-//! then importance and notification (0.6.0).
+//! down here and nowhere else: the spam check comes first, then the rules, then importance
+//! and notification (0.6.0).
 
 use clove_core::{
     mail::{AccountId, FolderId, Message},
@@ -82,7 +82,7 @@ async fn have_content(
         Err(error) => return Err(error.into()),
     };
     let Some(raw) = raw else {
-        tracing::warn!("a new mail waits for its content before the rules look at it");
+        tracing::warn!("the content of a new mail could not be loaded");
         return Ok(false);
     };
     let content = read::content(&raw);
@@ -109,9 +109,16 @@ pub(crate) async fn arrive(
         return Ok(arrived);
     }
     let rules = Rules::read(store, account)?;
+    let judging = store.spam_ready()?;
     for one in waiting {
-        if rules.need_content() && !have_content(session, store, one).await? {
+        let needed = rules.need_content();
+        let there = (needed || judging) && have_content(session, store, one).await?;
+        // The spam check makes do with the header, a rule about the text waits.
+        if needed && !there {
             continue;
+        }
+        if judging {
+            store.judge(one.key)?;
         }
         // One that went meanwhile has nothing left to do.
         if let Some(mail) = store.message(one.key)? {

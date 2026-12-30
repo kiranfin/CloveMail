@@ -11,7 +11,7 @@ use crate::{
     contacts,
     index::reindex,
     moves,
-    rows::{joined, role_number, split},
+    rows::{checks_number, checks_of, joined, role_number, split},
     rules,
 };
 
@@ -44,6 +44,7 @@ fn message(row: &Row) -> rusqlite::Result<Message> {
             cc: split(&text("copies")?),
             subject: row.get("subject")?,
             list: row.get("list_id")?,
+            checks: checks_of(row.get("checks")?),
             received: row.get("received")?,
             size: row.get("size")?,
         },
@@ -68,8 +69,8 @@ fn insert(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Message
     let mut statement = db.prepare_cached(
         "INSERT INTO messages (folder, uid, message_id, in_reply_to, sender_name,
              sender_address, recipients, copies, subject, received, size, seen, flagged,
-             answered, preview, list_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+             answered, preview, list_id, checks)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
          ON CONFLICT (folder, uid) DO UPDATE SET
              seen = excluded.seen, flagged = excluded.flagged, answered = excluded.answered,
              preview = iif(excluded.preview = '', preview, excluded.preview)
@@ -93,6 +94,7 @@ fn insert(db: &Connection, folder: FolderId, new: &NewMessage) -> Result<Message
             new.flags.answered,
             new.preview,
             e.list,
+            checks_number(e.checks),
         ],
         |row| row.get(0),
     )?;

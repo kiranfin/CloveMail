@@ -3,8 +3,8 @@
 
 use clove_core::{
     mail::{
-        Attachment, Body, Envelope, InlinePicture, Mailbox, ReplyHeaders, clean_subject, preview,
-        safe_file_name,
+        Attachment, Body, Checks, Envelope, InlinePicture, Mailbox, ReplyHeaders, clean_subject,
+        preview, safe_file_name,
     },
     mail_html,
 };
@@ -56,6 +56,7 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
         cc: mailboxes(message.cc()),
         subject: clean_subject(message.subject().unwrap_or_default()),
         list: list_id(&message),
+        checks: checks(&message),
         ..known
     }
 }
@@ -65,6 +66,15 @@ fn list_id(message: &Message<'_>) -> Option<String> {
     let named = mailboxes(message.list_id()).into_iter().next()?;
     let id = named.address().to_lowercase();
     (!id.is_empty()).then_some(id)
+}
+
+/// What the provider found about the sender. It writes its header above those that came with
+/// the mail, so only the first one is believed.
+fn checks(message: &Message<'_>) -> Checks {
+    let first = message.headers().all("Authentication-Results").next();
+    first.map_or_else(Checks::default, |header| {
+        Checks::read(&String::from_utf8_lossy(header.raw_value()))
+    })
 }
 
 /// The address a mailing list takes mails at, from its `mailto:` link.

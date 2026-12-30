@@ -4,7 +4,7 @@ use std::{cmp::Ordering, fmt};
 
 use serde::{Deserialize, Serialize};
 
-use super::{AccountId, Mailbox};
+use super::{AccountId, Checks, Mailbox};
 
 /// Which folder of which account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -105,6 +105,8 @@ pub struct Envelope {
     pub subject: String,
     /// The mailing list it came through, as its `List-Id` names it.
     pub list: Option<String>,
+    /// What the provider found when it checked the sender.
+    pub checks: Checks,
     /// When the server received it, in seconds since 1970. The date the sender writes can
     /// say anything.
     pub received: i64,

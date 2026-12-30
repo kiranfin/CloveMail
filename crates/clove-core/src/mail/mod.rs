@@ -4,6 +4,7 @@
 
 mod account;
 mod address;
+mod checks;
 mod clean;
 mod draft;
 mod file_kind;
@@ -22,6 +23,7 @@ pub use account::{
     Tls,
 };
 pub use address::{AddressError, EmailAddress, Mailbox};
+pub use checks::Checks;
 pub use clean::{clean_name, clean_subject, preview};
 pub use draft::{AccountDraft, DraftError};
 pub use file_kind::{media_type_of, opens_safely};

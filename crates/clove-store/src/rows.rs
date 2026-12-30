@@ -2,7 +2,7 @@
 
 use clove_core::{
     compose::{Failure, State},
-    mail::{Action, AddressColor, AddressSymbol, FolderRole, Mailbox, Tls},
+    mail::{Action, AddressColor, AddressSymbol, Checks, FolderRole, Mailbox, Tls},
 };
 use rusqlite::types::Type;
 
@@ -47,6 +47,22 @@ pub(crate) fn tls_of(number: u8) -> Tls {
         Tls::StartTls
     } else {
         Tls::Direct
+    }
+}
+
+pub(crate) const fn checks_number(checks: Checks) -> u8 {
+    match checks {
+        Checks::Fine => 0,
+        Checks::Failed => 1,
+        Checks::Forged => 2,
+    }
+}
+
+pub(crate) const fn checks_of(number: u8) -> Checks {
+    match number {
+        1 => Checks::Failed,
+        2 => Checks::Forged,
+        _ => Checks::Fine,
     }
 }
 

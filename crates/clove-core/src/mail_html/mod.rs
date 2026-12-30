@@ -7,12 +7,14 @@ mod export;
 mod image;
 mod inline;
 mod limits;
+mod links;
 mod original;
 mod plain;
 mod sources;
 mod style;
 mod table;
 mod text;
+mod visit;
 mod walk;
 
 pub use text::readable;

@@ -3,7 +3,7 @@
 ## Unreleased
 
 Folders, rules, search and spam, built in steps for 0.5.0. A database of 0.4.0 is upgraded, with
-a copy of before kept beside it (database version 11).
+a copy of before kept beside it (database version 12).
 
 - Every folder of an address is synced, with its use (inbox, drafts, sent, archive, spam, trash)
   as the server marks it or by its usual English or German name. Views that only repeat other
@@ -53,6 +53,8 @@ a copy of before kept beside it (database version 11).
 - "Regel aus dieser Mail" below a mail, or in the menu of its row, starts a rule with its mailing
   list or sender.
 - Starred mails show a star in the list.
+- Groundwork for the spam filter, which learns only on this PC: it scores new mails once it knows
+  30 spam and 30 good ones. There is nothing to see or to press yet.
 - Fixed: a mail longer than the window could not be scrolled.
 
 ## 0.4.0

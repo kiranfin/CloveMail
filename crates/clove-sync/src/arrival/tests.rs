@@ -1,7 +1,7 @@
 //! The rules on new mails, against the fake server.
 
 use clove_core::{
-    mail::{Action, Message},
+    mail::{Action, Checks, Message},
     rules::{Compare, Condition, Deed, Matching, Part, RuleDefinition},
 };
 
@@ -158,4 +158,35 @@ async fn a_rule_whose_folder_is_gone_leaves_new_mails_where_they_are() {
 
     assert_eq!(actions(&served), []);
     assert!(inbox(&served).iter().all(|mail| !mail.flags.seen));
+}
+
+#[tokio::test]
+async fn a_new_mail_is_judged_once_the_filter_has_learned_enough() {
+    let mut served = Served::new(&[], |_| {}).await;
+    served.list().await;
+    look(&mut served).await;
+    for uid in 1..=60 {
+        let subject = if uid <= 30 { "Lotto" } else { "Protokoll" };
+        arrives(&served, Mail::new(uid, subject));
+    }
+    look(&mut served).await;
+    for mail in inbox(&served) {
+        assert_eq!(served.store.spam_score(mail.key).unwrap(), None);
+        let spam = mail.envelope.subject == "Lotto";
+        served.store.learn(mail.key, spam).unwrap();
+    }
+    let mut forged = Mail::new(61, "Lotto");
+    let checked = "Authentication-Results: mx; dmarc=fail\r\n\
+        Authentication-Results: forged; dmarc=pass\r\n";
+    forged.raw.insert_str(0, checked);
+    arrives(&served, forged);
+
+    look(&mut served).await;
+
+    let new = inbox(&served)
+        .into_iter()
+        .find(|mail| mail.uid == 61)
+        .unwrap();
+    assert_eq!(new.envelope.checks, Checks::Forged);
+    assert!(served.store.spam_score(new.key).unwrap().unwrap() > 0.9);
 }

@@ -11,6 +11,7 @@ mod scheme_contrast;
 pub mod search;
 mod settings;
 mod shown;
+pub mod spam;
 mod store;
 mod ui_language;
 mod window_place;
