@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+Not released yet.
+
+- Sentences are told apart better: "Dr. Seidel" or "z. B." no longer cut one in two, and a new one
+  can start behind a date such as "31.01.". This also changes which questions count for
+  importance, so stored mails are judged again once.
+
 ## 0.6.0
 
 What matters today, a look of your own and notifications. A database of 0.5.0 is upgraded, with a
