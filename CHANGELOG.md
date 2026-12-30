@@ -9,6 +9,8 @@ Write and send. In progress.
   of a mail on its way out. Nothing of it is visible in the app yet.
 - The database gets tables for drafts, the outbox and recipient suggestions. A database of
   0.2.0 is upgraded with a copy of before kept beside it.
+- Written mails are turned into the bytes that are sent: text and HTML, attached files and the
+  headers of answers, without the name of the PC and without blind copies.
 
 ## 0.2.0
 

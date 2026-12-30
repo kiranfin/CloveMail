@@ -56,6 +56,11 @@ markup5ever_rcdom = "0.3"
 # Reads mails and mail files.
 mail-parser = "1"
 
+# Builds the mails that are sent. No default features: `hostname` would put the name of the
+# PC into them.
+lettre = { version = "0.11", default-features = false, features = ["builder"] }
+# Domains with umlauts, written the way mail headers need them. lettre builds the same crate.
+idna = "1"
 # Written mails: Markdown becomes the HTML that is sent.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
