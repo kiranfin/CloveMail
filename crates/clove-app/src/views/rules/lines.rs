@@ -114,6 +114,8 @@ fn done_words(logged: &Logged, subject: &str, folders: &[Folder]) -> String {
         Action::SetSeen(_) => strings::DID_READ.get().to_owned(),
         Action::Star => strings::DID_STAR.get().to_owned(),
         Action::Trash => strings::DID_TRASH.get().to_owned(),
+        Action::SetImportant(true) => strings::DID_IMPORTANT.get().to_owned(),
+        Action::SetImportant(false) => strings::DID_NOT_IMPORTANT.get().to_owned(),
         Action::Archive => moved(strings::FOLDER_ARCHIVE.get().to_owned()),
     };
     format!("„{subject}“ {what}")

@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use clove_core::{kinds::Kind, mail::MessageKey};
+use clove_core::{importance::Choice, kinds::Kind, mail::MessageKey};
 use clove_store::{MailStore, Snooze};
 use gpui_kit::{App, ClipboardItem, Context, KeyDownEvent, Window};
 
@@ -15,6 +15,14 @@ const OFFERED: Duration = Duration::from_secs(8);
 /// What was done with a mail that left the page.
 pub(super) enum Done {
     Ticked,
+    /// Something was said about its sender.
+    Said {
+        address: String,
+        sender: String,
+        /// What was said before.
+        before: Option<Choice>,
+        now: Option<Choice>,
+    },
     Snoozed {
         /// What it was before.
         before: Option<Snooze>,
@@ -28,16 +36,27 @@ impl StartPage {
         self.focus.focus(window, cx);
     }
 
-    /// The words about what was done last, while that can be taken back, and whether it
-    /// was putting a mail aside.
-    pub(crate) fn offered(&self, cx: &App) -> Option<(String, bool)> {
+    /// The words about what was done last, while that can be taken back, and the name of
+    /// their toast.
+    pub(crate) fn offered(&self, cx: &App) -> Option<(String, &'static str)> {
         let (_, done) = self.offered.as_ref()?;
         Some(match done {
-            Done::Ticked => (strings::TICKED_OFF.get().to_owned(), false),
+            Done::Ticked => (strings::TICKED_OFF.get().to_owned(), "ticked"),
+            Done::Said { sender, now, .. } => {
+                let said = match now {
+                    Some(Choice::Always) => strings::SAID_ALWAYS,
+                    Some(Choice::Never) => strings::SAID_NEVER,
+                    None => strings::SAID_NOTHING,
+                };
+                (
+                    format!("{} {sender} {said}", strings::SAID_BEFORE),
+                    "judged",
+                )
+            }
             Done::Snoozed { until, .. } => {
                 let (until, now) = (local(*until), local(self.clock.now(cx)));
                 let until = words::until_words(&until, &now);
-                (format!("{} {until}.", strings::SNOOZED_UNTIL), true)
+                (format!("{} {until}.", strings::SNOOZED_UNTIL), "snoozed")
             }
         })
     }
@@ -107,7 +126,7 @@ impl StartPage {
         cx.notify();
     }
 
-    fn offer_back(&mut self, key: MessageKey, done: Done, cx: &mut Context<Self>) {
+    pub(super) fn offer_back(&mut self, key: MessageKey, done: Done, cx: &mut Context<Self>) {
         self.offered = Some((key, done));
         self.offers += 1;
         let offer = self.offers;
@@ -131,6 +150,9 @@ impl StartPage {
         };
         let written = match done {
             Done::Ticked => self.write_done(key, false),
+            Done::Said {
+                address, before, ..
+            } => self.write_choice(key, &address, before).is_ok(),
             Done::Snoozed { before, .. } => {
                 let written = self.write_snooze(key, before).is_ok();
                 cx.emit(Asked::Aside);

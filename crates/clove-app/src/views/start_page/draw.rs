@@ -202,6 +202,7 @@ impl StartPage {
             Self::button("task-reply", strings::ANSWER, key, Self::reply, cx),
         ];
         buttons.extend(self.later_buttons(key, cx));
+        buttons.push(Self::why_link(key, cx));
         TaskMore {
             opening: task.opening.clone().into(),
             reason: reason.map(SharedString::from),

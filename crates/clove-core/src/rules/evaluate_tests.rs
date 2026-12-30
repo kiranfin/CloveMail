@@ -178,3 +178,31 @@ fn a_rule_that_is_off_or_lost_its_folder_does_nothing_at_all() {
 
     assert_eq!(done(&[off, lost, after]), [(3, Action::Star)]);
 }
+
+#[test]
+fn of_two_rules_about_the_importance_the_first_one_holds() {
+    let rule = |id, deed| Rule {
+        id: RuleId(id),
+        account: AccountId(1),
+        enabled: true,
+        definition: RuleDefinition {
+            matching: Matching::All,
+            conditions: vec![Condition::KnownSender],
+            deeds: vec![deed],
+            folder: None,
+        },
+    };
+    let envelope = mail();
+    let facts = Facts {
+        envelope: &envelope,
+        text: "",
+        has_attachments: false,
+        mine: &[],
+        known_sender: true,
+    };
+    let rules = [rule(1, Deed::NotImportant), rule(2, Deed::Important)];
+
+    let done = evaluate(&rules, &facts, &[]);
+
+    assert_eq!(done, [(RuleId(1), Action::SetImportant(false))]);
+}

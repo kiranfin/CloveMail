@@ -91,7 +91,7 @@ impl Shell {
 
     /// The word about a mail that just left the start page, with the way back.
     pub(super) fn start_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (text, aside) = self.start.read(cx).offered(cx)?;
+        let (text, id) = self.start.read(cx).offered(cx)?;
         let undo = ActionButton::new("undo-done", strings::UNDO, ButtonKind::Secondary)
             .small()
             .on_click(cx.listener(|this: &mut Self, _, window, cx| {
@@ -100,7 +100,6 @@ impl Shell {
                     start.take_keys(window, cx);
                 });
             }));
-        let id = if aside { "snoozed" } else { "ticked" };
         Some(toast(id, text, Some(undo.into_any_element()), cx))
     }
 }

@@ -150,6 +150,14 @@ impl Inbox {
         cx.notify();
     }
 
+    /// Picks a mail of the place that is shown, once it is listed.
+    pub(crate) fn seek(&mut self, key: MessageKey, cx: &mut Context<Self>) {
+        self.sought = Some(key);
+        self.pick_sought();
+        self.narrow(cx);
+        cx.notify();
+    }
+
     /// Picks the mail that is looked for once it is listed.
     pub(super) fn pick_sought(&mut self) {
         let Some(key) = self.sought else {

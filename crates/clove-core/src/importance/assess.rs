@@ -17,6 +17,19 @@ pub enum Choice {
     Never,
 }
 
+impl Choice {
+    /// What holds where the sender and a rule both say something: "never" wins.
+    #[must_use]
+    pub fn combined(sender: Option<Self>, rule: Option<Self>) -> Option<Self> {
+        let said = [sender, rule];
+        if said.contains(&Some(Self::Never)) {
+            Some(Self::Never)
+        } else {
+            sender.or(rule)
+        }
+    }
+}
+
 /// What is known about a mail when it is judged.
 #[derive(Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "each is a fact of its own")]

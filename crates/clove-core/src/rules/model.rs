@@ -113,6 +113,10 @@ pub enum Deed {
     Star,
     /// Move it to the trash.
     Trash,
+    /// Count it as important.
+    Important,
+    /// Count it as not important.
+    NotImportant,
     /// Leave it to no further rule.
     Stop,
 }

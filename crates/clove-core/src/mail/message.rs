@@ -55,23 +55,35 @@ pub enum Action {
     Trash,
     /// Move to a folder of the same account.
     MoveTo(FolderId),
+    /// Say whether it is important. Only known on this PC.
+    SetImportant(bool),
 }
 
 impl Action {
     /// Whether the mail leaves its folder.
     #[must_use]
     pub const fn moves(self) -> bool {
-        !matches!(self, Self::SetSeen(_) | Self::Star)
+        !matches!(self, Self::SetSeen(_) | Self::Star | Self::SetImportant(_))
     }
 
     /// The use of the folder it goes to, `None` where the folder itself is named.
     #[must_use]
     pub const fn role(self) -> Option<FolderRole> {
         match self {
-            Self::SetSeen(_) | Self::Star | Self::MoveTo(_) => None,
+            Self::SetSeen(_) | Self::Star | Self::MoveTo(_) | Self::SetImportant(_) => None,
             Self::Archive => Some(FolderRole::Archive),
             Self::Trash => Some(FolderRole::Trash),
         }
+    }
+
+    /// Whether `other` has nothing left to say after this one. Of two rules that disagree
+    /// about the importance the first one holds.
+    #[must_use]
+    pub fn settles(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::SetImportant(_), Self::SetImportant(_))
+        ) || self == other
     }
 
     /// The flags after it.
@@ -83,7 +95,7 @@ impl Action {
                 flagged: true,
                 ..flags
             },
-            Self::Archive | Self::Trash | Self::MoveTo(_) => flags,
+            Self::Archive | Self::Trash | Self::MoveTo(_) | Self::SetImportant(_) => flags,
         }
     }
 }

@@ -40,10 +40,13 @@ filter.
 - Putting a mail aside until this evening, tomorrow, next week or a day you pick. It comes back by
   itself or as soon as somebody answers. This too is only kept on this PC, the mail stays where it
   is on the server.
+- "Warum hier?" names what made a mail important. You can say for a sender that they are always or
+  never important, and rules can say the same for the mails they fit.
+- Marking your own mails that need an answer. The start page lists them until one comes.
 
 ## Planned
 
-- Choosing what counts as important, a page to change the look, and notifications.
+- A page to change the look, and notifications.
 
 ## Outlook.com
 

@@ -17,6 +17,7 @@ mod spam;
 mod start;
 mod sync;
 mod text;
+mod why;
 
 pub use account::*;
 pub use actions::*;
@@ -35,6 +36,7 @@ pub use spam::*;
 pub use start::*;
 pub use sync::*;
 pub use text::*;
+pub use why::*;
 
 /// Name of the app.
 pub const APP_NAME: &str = "Clove Mail";

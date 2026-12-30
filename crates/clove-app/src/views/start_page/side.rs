@@ -1,16 +1,18 @@
-//! The column beside the page: the new mails that can wait, counted by kind.
+//! The column beside the page: the new mails that can wait, counted by kind, and the own
+//! mails that wait for an answer.
 
-use clove_core::kinds::Kind;
-use clove_store::{KindWaiting, Today};
+use clove_core::{kinds::Kind, mail::FolderRole};
+use clove_store::{Awaited, KindWaiting, Today};
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::StartPage;
+use super::{Asked, StartPage, draw::local, words};
 use crate::{
-    components::{NavEntry, icon, said},
+    components::{AwaitedRow, NavEntry, Scrolled, icon, said},
     strings, theme,
+    views::inbox::FolderPlace,
 };
 
 /// Width of the column.
@@ -52,34 +54,87 @@ fn entry(group: &KindWaiting, cx: &mut Context<StartPage>) -> NavEntry {
     .count(group.mails.len())
 }
 
+fn awaited(one: &Awaited, now: i64, cx: &mut Context<StartPage>) -> AwaitedRow {
+    let number = u64::try_from(one.key.0).unwrap_or_default();
+    let subject = match one.subject.as_str() {
+        "" => strings::NO_SUBJECT.get(),
+        subject => subject,
+    };
+    let since = words::waiting_since(local(one.sent).date(), local(now).date());
+    let detail = match &one.to {
+        Some(to) => format!("{}, {since}", to.shown_as()),
+        None => since,
+    };
+    let folder = FolderPlace {
+        account: one.account,
+        id: one.folder,
+        role: Some(FolderRole::Sent),
+        name: String::new(),
+    };
+    let key = one.key;
+    let open = cx.listener(move |_, _, _, cx| cx.emit(Asked::Sent(folder.clone(), key)));
+    AwaitedRow::new(("awaited", number), subject, detail, open)
+}
+
+fn heading(text: strings::Text) -> impl gpui_kit::IntoElement {
+    said(text.get())
+        .flex_shrink_0()
+        .px(px(9.))
+        .py(px(7.))
+        .font_weight(FontWeight::SEMIBOLD)
+}
+
 impl StartPage {
-    /// `None` while nothing else is new.
-    pub(super) fn side(today: &Today, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if today.waiting.is_empty() {
+    /// `None` while nothing else is new and no answer is waited for.
+    pub(super) fn side(&self, today: &Today, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if today.waiting.is_empty() && today.awaited.is_empty() {
             return None;
         }
         let entries: Vec<_> = today.waiting.iter().map(|group| entry(group, cx)).collect();
+        let can_wait = (!entries.is_empty()).then(|| {
+            div()
+                .id("can-wait")
+                .test_support()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(heading(strings::CAN_WAIT))
+                .children(entries)
+        });
+        let now = self.clock.now(cx);
+        let rows: Vec<_> = today
+            .awaited
+            .iter()
+            .map(|one| awaited(one, now, cx))
+            .collect();
+        let you_wait = (!rows.is_empty()).then(|| {
+            div()
+                .id("you-wait")
+                .test_support()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(heading(strings::YOU_WAIT))
+                .children(rows)
+        });
+        let both = div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .children(can_wait)
+            .children(you_wait);
         let theme = theme::current(cx);
         let column = div()
-            .id("can-wait")
-            .test_support()
             .w(px(WIDTH))
             .flex_shrink_0()
             .min_h_0()
-            .overflow_hidden()
             .flex()
             .flex_col()
-            .gap(px(2.))
+            .overflow_hidden()
             .p(px(9.))
             .rounded(px(theme.radii.panel))
             .bg(theme.colors.panel)
-            .child(
-                said(strings::CAN_WAIT.get())
-                    .px(px(9.))
-                    .py(px(7.))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
-            .children(entries);
+            .child(Scrolled::column("start-side", both).min_h_0());
         Some(column.into_any_element())
     }
 }

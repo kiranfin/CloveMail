@@ -2,6 +2,7 @@
 //! them, else on that row alone.
 
 use clove_core::mail::{Action, MessageKey};
+use clove_store::MailStore;
 use gpui_kit::{Context, EventEmitter, Pixels, Point, Window};
 
 use super::Inbox;
@@ -67,8 +68,38 @@ impl Inbox {
                 let _ = inbox.update(cx, |_, cx| cx.emit(RuleWanted(key)));
             });
             lines.push(MenuLine::Item(rule));
+            lines.extend(self.await_line(key, cx));
         }
         lines
+    }
+
+    /// To start or end the waiting for an answer, for a sent mail.
+    fn await_line(&self, key: MessageKey, cx: &Context<Self>) -> Option<MenuLine> {
+        let read = MailStore::open(&self.database).and_then(|store| store.awaits(key));
+        let waits = read
+            .inspect_err(|error| tracing::warn!(%error, "a sent mail cannot be looked at"))
+            .ok()??;
+        let label = if waits {
+            strings::AWAIT_NO_MORE
+        } else {
+            strings::AWAIT_REPLY
+        };
+        let inbox = cx.entity().downgrade();
+        let item = MenuItem::new(label, move |_, cx| {
+            // The window is closing if the inbox is gone.
+            let _ = inbox.update(cx, |this, cx| this.set_awaited(key, !waits, cx));
+        });
+        Some(MenuLine::Item(item))
+    }
+
+    fn set_awaited(&mut self, key: MessageKey, waits: bool, cx: &mut Context<Self>) {
+        let written =
+            MailStore::open(&self.database).and_then(|mut store| store.set_awaited(key, waits));
+        if let Err(error) = &written {
+            tracing::warn!(%error, "the waiting for an answer was not saved");
+        }
+        self.not_saved = written.is_err();
+        cx.notify();
     }
 
     fn spam_line(&self, keys: &[MessageKey], cx: &Context<Self>) -> MenuLine {

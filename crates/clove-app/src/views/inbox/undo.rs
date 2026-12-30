@@ -80,7 +80,7 @@ impl Inbox {
                 let said = format!("{what} {} {name} {}", strings::MOVED_TO, strings::MOVED_END);
                 said.trim_end().to_owned()
             }
-            Action::SetSeen(_) | Action::Star => return None,
+            Action::SetSeen(_) | Action::Star | Action::SetImportant(_) => return None,
         };
         Some(said.into())
     }

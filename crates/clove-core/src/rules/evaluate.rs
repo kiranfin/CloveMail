@@ -105,11 +105,13 @@ pub fn evaluate(rules: &[Rule], facts: &Facts<'_>, folders: &[FolderId]) -> Vec<
                 Deed::Trash => Action::Trash,
                 Deed::MarkRead => Action::SetSeen(true),
                 Deed::Star => Action::Star,
+                Deed::Important => Action::SetImportant(true),
+                Deed::NotImportant => Action::SetImportant(false),
                 Deed::Stop => continue,
             };
             if action.moves() {
                 moved.get_or_insert((rule.id, action));
-            } else if marks.iter().all(|&(_, known)| known != action) {
+            } else if marks.iter().all(|&(_, known)| !known.settles(action)) {
                 marks.push((rule.id, action));
             }
         }

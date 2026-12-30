@@ -77,6 +77,11 @@ pub const DID_MOVE_BEFORE: Text = Text::new("nach ", "moved to ");
 pub const DID_MOVE_AFTER: Text = Text::new(" verschoben", "");
 /// In the log.
 pub const DID_READ: Text = Text::new("als gelesen markiert", "marked as read");
+/// What a rule did.
+pub const DID_IMPORTANT: Text = Text::new("als wichtig eingestuft", "counted as important");
+/// What a rule did.
+pub const DID_NOT_IMPORTANT: Text =
+    Text::new("als nicht wichtig eingestuft", "counted as not important");
 /// In the log.
 pub const DID_STAR: Text = Text::new("mit Stern markiert", "marked with a star");
 /// In the log.

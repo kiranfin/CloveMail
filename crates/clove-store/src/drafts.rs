@@ -32,6 +32,7 @@ pub(crate) fn draft(row: &Row) -> rusqlite::Result<Draft> {
             .map(str::to_owned)
             .collect(),
     };
+    draft.awaits_reply = row.get("awaits")?;
     Ok(draft)
 }
 
@@ -62,14 +63,14 @@ impl MailStore {
         }
         let written = change.execute(
             "INSERT INTO drafts (id, account, sender, recipients, copies, blind_copies,
-                 subject, text, cursor, in_reply_to, refs, changed)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+                 subject, text, cursor, in_reply_to, refs, changed, awaits)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?14
              WHERE ?1 IS NULL OR (
                  EXISTS (SELECT 1 FROM drafts WHERE id = ?1) AND
                  NOT EXISTS (SELECT 1 FROM outbox WHERE draft = ?1 AND state != ?13))
              ON CONFLICT (id) DO UPDATE SET account = ?2, sender = ?3, recipients = ?4,
                  copies = ?5, blind_copies = ?6, subject = ?7, text = ?8, cursor = ?9,
-                 in_reply_to = ?10, refs = ?11, changed = ?12",
+                 in_reply_to = ?10, refs = ?11, changed = ?12, awaits = ?14",
             params![
                 id.map(|id| id.0),
                 draft.account.0,
@@ -84,6 +85,7 @@ impl MailStore {
                 draft.thread.references.join("\n"),
                 now,
                 state_number(State::Draft),
+                draft.awaits_reply,
             ],
         )?;
         let saved = id.unwrap_or_else(|| DraftId(change.last_insert_rowid()));

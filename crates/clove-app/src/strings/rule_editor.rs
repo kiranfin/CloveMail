@@ -50,6 +50,10 @@ pub const DO_STAR: Text = Text::new("markiere mit Stern", "mark with a star");
 pub const DO_TRASH: Text = Text::new("verschiebe in den Papierkorb", "move to the trash");
 /// Deed in the sentence.
 pub const DO_STOP: Text = Text::new("keine weiteren Regeln", "no further rules");
+/// Deed in the sentence.
+pub const DO_IMPORTANT: Text = Text::new("zähle als wichtig", "count as important");
+/// Deed in the sentence.
+pub const DO_NOT_IMPORTANT: Text = Text::new("zähle als nicht wichtig", "count as not important");
 /// A folder that is not known.
 pub const SOME_FOLDER: Text = Text::new("einen Ordner", "a folder");
 
@@ -61,6 +65,10 @@ pub const PICK_READ: Text = Text::new("Markiere als gelesen", "Mark as read");
 pub const PICK_STAR: Text = Text::new("Markiere mit Stern", "Mark with a star");
 /// Choice of a deed.
 pub const PICK_TRASH: Text = Text::new("In den Papierkorb", "Move to the trash");
+/// Choice of a deed.
+pub const PICK_IMPORTANT: Text = Text::new("Ist wichtig", "Is important");
+/// Choice of a deed.
+pub const PICK_NOT_IMPORTANT: Text = Text::new("Ist nicht wichtig", "Is not important");
 /// Choice of a deed.
 pub const PICK_STOP: Text = Text::new("Keine weiteren Regeln", "No further rules");
 

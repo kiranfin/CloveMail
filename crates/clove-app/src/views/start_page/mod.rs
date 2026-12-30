@@ -6,6 +6,7 @@ mod draw;
 mod side;
 mod snooze;
 mod states;
+mod why;
 pub(super) mod words;
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
@@ -33,6 +34,7 @@ use crate::{
     clock::Clock,
     components::OpenMenu,
     theme,
+    views::inbox::FolderPlace,
 };
 
 /// How often the page looks again, since codes get old, days change and mails are judged in
@@ -51,6 +53,8 @@ pub(crate) enum Asked {
     Waiting(Kind, Arc<[MessageKey]>),
     /// Ask for the day this mail comes back on.
     Day(MessageKey),
+    /// Show this sent mail in its folder.
+    Sent(FolderPlace, MessageKey),
     /// A mail was put aside or brought back.
     Aside,
 }
@@ -94,6 +98,8 @@ pub(crate) struct StartPage {
     not_saved: bool,
     /// The menu of times to put a mail aside until, while it is open.
     menu: Option<OpenMenu>,
+    /// The card that says why a mail is here, while it is open.
+    why: Option<why::Why>,
     reading: Reading,
     scroll: ScrollHandle,
     focus: FocusHandle,
@@ -128,6 +134,7 @@ impl StartPage {
             changes: 0,
             not_saved: false,
             menu: None,
+            why: None,
             reading: Reading::Idle,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),
@@ -229,7 +236,7 @@ impl StartPage {
     fn page(&self, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
         match &self.load {
             Load::Ready(today) if !self.accounts.is_empty() && self.broken.is_none() => {
-                (self.content(today, cx), Self::side(today, cx))
+                (self.content(today, cx), self.side(today, cx))
             }
             _ => (self.instead(cx), None),
         }
@@ -261,5 +268,6 @@ impl Render for StartPage {
             .child(main)
             .children(side)
             .children(self.menu.as_ref().map(OpenMenu::element))
+            .children(self.why_card(cx))
     }
 }

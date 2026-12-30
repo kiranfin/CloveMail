@@ -10,6 +10,11 @@ Not released yet.
 - Put a mail aside from the start page: "Morgen erinnern", or this evening, next week or a day
   of your choice. It leaves the start page and the inbox, waits under "Morgen und später" and
   comes back by itself, on an answer in its conversation or when you bring it back.
+- "Warum hier?" shows each sign of a mail with its points and the sum. "Immer wichtig" and "Nie
+  wichtig" say it for the sender, and can be taken back.
+- Two new actions for rules: "Ist wichtig" and "Ist nicht wichtig".
+- "Du wartest auf Antwort": mark a mail while you write it, or later in the sent folder by the
+  right button. It stands beside the start page until an answer comes.
 - Codes to sign in of the last 30 minutes stand above the list, to copy.
 - "Kann warten" counts the other new mails by kind and opens each as a list.
 - The page says while mail is fetched for the first time, and how old it is when an address
@@ -20,7 +25,7 @@ Not released yet.
 - Codes to sign in are found, and mails that can wait are sorted by kind.
 - Every mail is judged in the background and the result is kept with it, again after a star,
   an answer, the content, the spam filter, your addresses or the rules themselves change it.
-  A database of 0.5.0 is upgraded (database version 16). Mails saved before do not say whether
+  A database of 0.5.0 is upgraded (database version 17). Mails saved before do not say whether
   they are newsletters without a mailing list or were marked as urgent.
 
 ## 0.5.0

@@ -12,8 +12,8 @@ use jiff::{Timestamp, tz::TimeZone};
 use super::Composer;
 use crate::{
     components::{
-        Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark, form_block,
-        form_row, format_bar, said,
+        CheckRow, Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark,
+        form_block, form_row, format_bar, said,
     },
     strings, theme,
 };
@@ -154,11 +154,15 @@ impl Composer {
                 cx.listener(|this: &mut Self, _, window, cx| this.remove_quote(window, cx));
             Link::new("remove-quote", strings::REMOVE_QUOTE.get(), remove)
         });
+        let awaits = cx.listener(|this: &mut Self, _, _, cx| this.toggle_awaits(cx));
+        let label = strings::AWAIT_REPLY.get();
+        let awaits = CheckRow::new("await-reply", label, self.awaits_reply, awaits).inline();
         let left = div()
             .flex()
             .items_center()
             .gap(px(12.))
             .child(bar)
+            .child(awaits)
             .children(quote);
         div()
             .flex()

@@ -3,6 +3,7 @@
 
 mod accounts;
 mod actions;
+mod awaited;
 mod bodies;
 mod contacts;
 mod draft_files;
@@ -28,6 +29,7 @@ mod schema;
 mod schema_upgrade_tests;
 mod search;
 mod send_settings;
+mod senders;
 mod server_drafts;
 mod snooze;
 mod spam;
@@ -42,6 +44,7 @@ use std::{path::Path, time::Duration};
 use rusqlite::{Connection, TransactionBehavior};
 
 pub use actions::{Applied, PendingAction};
+pub use awaited::Awaited;
 pub use error::{Result, StoreError};
 pub use filing::{ServerDraft, Unsettled};
 pub use folder_status::FolderStatus;

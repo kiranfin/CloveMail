@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use clove_core::{
-    importance::{Reason, named_day},
+    importance::{Choice, Reason, named_day},
     kinds::Kind,
     mail::{self, AccountId, FolderRole, Mailbox, MessageKey},
     today::{CODE_FOR, OPEN_FOR, order},
@@ -13,7 +13,7 @@ use jiff::{civil::Date, tz::TimeZone};
 use rusqlite::{Row, params};
 
 use crate::{
-    MailStore, Result,
+    Awaited, MailStore, Result,
     importance::{day_of, kind_number, reason_named},
     rows::role_number,
 };
@@ -33,6 +33,10 @@ pub struct Task {
     pub received: i64,
     /// Why it is important, the reason that weighs most.
     pub reason: Option<Reason>,
+    /// Every sign it shows.
+    pub reasons: Vec<Reason>,
+    /// What the user said about its sender.
+    pub choice: Option<Choice>,
     /// The day it names.
     pub deadline: Option<Date>,
     /// Its first words.
@@ -72,6 +76,8 @@ pub struct Today {
     pub codes: Vec<LoginLine>,
     /// The kinds that have new mails, in the order of the list of kinds.
     pub waiting: Vec<Waiting>,
+    /// The own mails that wait for an answer, the longest first.
+    pub awaited: Vec<Awaited>,
     /// When each address was last up to date.
     pub synced: HashMap<AccountId, i64>,
 }
@@ -104,6 +110,8 @@ fn candidate(row: &Row) -> rusqlite::Result<Candidate> {
         subject: row.get("subject")?,
         received: row.get("received")?,
         reason: Reason::leading(&reasons),
+        reasons: reasons.clone(),
+        choice: None,
         deadline,
         opening: row.get("preview")?,
         returned: row.get::<_, Option<i64>>("snoozed_until")?.is_some(),
@@ -162,6 +170,7 @@ impl MailStore {
                 })
                 .into(),
             synced: self.synced()?,
+            awaited: self.awaited()?,
             ..Today::default()
         };
         // An answer of the user is either marked on the mail or lies in a sent folder.
@@ -197,6 +206,7 @@ impl MailStore {
     /// Adds the first words of a mail, and its day where a sign that decides alone, such as
     /// a star, left the text unread.
     fn read_task(&self, task: &mut Task, zone: &TimeZone) -> Result<()> {
+        task.choice = self.sender_choice(task.from.address())?;
         let text = self.readable_text(task.key)?;
         let read = text.as_deref().unwrap_or(&task.opening);
         if task.deadline.is_none() && task.reason.is_some_and(|reason| reason.points() == 0) {

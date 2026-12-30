@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use clove_core::{
-    importance::{Facts, LoginCode, Reason, VERSION, Verdict, assess},
+    importance::{Choice, Facts, LoginCode, Reason, VERSION, Verdict, assess},
     kinds::{Kind, kind_of},
     mail::{FolderRole, Message, MessageKey},
     mail_html, spam,
@@ -12,7 +12,7 @@ use clove_core::{
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use rusqlite::{OptionalExtension as _, Transaction, TransactionBehavior, params};
 
-use crate::{MailStore, Result, rows::role_number};
+use crate::{MailStore, Result, rows::role_number, senders::choice_of};
 
 /// The most mails judged while the database is held, however quick they are.
 const BATCH: i64 = 500;
@@ -150,8 +150,19 @@ impl MailStore {
             bulk: envelope.bulk,
             urgent: envelope.urgent,
             spam: self.counts_as_spam(mail)?,
-            choice: None,
+            choice: Choice::combined(
+                self.sender_choice(envelope.from.address())?,
+                self.rule_choice(mail.key)?,
+            ),
         }))
+    }
+
+    fn rule_choice(&self, key: MessageKey) -> Result<Option<Choice>> {
+        let mut query = self
+            .db
+            .prepare_cached("SELECT rule_choice FROM messages WHERE id = ?1")?;
+        let said: Option<bool> = query.query_row([key.0], |row| row.get(0))?;
+        Ok(said.map(choice_of))
     }
 
     /// What a reader would see, `None` while the content is not loaded.

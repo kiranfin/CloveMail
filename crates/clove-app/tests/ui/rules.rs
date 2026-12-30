@@ -210,3 +210,22 @@ fn the_preview_says_that_a_rule_above_takes_the_mails(cx: &mut TestAppContext) {
     assert!(app.shows("preview-taken"));
     assert!(!app.shows("rule-apply"), "nothing is left for it to do");
 }
+
+#[gpui_kit::test]
+fn a_rule_can_say_that_mails_are_important(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, [_, newest], _) = setup(&world, cx);
+    pick(&mut app, newest);
+    app.click("rule-from-mail");
+
+    app.click(("deed-kind", 2_u64));
+    for _ in 0..4 {
+        app.press("down");
+    }
+    app.press("enter");
+    app.click("rule-apply");
+
+    let store = world.mail_store();
+    let rules = store.rules(AccountId(1)).unwrap();
+    assert_eq!(rules[0].definition.deeds, [Deed::Important]);
+}

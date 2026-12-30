@@ -108,6 +108,13 @@ pub(crate) fn perform(db: &Connection, key: MessageKey, action: Action) -> Resul
             moves::mark(db, key, at, action)?;
             Applied::Marked
         }
+        Action::SetImportant(important) => {
+            db.execute(
+                "UPDATE messages SET rule_choice = ?2 WHERE id = ?1",
+                params![key.0, important],
+            )?;
+            Applied::Marked
+        }
         _ => moves::move_mail(db, key, at, action)?,
     })
 }

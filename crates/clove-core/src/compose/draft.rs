@@ -54,6 +54,8 @@ pub struct Draft {
     pub thread: Thread,
     /// The files that go with it.
     pub files: Vec<DraftFile>,
+    /// Whether the user wants to see that an answer is still missing.
+    pub awaits_reply: bool,
 }
 
 impl Draft {
@@ -71,6 +73,7 @@ impl Draft {
             cursor: 0,
             thread: Thread::default(),
             files: Vec::new(),
+            awaits_reply: false,
         }
     }
 

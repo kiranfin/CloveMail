@@ -106,3 +106,24 @@ fn removing_the_account_empties_its_outbox_and_the_server_for_sending_is_kept() 
 
     assert_eq!(count(&store, "outbox"), 0);
 }
+
+#[test]
+fn a_marked_mail_waits_for_an_answer_once_it_is_out() {
+    let scratch = Scratch::new();
+    let mut store = scratch.store();
+    let (account, _) = inbox(&mut store);
+    let mut draft = Draft::new(account, "jo@example.org".to_owned());
+    draft.awaits_reply = true;
+    let id = store.save_draft(None, &draft, 1).unwrap().unwrap();
+    store.queue(id, "<a@x>", b"bytes", 0).unwrap();
+    store.move_mail(id, Event::Start, 0).unwrap();
+    assert_eq!(count(&store, "awaited"), 0);
+
+    store.move_mail(id, Event::Accepted, 0).unwrap();
+
+    let marked: String = store
+        .db
+        .query_row("SELECT message_id FROM awaited", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(marked, "a@x");
+}

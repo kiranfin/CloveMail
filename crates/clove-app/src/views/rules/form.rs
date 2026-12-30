@@ -75,15 +75,19 @@ pub(super) enum Do {
     Read,
     Star,
     Trash,
+    Important,
+    NotImportant,
     Stop,
 }
 
 impl Do {
-    pub(super) const ALL: [(Self, strings::Text); 5] = [
+    pub(super) const ALL: [(Self, strings::Text); 7] = [
         (Self::Move, strings::PICK_MOVE),
         (Self::Read, strings::PICK_READ),
         (Self::Star, strings::PICK_STAR),
         (Self::Trash, strings::PICK_TRASH),
+        (Self::Important, strings::PICK_IMPORTANT),
+        (Self::NotImportant, strings::PICK_NOT_IMPORTANT),
         (Self::Stop, strings::PICK_STOP),
     ];
 }
@@ -132,6 +136,8 @@ fn deed(line: DeedLine) -> Result<Deed, strings::Text> {
         Do::Read => Deed::MarkRead,
         Do::Star => Deed::Star,
         Do::Trash => Deed::Trash,
+        Do::Important => Deed::Important,
+        Do::NotImportant => Deed::NotImportant,
         Do::Stop => Deed::Stop,
     })
 }
@@ -211,6 +217,8 @@ pub(super) fn lines(rule: &RuleDefinition) -> (Vec<ConditionLine>, Vec<DeedLine>
             Deed::MarkRead => (Do::Read, None),
             Deed::Star => (Do::Star, None),
             Deed::Trash => (Do::Trash, None),
+            Deed::Important => (Do::Important, None),
+            Deed::NotImportant => (Do::NotImportant, None),
             Deed::Stop => (Do::Stop, None),
         };
         DeedLine { what, folder }

@@ -121,6 +121,36 @@ pub(super) fn reason_text(reason: Reason, sender: &str) -> Option<String> {
     Some(text.get().to_owned())
 }
 
+/// A sign as the card names it, with every one of them.
+pub(super) fn sign_text(reason: Reason, sender: &str) -> String {
+    let text = match reason {
+        Reason::Urgent => strings::WHY_URGENT,
+        Reason::CopyOnly => strings::WHY_COPY,
+        Reason::List => strings::WHY_LIST,
+        Reason::NoReply => strings::WHY_NO_REPLY,
+        Reason::NeverImportant => strings::NEVER_IMPORTANT,
+        Reason::Spam => strings::FOLDER_SPAM,
+        named => return reason_text(named, sender).unwrap_or_default(),
+    };
+    text.get().to_owned()
+}
+
+/// How long an answer is waited for, from the day the mail was sent.
+pub(super) fn waiting_since(sent: Date, today: Date) -> String {
+    let days = (today - sent).get_days();
+    match days {
+        ..=0 => strings::SINCE_TODAY.get().to_owned(),
+        1 => strings::SINCE_YESTERDAY.get().to_owned(),
+        _ => {
+            let index = usize::try_from(days - 1).unwrap_or_default();
+            let count = strings::COUNTS
+                .get(index)
+                .map_or_else(|| days.to_string(), |word| word.get().to_lowercase());
+            format!("{} {count} {}", strings::SINCE, strings::DAYS)
+        }
+    }
+}
+
 /// How old a code is.
 pub(super) fn age(seconds: i64) -> String {
     match seconds / 60 {
@@ -195,6 +225,16 @@ mod tests {
         assert_eq!(on(civil::date(2026, 12, 30), 18), "18:00");
         assert_eq!(on(civil::date(2026, 12, 31), 8), "Do 08:00");
         assert_eq!(on(civil::date(2027, 1, 6), 8), "6. Januar 08:00");
+    }
+
+    #[test]
+    fn waiting_is_counted_in_days_and_small_ones_in_words() {
+        let since = |day| waiting_since(day, now().date());
+
+        assert_eq!(since(civil::date(2026, 12, 30)), "seit heute");
+        assert_eq!(since(civil::date(2026, 12, 29)), "seit gestern");
+        assert_eq!(since(civil::date(2026, 12, 27)), "seit drei Tagen");
+        assert_eq!(since(civil::date(2026, 12, 10)), "seit 20 Tagen");
     }
 
     #[test]

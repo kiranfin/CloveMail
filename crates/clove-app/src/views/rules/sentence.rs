@@ -92,6 +92,8 @@ fn deed(rule: &RuleDefinition, one: Deed, folders: &[Folder]) -> Vec<Run> {
         Deed::MarkRead => done(strings::DO_READ),
         Deed::Star => done(strings::DO_STAR),
         Deed::Trash => done(strings::DO_TRASH),
+        Deed::Important => done(strings::DO_IMPORTANT),
+        Deed::NotImportant => done(strings::DO_NOT_IMPORTANT),
         Deed::Stop => done(strings::DO_STOP),
     }
 }

@@ -77,6 +77,18 @@ fn set_state(db: &Connection, id: DraftId, state: State) -> Result<()> {
     Ok(())
 }
 
+/// Notes a mail that went out as one that waits for an answer, if its draft says so.
+fn await_answer(db: &Connection, id: DraftId) -> Result<()> {
+    db.execute(
+        "INSERT OR IGNORE INTO awaited (message_id)
+         SELECT trim(outbox.message_id, '<>') FROM outbox
+         JOIN drafts ON drafts.id = outbox.draft
+         WHERE outbox.draft = ?1 AND drafts.awaits",
+        [id.0],
+    )?;
+    Ok(())
+}
+
 impl MailStore {
     /// Puts a saved draft into the outbox, to be sent at `due`. `false` if it is there
     /// already in any state but back in the composer.
@@ -131,6 +143,9 @@ impl MailStore {
             .and_then(|current| after(current, event, now));
         if let Some(next) = next {
             set_state(&change, id, next)?;
+            if next == State::Sent {
+                await_answer(&change, id)?;
+            }
             change.commit()?;
         }
         Ok(next)

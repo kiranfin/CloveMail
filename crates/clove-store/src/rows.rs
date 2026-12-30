@@ -97,6 +97,8 @@ pub(crate) const fn action_number(action: Action) -> u8 {
         Action::Trash => 3,
         Action::MoveTo(_) => 4,
         Action::Star => 5,
+        Action::SetImportant(true) => 6,
+        Action::SetImportant(false) => 7,
     }
 }
 
@@ -107,6 +109,8 @@ pub(crate) fn action_of(number: u8) -> Option<Action> {
         Action::Archive,
         Action::Trash,
         Action::Star,
+        Action::SetImportant(true),
+        Action::SetImportant(false),
     ];
     all.into_iter()
         .find(|&action| action_number(action) == number)

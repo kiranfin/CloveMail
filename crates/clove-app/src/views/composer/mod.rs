@@ -53,6 +53,8 @@ pub(crate) struct Composer {
     subject: Entity<FieldState>,
     text: Entity<AreaState>,
     copies_shown: bool,
+    /// The user wants to see that an answer is still missing.
+    awaits_reply: bool,
     files: Vec<DraftFile>,
     /// A file that could not be attached.
     file_trouble: Option<SharedString>,
@@ -110,6 +112,7 @@ impl Composer {
             from: draft.from.clone(),
             copies_shown: !draft.cc.is_empty() || !draft.bcc.is_empty(),
             saving: save::Saving::of(id.is_some() && !on_server),
+            awaits_reply: draft.awaits_reply,
             written: draft,
             to,
             cc,
@@ -173,6 +176,7 @@ impl Composer {
         draft.cursor = text.cursor();
         draft.thread = self.written.thread.clone();
         draft.files.clone_from(&self.files);
+        draft.awaits_reply = self.awaits_reply;
         draft
     }
 
@@ -230,6 +234,12 @@ impl Composer {
         });
         self.text.read(cx).focus_handle(cx).focus(window, cx);
         self.changed(cx);
+    }
+
+    fn toggle_awaits(&mut self, cx: &mut Context<Self>) {
+        self.awaits_reply = !self.awaits_reply;
+        self.changed(cx);
+        cx.notify();
     }
 
     /// Whether an answer still ends in the mail it answers.

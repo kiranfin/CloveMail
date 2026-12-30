@@ -47,6 +47,13 @@ impl Shell {
             Asked::Reply(key) => this.answer_mail(Answer::Reply, *key, window, cx),
             Asked::Day(key) => this.ask_day(*key, window, cx),
             Asked::Aside => this.later.update(cx, Later::refresh),
+            Asked::Sent(folder, key) => {
+                this.show_mails(Place::Folder(folder.clone()), cx);
+                this.inbox.update(cx, |inbox, cx| {
+                    inbox.seek(*key, cx);
+                    inbox.take_keys(window, cx);
+                });
+            }
             Asked::Waiting(kind, mails) => {
                 let place = Place::Waiting(*kind, Arc::clone(mails));
                 this.show_mails(place, cx);
