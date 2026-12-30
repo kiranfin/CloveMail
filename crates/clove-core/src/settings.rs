@@ -50,6 +50,8 @@ impl UndoWindow {
 pub struct Settings {
     /// Colors, fonts, icons, corners and picture.
     pub appearance: Appearance,
+    /// The look the user saved as a mood of their own.
+    pub own_mood: Option<Appearance>,
     /// The language of the app.
     pub language: LanguageChoice,
     /// Whether the side panel is folded to its icons.
@@ -74,6 +76,7 @@ mod tests {
         let settings: Settings = serde_json::from_str(r#"{"sidebar_narrow":true}"#).unwrap();
         assert!(settings.sidebar_narrow);
         assert_eq!(settings.appearance, Appearance::default());
+        assert_eq!(settings.own_mood, None);
         assert_eq!(settings.language, LanguageChoice::System);
         assert_eq!(settings.motion, Motion::Full);
         assert_eq!(settings.window, None);

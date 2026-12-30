@@ -3,6 +3,7 @@
 mod account;
 mod composer;
 mod day_dialog;
+mod design;
 mod drafts;
 mod folder_dialog;
 mod folders;

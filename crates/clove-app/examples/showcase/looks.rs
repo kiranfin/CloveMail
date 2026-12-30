@@ -2,10 +2,10 @@
 
 use clove_app::{
     assets::{GLYPHS, scene_path},
-    components::{icon, logo},
-    theme,
+    components::{ColorDot, MoodTile, icon, logo, look_row},
+    strings, theme,
 };
-use clove_core::Scene;
+use clove_core::{Mood, Scene};
 use gpui_kit::{
     AnyElement, App, IntoElement as _, ObjectFit, ParentElement as _, Styled as _,
     StyledImage as _, div, img, px,
@@ -18,12 +18,36 @@ pub fn page(cx: &App) -> AnyElement {
         vec![
             block(t("Symbole", "Glyphs"), vec![glyphs(cx)], cx),
             block(t("Farben", "Colors"), colors(cx), cx),
+            block(t("Gestalten", "Design"), design(cx), cx),
         ],
         vec![
             block(t("Schrift und Zeichen", "Type and mark"), fonts(cx), cx),
             block(t("Bilder", "Pictures"), scenes(cx), cx),
         ],
     )
+}
+
+fn design(cx: &App) -> Vec<AnyElement> {
+    let look = theme::current(cx).appearance;
+    let tiles = [Mood::Seeufer, Mood::Kaminabend].map(|mood| {
+        let chosen = Mood::of(&look) == Some(mood);
+        let name = strings::mood(mood).get();
+        MoodTile::new(name, name, mood.appearance(), chosen, |_, _, _| {})
+    });
+    let primary = theme::current(cx).colors.primary;
+    let dot = |id, chosen| {
+        let picture = div().size_full().rounded(px(32.)).bg(primary);
+        let name = strings::accent(look.accent).get();
+        ColorDot::new(id, name, picture.into_any_element(), chosen, |_, _, _| {}).round()
+    };
+    let dots = row(vec![
+        dot("dot-chosen", true).into_any_element(),
+        dot("dot-other", false).into_any_element(),
+    ]);
+    vec![
+        div().flex().gap(px(12.)).children(tiles).into_any_element(),
+        look_row(strings::LOOK_ACCENT.get(), dots, cx).into_any_element(),
+    ]
 }
 
 fn glyphs(cx: &App) -> AnyElement {

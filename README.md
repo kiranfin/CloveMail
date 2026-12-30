@@ -43,10 +43,12 @@ filter.
 - "Warum hier?" names what made a mail important. You can say for a sender that they are always or
   never important, and rules can say the same for the mails they fit.
 - Marking your own mails that need an answer. The start page lists them until one comes.
+- A page to change the look: six moods, or nine color schemes, any accent color, three typefaces,
+  icon styles and corners and four pictures, each one by itself.
 
 ## Planned
 
-- A page to change the look, and notifications.
+- Notifications.
 
 ## Outlook.com
 

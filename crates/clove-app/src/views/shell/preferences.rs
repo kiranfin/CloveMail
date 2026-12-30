@@ -79,6 +79,10 @@ impl Shell {
         self.change_settings(move |settings| settings.appearance = appearance, cx);
     }
 
+    pub(super) fn set_own_mood(&mut self, look: Appearance, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.own_mood = Some(look), cx);
+    }
+
     pub(super) fn set_language(&mut self, language: LanguageChoice, cx: &mut Context<Self>) {
         self.change_settings(move |settings| settings.language = language, cx);
     }

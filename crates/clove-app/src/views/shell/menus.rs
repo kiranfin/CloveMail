@@ -1,8 +1,8 @@
-//! The menus of the title line and of the design button.
+//! The menus of the title line.
 
 use std::rc::Rc;
 
-use clove_core::{Appearance, ColorScheme, LanguageChoice, Mood, Motion, UndoWindow};
+use clove_core::{LanguageChoice, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
 use super::{FindInMail, SearchMails, Shell, ToggleSidebar};
@@ -16,7 +16,6 @@ use crate::{
 pub(super) enum Which {
     File,
     View,
-    Design,
 }
 
 /// The open menu, if there is one.
@@ -104,7 +103,6 @@ impl Shell {
         let lines = match which {
             Which::File => self.file_lines(&shell, cx),
             Which::View => self.view_lines(&shell),
-            Which::Design => self.design_lines(&shell),
         };
         let menu = OpenMenu::new(
             lines,
@@ -232,32 +230,6 @@ impl Shell {
             MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),
             MenuLine::Separator,
             MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
-        ]
-    }
-
-    fn design_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
-        let look = self.settings.appearance;
-        let pick = |label: &'static str, chosen: bool, appearance: Appearance| {
-            let pick = on_shell(shell, move |this, _, cx| {
-                this.set_appearance(appearance, cx);
-            });
-            MenuLine::Item(MenuItem::new(label, pick).checked(chosen))
-        };
-        let moods = Mood::ALL.map(|mood| {
-            let chosen = Mood::of(&look) == Some(mood);
-            pick(strings::mood(mood).get(), chosen, mood.appearance())
-        });
-        let schemes = ColorScheme::ALL.map(|scheme| {
-            let changed = Appearance { scheme, ..look };
-            pick(
-                strings::scheme(scheme).get(),
-                look.scheme == scheme,
-                changed,
-            )
-        });
-        vec![
-            MenuLine::Submenu(strings::MOOD.into(), Rc::from(moods)),
-            MenuLine::Submenu(strings::SCHEME.into(), Rc::from(schemes)),
         ]
     }
 }

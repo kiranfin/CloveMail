@@ -6,14 +6,10 @@ use clove_core::{
     mail::{Action, MessageKey},
 };
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, div, px,
+    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
-use super::{
-    MoveMails, Page, Shell,
-    menus::{Which, on_shell},
-};
+use super::{MoveMails, Page, Shell, menus::on_shell};
 use crate::{
     components::{ToolButton, search_button, tool_separator},
     strings,
@@ -224,20 +220,11 @@ impl Shell {
 
     pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity().downgrade();
-        let press = on_shell(&shell, |this, _, _| {
-            this.opened.pressed = this.opened.which().filter(|&open| open == Which::Design);
-        });
-        let click = on_shell(&shell, |this, window, cx| {
-            this.click_menu(Which::Design, window, cx);
-        });
-        let button = ToolButton::new("design", "look", strings::DESIGN, move |_, window, cx| {
-            click(window, cx);
+        let open = on_shell(&shell, Shell::open_design);
+        let design = ToolButton::new("design", "look", strings::DESIGN, move |_, window, cx| {
+            open(window, cx);
         })
-        .switched_on(self.opened.which() == Some(Which::Design));
-        let menu = self
-            .opened
-            .element(Which::Design)
-            .map(|menu| div().absolute().right_0().top(px(32.)).child(menu));
+        .switched_on(self.page == Page::Design && !self.composing());
         let tools = self.mail_tools(cx);
         div()
             .h(px(40.))
@@ -265,14 +252,7 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .child(self.search_tool(cx))
-                    .child(
-                        div()
-                            .relative()
-                            .flex_shrink_0()
-                            .capture_any_mouse_down(move |_, window, cx| press(window, cx))
-                            .child(button)
-                            .children(menu),
-                    ),
+                    .child(div().flex_shrink_0().child(design)),
             )
             .into_any_element()
     }

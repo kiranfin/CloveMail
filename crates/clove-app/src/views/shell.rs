@@ -3,6 +3,7 @@
 mod addresses;
 mod answer;
 mod compose;
+mod design;
 mod dialogs;
 mod discard;
 mod expired;
@@ -24,7 +25,10 @@ mod start;
 mod tabs;
 mod toolbar;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
 use clove_store::MailStore;
@@ -38,6 +42,7 @@ use gpui_kit::{
 use super::{
     account::AccountDialog,
     day_dialog::DayDialog,
+    design::DesignPage,
     drafts::drafts_page,
     folder_dialog::FolderDialog,
     folders::Tree,
@@ -102,6 +107,7 @@ pub(crate) enum Page {
     Drafts,
     Outbox,
     Rules,
+    Design,
 }
 
 /// The main window.
@@ -122,6 +128,8 @@ pub struct Shell {
     /// The dialog of a folder, while it is open.
     folder_dialog: Option<(Entity<FolderDialog>, Subscription)>,
     rules: rules::Rules,
+    /// The page that changes the look, once it was opened.
+    design: Option<(Entity<DesignPage>, Subscription)>,
     /// The dialog of the spam filter, while it is open.
     spam_dialog: Option<(Entity<SpamDialog>, Subscription)>,
     /// The calendar, while it is open.
@@ -164,11 +172,7 @@ impl Shell {
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
-        forget_opened(&database);
-        // No draft is open yet, so every file without a saved draft is left over.
-        if let Err(error) = MailStore::open(&database).and_then(|store| store.sweep_files()) {
-            tracing::warn!(%error, "old files of drafts stay");
-        }
+        Self::clear_leftovers(&database);
         let recovered = services.servers.held_back() > 0;
         let servers = Arc::clone(&services.servers);
         let start = Self::make_start(database.clone(), window, cx);
@@ -199,6 +203,7 @@ impl Shell {
             day_dialog: None,
             picker: None,
             rules: rules::Rules::default(),
+            design: None,
             spam_dialog: None,
             settings,
             system,
@@ -220,6 +225,15 @@ impl Shell {
         preferences::remember_window_on_close(window, cx);
         this.focus_start(window, cx);
         this
+    }
+
+    /// Removes what an earlier run left on the disk.
+    fn clear_leftovers(database: &Path) {
+        forget_opened(database);
+        // No draft is open yet, so every file without a saved draft is left over.
+        if let Err(error) = MailStore::open(database).and_then(|store| store.sweep_files()) {
+            tracing::warn!(%error, "old files of drafts stay");
+        }
     }
 
     /// Opens what the list asks the window for.
@@ -324,6 +338,10 @@ impl Shell {
                 )
             }
             Page::Rules => match &self.rules.page {
+                Some((page, _)) => page.clone().into_any_element(),
+                None => div().into_any_element(),
+            },
+            Page::Design => match &self.design {
                 Some((page, _)) => page.clone().into_any_element(),
                 None => div().into_any_element(),
             },

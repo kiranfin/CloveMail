@@ -10,6 +10,7 @@ mod addresses;
 mod answer;
 mod attachments;
 mod compose;
+mod design;
 mod expired;
 mod folders;
 mod inbox;

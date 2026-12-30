@@ -4,6 +4,12 @@
 
 Not released yet.
 
+- A page "Gestalten" behind the toolbar button, instead of the menu it had: six moods as small
+  pictures, and color scheme, accent (also from a color wheel), typeface, icons, corners and
+  picture one by one. Everything changes at once, "Zurück" takes back what was changed since the
+  page was opened, and one mix of your own can be saved as a mood.
+- A color of your own can now be read in every scheme, also on menus and in selected rows. The
+  page says where it is shown lighter or darker than chosen.
 - A start page with the mails that matter today: a line for each with why it is there and its
   deadline, to tick off, read or answer, also with the keys (arrows, `Enter`, `Space`, `Ctrl+Z`).
   A mail stays for 14 days until it is answered, archived, deleted, ticked off or put aside.
