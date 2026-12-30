@@ -1,5 +1,7 @@
 //! What of a mail was newly written, and what it says to the reader.
 
+use crate::sentences::{self, CLOSERS};
+
 /// How much of a mail is read, in characters. It bounds the work for a huge one.
 const READ: usize = 4000;
 /// How many lines at the start may name a deadline.
@@ -58,23 +60,12 @@ pub(super) fn first_lines(text: &str) -> String {
     lines.take(FIRST_LINES).collect::<Vec<_>>().join("\n")
 }
 
-/// The sentences of `text`. A full stop after a number, as in "am 12. Januar", ends none.
-fn sentences(text: &str) -> impl Iterator<Item = &str> {
-    let mut before = ' ';
-    let ends = move |c: char| {
-        let stop = c == '.' && !before.is_ascii_digit();
-        let paragraph = c == '\n' && before == '\n';
-        before = c;
-        stop || paragraph || c == '!' || c == '?'
-    };
-    text.split_inclusive(ends)
-}
-
 /// Whether a question in `text` speaks to the reader.
 pub(super) fn asks_the_reader(text: &str) -> bool {
     let speaks = |sentence: &str| {
         words(sentence)
             .any(|word| FORMAL.contains(&word) || YOU.contains(&word.to_lowercase().as_str()))
     };
-    sentences(text).any(|sentence| sentence.ends_with('?') && speaks(sentence))
+    let asks = |sentence: &str| sentence.trim_end_matches(CLOSERS).ends_with('?');
+    sentences::split(text).any(|sentence| asks(sentence) && speaks(sentence))
 }

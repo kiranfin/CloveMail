@@ -12,7 +12,7 @@ pub use reason::{IMPORTANT, Reason};
 pub(crate) use text::{is_no_reply, words};
 
 /// The version of these rules. A verdict stored with another one is calculated again.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[cfg(test)]
 mod corpus_tests;

@@ -18,7 +18,7 @@ const MONTHS: [&[&str]; 12] = [
 ];
 
 /// The number of a month, `1` for January.
-pub(super) fn month(word: &str) -> Option<i8> {
+pub(crate) fn month(word: &str) -> Option<i8> {
     let word = word.trim_end_matches('.');
     let at = MONTHS.iter().position(|names| names.contains(&word))?;
     i8::try_from(at + 1).ok()

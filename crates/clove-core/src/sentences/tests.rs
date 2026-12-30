@@ -1,5 +1,5 @@
 use super::split;
-use crate::mail_html::{from_plain, parse};
+use crate::mail_html::{Paragraph, from_plain, parse};
 
 #[track_caller]
 fn splits(text: &str, expected: &[&str]) {
@@ -9,7 +9,7 @@ fn splits(text: &str, expected: &[&str]) {
 /// The sentences of each paragraph of a mail, one after the other.
 fn of_html(html: &str) -> Vec<String> {
     let document = parse(html);
-    let texts = document.paragraphs().into_iter().map(|one| one.text());
+    let texts = document.paragraphs().into_iter().map(Paragraph::text);
     texts
         .flat_map(|text| split(&text).map(str::to_owned).collect::<Vec<_>>())
         .collect()
@@ -79,7 +79,10 @@ fn a_number_with_a_full_stop_ends_one_only_as_a_whole_date() {
             "Neu ist nichts.",
         ],
     );
-    splits("Vom 24.12. bis 2.1. geschlossen.", &["Vom 24.12. bis 2.1. geschlossen."]);
+    splits(
+        "Vom 24.12. bis 2.1. geschlossen.",
+        &["Vom 24.12. bis 2.1. geschlossen."],
+    );
 }
 
 #[test]
@@ -89,7 +92,10 @@ fn a_wrapped_line_of_plain_text_stays_in_its_sentence() {
 
     splits(
         &text,
-        &["Der Termin am Montag\nfällt leider aus, neu ist der\n1. März.", "Gruß"],
+        &[
+            "Der Termin am Montag\nfällt leider aus, neu ist der\n1. März.",
+            "Gruß",
+        ],
     );
 }
 

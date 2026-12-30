@@ -5,7 +5,8 @@ mod words;
 
 use jiff::{ToSpan as _, civil::Date};
 
-use words::{month, ordinal, relative, weekday};
+pub(crate) use words::month;
+use words::{ordinal, relative, weekday};
 
 /// Words after which a day is meant as one to keep.
 const PREPOSITIONS: [&str; 12] = [

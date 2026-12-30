@@ -5,8 +5,8 @@ use crate::dates::month;
 
 /// Abbreviations that never end a sentence. Single letters and "z.B." are known by their form.
 const ABBREVIATIONS: [&str; 22] = [
-    "bzgl", "bzw", "ca", "dr", "evtl", "exkl", "fr", "gem", "ggf", "hr", "inkl", "mr", "mrs",
-    "nr", "prof", "sog", "st", "str", "tel", "vgl", "vs", "zzgl",
+    "bzgl", "bzw", "ca", "dr", "evtl", "exkl", "fr", "gem", "ggf", "hr", "inkl", "mr", "mrs", "nr",
+    "prof", "sog", "st", "str", "tel", "vgl", "vs", "zzgl",
 ];
 /// Abbreviations that also end sentences: they do if a capital letter follows.
 const CLOSING_ABBREVIATIONS: [&str; 10] = [
@@ -49,10 +49,11 @@ fn is_entry(line: &str) -> bool {
         return true;
     }
     let number = mark.strip_suffix(['.', ')']).unwrap_or_default();
-    let numbered =
-        (1..=2).contains(&number.len()) && number.chars().all(|c| c.is_ascii_digit());
+    let numbered = (1..=2).contains(&number.len()) && number.chars().all(|c| c.is_ascii_digit());
     // A wrapped line may begin with a day, as in "1. März".
-    let day = rest.split_whitespace().next().and_then(month).is_some();
+    let word = rest.split_whitespace().next().unwrap_or_default();
+    let word = word.trim_matches(|c: char| !c.is_alphabetic());
+    let day = month(&word.to_lowercase()).is_some();
     numbered && !day
 }
 
@@ -74,9 +75,16 @@ fn in_block(block: &str) -> Vec<&str> {
 
 /// Whether the full stop behind `before` ends its sentence, which `behind` follows.
 fn stop_ends(before: &str, behind: &str) -> bool {
-    let word = before.rsplit(char::is_whitespace).next().unwrap_or_default();
+    let word = before
+        .rsplit(char::is_whitespace)
+        .next()
+        .unwrap_or_default();
     let word = word.trim_start_matches(OPENERS).to_lowercase();
-    let next = behind.trim_start().trim_start_matches(OPENERS).chars().next();
+    let next = behind
+        .trim_start()
+        .trim_start_matches(OPENERS)
+        .chars()
+        .next();
     let capital_or_nothing = next.is_none_or(char::is_uppercase);
     if word.ends_with(|c: char| c.is_ascii_digit()) {
         return is_date(&word) && capital_or_nothing;

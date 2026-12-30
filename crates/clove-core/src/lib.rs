@@ -13,6 +13,7 @@ pub mod rules;
 #[cfg(test)]
 mod scheme_contrast;
 pub mod search;
+mod sentences;
 mod settings;
 mod shown;
 pub mod snooze;
