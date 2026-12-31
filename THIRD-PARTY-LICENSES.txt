@@ -32,7 +32,7 @@ async-task 4.8.0 (Apache-2.0 OR MIT) by Stjepan Glavina <stjepang@gmail.com>
 async-trait 0.1.95 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.com>
 atomic-waker 1.1.2 (Apache-2.0 OR MIT) by Stjepan Glavina <stjepang@gmail.com>, Contributors to futures-rs
 backtrace 0.3.77 (MIT OR Apache-2.0) by The Rust Project Developers
-base62 2.3.0 (MIT) by Fran├ºois Bernier <frankbernier@gmail.com>, Chai T. Rex <ChaiTRex@users.noreply.github.com>
+base62 2.3.0 (MIT) by François Bernier <frankbernier@gmail.com>, Chai T. Rex <ChaiTRex@users.noreply.github.com>
 base64 0.22.1 (MIT OR Apache-2.0) by Marshall Pierce <marshall@mpierce.org>
 base64 0.23.1 (MIT OR Apache-2.0) by Marshall Pierce <marshall@mpierce.org>
 bit_field 0.10.4 (MIT OR Apache-2.0) by Philipp Oppermann <dev@phil-opp.com>
@@ -73,8 +73,8 @@ displaydoc 0.2.7 (MIT OR Apache-2.0) by Jane Lusby <jlusby@yaah.dev>
 dunce 1.0.5 (CC0-1.0 OR MIT-0 OR Apache-2.0) by Kornel <kornel@geekhood.net>
 dyn-clone 1.0.20 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.com>
 either 1.19.0 (MIT OR Apache-2.0)
-email_address 0.3.1 (MIT OR Apache-2.0)
 email-encoding 0.4.4 (MIT OR Apache-2.0)
+email_address 0.3.1 (MIT OR Apache-2.0)
 encodify 1.0.4 (Apache-2.0 OR MIT) by Stalwart Labs <hello@stalw.art>
 encoding_rs 0.8.44 ((Apache-2.0 OR MIT) AND BSD-3-Clause) by Henri Sivonen <hsivonen@hsivonen.fi>
 encoding_rs_io 0.1.8 (MIT OR Apache-2.0) by Andrew Gallant <jamslam@gmail.com>
@@ -99,8 +99,8 @@ float-cmp 0.9.0 (MIT) by Mike Dilger <mike@mikedilger.com>
 fluent-uri 0.1.4 (MIT) by Scallop Ye <yescallop@gmail.com>
 flume 0.12.0 (Apache-2.0/MIT) by Joshua Barretto <joshua.s.barretto@gmail.com>
 foldhash 0.2.0 (Zlib) by Orson Peters <orsonpeters@gmail.com>
-fontdb 0.24.0 (MIT) by Yevhenii Reizner <razrfalcon@gmail.com>
 font-types 0.12.7 (MIT OR Apache-2.0)
+fontdb 0.24.0 (MIT) by Yevhenii Reizner <razrfalcon@gmail.com>
 form_urlencoded 1.2.3 (MIT OR Apache-2.0) by The rust-url developers
 futf 0.1.5 (MIT / Apache-2.0) by Keegan McAllister <kmcallister@mozilla.com>
 futures 0.3.34 (MIT OR Apache-2.0)
@@ -113,7 +113,7 @@ futures-macro 0.3.34 (MIT OR Apache-2.0)
 futures-sink 0.3.34 (MIT OR Apache-2.0)
 futures-task 0.3.34 (MIT OR Apache-2.0)
 futures-util 0.3.34 (MIT OR Apache-2.0)
-generic-array 0.14.7 (MIT) by Bart┼éomiej Kami┼äski <fizyk20@gmail.com>, Aaron Trent <novacrazy@gmail.com>
+generic-array 0.14.7 (MIT) by Bartłomiej Kamiński <fizyk20@gmail.com>, Aaron Trent <novacrazy@gmail.com>
 getrandom 0.2.17 (MIT OR Apache-2.0) by The Rand Project Developers
 getrandom 0.3.4 (MIT OR Apache-2.0) by The Rand Project Developers
 getrandom 0.4.4 (MIT OR Apache-2.0) by The Rand Project Developers
@@ -122,6 +122,13 @@ glob 0.3.4 (MIT OR Apache-2.0) by The Rust Project Developers
 globset 0.4.22 (Unlicense OR MIT) by Andrew Gallant <jamslam@gmail.com>
 globwalk 0.8.1 (MIT) by Gilad Naaman <gilad@naaman.io>
 gpui 0.3.0 (Apache-2.0)
+gpui-base 1.2.0 (Apache-2.0)
+gpui-component 1.2.0 (Apache-2.0)
+gpui-component-macros 1.2.0 (Apache-2.0)
+gpui-kit 1.2.0 (Apache-2.0)
+gpui-kit-assets 1.2.0 (Apache-2.0)
+gpui-macros 0.3.0 (Apache-2.0)
+gpui-pre-macros 0.3.16 (Apache-2.0)
 gpui_derive_refineable 0.3.0 (Apache-2.0)
 gpui_http_client 0.3.0 (Apache-2.0)
 gpui_platform 0.3.0 (Apache-2.0)
@@ -132,13 +139,6 @@ gpui_scheduler 0.3.0 (Apache-2.0)
 gpui_shared_string 0.3.0 (Apache-2.0)
 gpui_sum_tree 0.3.0 (Apache-2.0)
 gpui_util 0.3.0 (Apache-2.0)
-gpui-base 1.2.0 (Apache-2.0)
-gpui-component 1.2.0 (Apache-2.0)
-gpui-component-macros 1.2.0 (Apache-2.0)
-gpui-kit 1.2.0 (Apache-2.0)
-gpui-kit-assets 1.2.0 (Apache-2.0)
-gpui-macros 0.3.0 (Apache-2.0)
-gpui-pre-macros 0.3.16 (Apache-2.0)
 granit-parser 1.3.0 (MIT OR Apache-2.0) by Ethiraric <ethiraric@gmail.com>, David Aguilar <davvid@gmail.com>, Yuheng Chen <yuhengchen@sensetime.com>, Bourumir Wyngs <bourumir-wyngs@gmail.com>
 half 2.7.1 (MIT OR Apache-2.0) by Kathryn Long <squeeself@gmail.com>
 harfrust 0.12.0 (MIT)
@@ -151,8 +151,8 @@ heapless 0.9.4 (MIT OR Apache-2.0) by Jorge Aparicio <jorge@japaric.io>, Per Lin
 heck 0.5.0 (MIT OR Apache-2.0)
 html5ever 0.27.0 (MIT OR Apache-2.0) by The html5ever Project Developers
 http 1.6.0 (MIT OR Apache-2.0) by Alex Crichton <alex@alexcrichton.com>, Carl Lerche <me@carllerche.com>, Sean McArthur <sean@seanmonstar.com>
-httparse 1.10.1 (MIT OR Apache-2.0) by Sean McArthur <sean@seanmonstar.com>
 http-body 1.1.0 (MIT) by Carl Lerche <me@carllerche.com>, Lucio Franco <luciofranco14@gmail.com>, Sean McArthur <sean@seanmonstar.com>
+httparse 1.10.1 (MIT OR Apache-2.0) by Sean McArthur <sean@seanmonstar.com>
 httpdate 1.0.4 (MIT OR Apache-2.0) by Pyfisch <pyfisch@posteo.org>
 hybrid-array 0.4.16 (MIT OR Apache-2.0) by RustCrypto Developers
 icu_collections 2.4.0 (Unicode-3.0) by The ICU4X Project Developers
@@ -170,8 +170,8 @@ idna 1.1.0 (MIT OR Apache-2.0) by The rust-url developers
 idna_adapter 1.2.2 (Apache-2.0 OR MIT) by The rust-url developers
 ignore 0.4.35 (Unlicense OR MIT) by Andrew Gallant <jamslam@gmail.com>
 image 0.25.10 (MIT OR Apache-2.0) by The image-rs Developers
-imagesize 0.15.0 (MIT) by Maid Dog <maiddogsrl@gmail.com>
 image-webp 0.2.5 (MIT OR Apache-2.0)
+imagesize 0.15.0 (MIT) by Maid Dog <maiddogsrl@gmail.com>
 imap-proto 0.17.0 (MIT OR Apache-2.0)
 indexmap 2.15.0 (Apache-2.0 OR MIT)
 inventory 0.3.29 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.com>
@@ -189,7 +189,7 @@ jiff-tzdb-platform 1.0.0 (Unlicense OR MIT) by Andrew Gallant <jamslam@gmail.com
 keyring 4.2.0 (MIT OR Apache-2.0) by Daniel Brotsky <dev@brotsky.com>
 keyring-core 1.1.1 (MIT OR Apache-2.0) by Daniel Brotsky <dev@brotsky.com>
 kurbo 0.13.2 (Apache-2.0 OR MIT)
-lazy_static 1.5.1 (MIT OR Apache-2.0) by Marvin L├Âbel <loebel.marvin@gmail.com>
+lazy_static 1.5.1 (MIT OR Apache-2.0) by Marvin Löbel <loebel.marvin@gmail.com>
 lebe 0.5.3 (BSD-3-Clause) by johannesvollmer <contact@johannesvollmer.com>
 lettre 0.11.27 (MIT) by Alexis Mousset <contact@amousset.me>, Paolo Barbolini <paolo@paolobarbolini.it>
 libc 0.2.192 (MIT OR Apache-2.0)
@@ -215,17 +215,17 @@ miniz_oxide 0.9.1 (MIT OR Zlib OR Apache-2.0) by Frommi <daniil.liferenko@gmail.
 mio 1.2.6 (MIT) by Carl Lerche <me@carllerche.com>, Thomas de Zeeuw <thomasdezeeuw@gmail.com>, Tokio Contributors <team@tokio.rs>
 moxcms 0.8.2 (BSD-3-Clause OR Apache-2.0) by Radzivon Bartoshyk
 multiversion 0.8.1 (MIT OR Apache-2.0) by Caleb Zulawski <caleb.zulawski@gmail.com>
-multiversion_no_op 1.0.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
 multiversion-macros 0.8.1 (MIT OR Apache-2.0) by Caleb Zulawski <caleb.zulawski@gmail.com>
+multiversion_no_op 1.0.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
 new_debug_unreachable 1.0.6 (MIT) by Matt Brubeck <mbrubeck@limpet.net>, Jonathan Reem <jonathan.reem@gmail.com>
 nohash-hasher 0.2.0 (Apache-2.0 OR MIT) by Parity Technologies <admin@parity.io>
 nom 8.0.0 (MIT) by contact@geoffroycouprie.com
 normpath 1.5.2 (MIT OR Apache-2.0) by dylni
-notify 9.0.1 (CC0-1.0) by F├®lix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
+notify 9.0.1 (CC0-1.0) by Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
 notify-types 2.3.1 (MIT OR Apache-2.0) by Daniel Faust <hessijames@gmail.com>
 nu-ansi-term 0.50.3 (MIT) by ogham@bsago.me, Ryan Scheel (Havvy) <ryan.havvy@gmail.com>, Josh Triplett <josh@joshtriplett.org>, The Nushell Project Developers
-num_cpus 1.17.0 (MIT OR Apache-2.0) by Sean McArthur <sean@seanmonstar.com>
 num-traits 0.2.19 (MIT OR Apache-2.0) by The Rust Project Developers
+num_cpus 1.17.0 (MIT OR Apache-2.0) by Sean McArthur <sean@seanmonstar.com>
 oauth2 5.1.0 (MIT OR Apache-2.0) by Alex Crichton <alex@alexcrichton.com>, Florin Lipan <florinlipan@gmail.com>, David A. Ramos <ramos@cs.stanford.edu>
 once_cell 1.21.4 (MIT OR Apache-2.0) by Aleksey Kladov <aleksey.kladov@gmail.com>
 option-ext 0.2.0 (MPL-2.0) by Simon Ochsenreither <simon@ochsenreither.de>
@@ -248,9 +248,9 @@ pollster 0.4.0 (Apache-2.0/MIT) by Joshua Barretto <joshua.s.barretto@gmail.com>
 polycool 0.4.0 (MIT OR Apache-2.0)
 potential_utf 0.1.6 (Unicode-3.0) by The ICU4X Project Developers
 ppv-lite86 0.2.21 (MIT OR Apache-2.0) by The CryptoCorrosion Contributors
-precomputed-hash 0.1.1 (MIT) by Emilio Cobos ├ülvarez <emilio@crisal.io>
+precomputed-hash 0.1.1 (MIT) by Emilio Cobos Álvarez <emilio@crisal.io>
+proc-macro-crate 3.5.0 (MIT OR Apache-2.0) by Bastian Köcher <git@kchr.de>
 proc-macro2 1.0.113 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.com>, Alex Crichton <alex@alexcrichton.com>
-proc-macro-crate 3.5.0 (MIT OR Apache-2.0) by Bastian K├Âcher <git@kchr.de>
 profiling 1.0.18 (MIT OR Apache-2.0) by Philip Degarmo <aclysma@gmail.com>
 profiling-procmacros 1.0.18 (MIT OR Apache-2.0) by Philip Degarmo <aclysma@gmail.com>
 pulldown-cmark 0.13.6 (MIT) by Raph Levien <raph.levien@gmail.com>, Marcus Klaas de Vries <mail@marcusklaas.nl>
@@ -276,19 +276,19 @@ regex 1.13.2 (MIT OR Apache-2.0) by The Rust Project Developers, Andrew Gallant 
 regex-automata 0.4.19 (MIT OR Apache-2.0) by The Rust Project Developers, Andrew Gallant <jamslam@gmail.com>
 regex-syntax 0.8.12 (MIT OR Apache-2.0) by The Rust Project Developers, Andrew Gallant <jamslam@gmail.com>
 resvg 0.49.0 (Apache-2.0 OR MIT)
-rgb 0.8.53 (MIT) by Kornel Lesi┼äski <kornel@geekhood.net>, James Forster <james.forsterer@gmail.com>
+rgb 0.8.53 (MIT) by Kornel Lesiński <kornel@geekhood.net>, James Forster <james.forsterer@gmail.com>
 ring 0.17.14 (Apache-2.0 AND ISC)
 ropey 2.0.0-beta.1 (MIT OR Apache-2.0) by Nathan Vegdahl <cessen@cessen.com>
 roxmltree 0.21.3 (MIT OR Apache-2.0) by Yevhenii Reizner <razrfalcon@gmail.com>
 rusqlite 0.44.0 (MIT) by The rusqlite developers
-rustc-demangle 0.1.28 (MIT/Apache-2.0) by Alex Crichton <alex@alexcrichton.com>
-rustc-hash 2.1.5 (Apache-2.0 OR MIT) by The Rust Project Developers
 rust-embed 8.14.0 (MIT) by pyrossh
 rust-embed-impl 8.14.0 (MIT) by pyrossh
 rust-embed-utils 8.14.0 (MIT) by pyrossh
 rust-i18n 4.2.4 (MIT) by Jason Lee <huacnlee@gmail.com>
 rust-i18n-macro 4.2.4 (MIT)
 rust-i18n-support 4.2.4 (MIT)
+rustc-demangle 0.1.28 (MIT/Apache-2.0) by Alex Crichton <alex@alexcrichton.com>
+rustc-hash 2.1.5 (Apache-2.0 OR MIT) by The Rust Project Developers
 rustix 1.1.7 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT) by Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com>
 rustls 0.23.49 (Apache-2.0 OR ISC OR MIT)
 rustls-pki-types 1.16.0 (MIT OR Apache-2.0)
@@ -304,6 +304,7 @@ seahash 4.1.0 (MIT) by ticki <ticki@users.noreply.github.com>, Tom Almeida <tom@
 secrecy 0.10.3 (Apache-2.0 OR MIT) by Tony Arcieri <tony@iqlusion.io>
 self_cell 1.3.0 (Apache-2.0 OR GPL-2.0-only) by Lukas Bergdoll <lukas.bergdoll@gmail.com>
 serde 1.0.230 (MIT OR Apache-2.0) by Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
+serde-saphyr 1.3.0 (MIT OR Apache-2.0)
 serde_core 1.0.230 (MIT OR Apache-2.0) by Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
 serde_derive 1.0.230 (MIT OR Apache-2.0) by Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
 serde_derive_internals 0.30.0 (MIT OR Apache-2.0) by Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
@@ -312,7 +313,6 @@ serde_path_to_error 0.1.20 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.co
 serde_repr 0.1.21 (MIT OR Apache-2.0) by David Tolnay <dtolnay@gmail.com>
 serde_spanned 0.6.9 (MIT OR Apache-2.0)
 serde_urlencoded 0.7.1 (MIT/Apache-2.0) by Anthony Ramine <n.oxyde@gmail.com>
-serde-saphyr 1.3.0 (MIT OR Apache-2.0)
 sha1_smol 1.0.1 (BSD-3-Clause) by Armin Ronacher <armin.ronacher@active-4.com>
 sha2 0.10.9 (MIT OR Apache-2.0) by RustCrypto Developers
 sha2 0.11.3 (MIT OR Apache-2.0) by RustCrypto Developers
@@ -320,7 +320,7 @@ sharded-slab 0.1.7 (MIT) by Eliza Weisman <eliza@buoyant.io>
 shellexpand 3.1.2 (MIT/Apache-2.0) by Vladimir Matveev <vmatveev@citrine.cc>, Ian Jackson <iwj@torproject.org>
 simd-adler32 0.3.10 (MIT) by Marvin Countryman <me@maar.vin>
 simdutf8 0.1.5 (MIT OR Apache-2.0) by Hans Kratz <hans@appfour.com>
-similar 2.7.0 (Apache-2.0) by Armin Ronacher <armin.ronacher@active-4.com>, Pierre-├ëtienne Meunier <pe@pijul.org>, Brandon Williams <bwilliams.eng@gmail.com>
+similar 2.7.0 (Apache-2.0) by Armin Ronacher <armin.ronacher@active-4.com>, Pierre-Étienne Meunier <pe@pijul.org>, Brandon Williams <bwilliams.eng@gmail.com>
 simplecss 0.2.2 (Apache-2.0 OR MIT)
 siphasher 1.0.6 (MIT OR Apache-2.0) by Frank Denis <github@pureftpd.org>
 skrifa 0.44.0 (MIT OR Apache-2.0)
@@ -375,7 +375,7 @@ tracing-core 0.1.37 (MIT) by Tokio Contributors <team@tokio.rs>
 tracing-log 0.2.0 (MIT) by Tokio Contributors <team@tokio.rs>
 tracing-subscriber 0.3.24 (MIT) by Eliza Weisman <eliza@buoyant.io>, David Barsky <me@davidbarsky.com>, Tokio Contributors <team@tokio.rs>
 triomphe 0.1.17 (MIT OR Apache-2.0) by Manish Goregaokar <manishsmail@gmail.com>, The Servo Project Developers
-ttf-parser 0.25.1 (MIT OR Apache-2.0) by Caleb Maclennan <caleb@alerque.com>, Laurenz Stampfl <laurenz.stampfl@gmail.com>, Yevhenii Reizner <razrfalcon@gmail.com>, Ï«Ïº┘äÏ» Ï¡Ï│┘å┘è (Khaled Hosny) <khaled@aliftype.com>
+ttf-parser 0.25.1 (MIT OR Apache-2.0) by Caleb Maclennan <caleb@alerque.com>, Laurenz Stampfl <laurenz.stampfl@gmail.com>, Yevhenii Reizner <razrfalcon@gmail.com>, خالد حسني (Khaled Hosny) <khaled@aliftype.com>
 typenum 1.20.1 (MIT OR Apache-2.0)
 unicase 2.10.0 (MIT OR Apache-2.0) by Sean McArthur <sean@seanmonstar.com>
 unicode-bidi 0.3.18 (MIT OR Apache-2.0) by The Servo Project Developers
@@ -391,10 +391,10 @@ ureq 3.6.1 (MIT OR Apache-2.0) by Martin Algesten <martin@algesten.se>, Jacob Ho
 ureq-proto 0.7.3 (MIT OR Apache-2.0) by Martin Algesten <martin@algesten.se>
 url 2.5.9 (MIT OR Apache-2.0) by The rust-url developers
 usvg 0.49.0 (Apache-2.0 OR MIT)
-utf_types 1.0.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
 utf-8 0.7.6 (MIT OR Apache-2.0) by Simon Sapin <simon.sapin@exyr.org>
-utf8_iter 1.1.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
 utf8-zero 0.8.1 (MIT OR Apache-2.0) by Simon Sapin <simon.sapin@exyr.org>, Martin Algesten <martin@algesten.se>
+utf8_iter 1.1.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
+utf_types 1.0.0 (Apache-2.0 OR MIT) by Henri Sivonen <hsivonen@hsivonen.fi>
 uuid 1.30.0 (Apache-2.0 OR MIT)
 waker-fn 1.2.0 (Apache-2.0 OR MIT) by Stjepan Glavina <stjepang@gmail.com>
 walkdir 2.5.1 (Unlicense/MIT) by Andrew Gallant <jamslam@gmail.com>
@@ -663,7 +663,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-adler2 2.0.1, anyhow 1.0.105, async-channel 1.9.0, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-io 2.7.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-task 4.8.0, async-trait 0.1.95, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, dyn-clone 1.0.20, enumn 0.1.14, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flume 0.12.0, futures-lite 2.7.0, inventory 0.3.29, itoa 1.0.19, lazy_static 1.5.1, once_cell 1.21.4, parking 2.2.1, paste 1.0.15, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, proc-macro2 1.0.113, proc-macro-crate 3.5.0, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, rustix 1.1.7, rustversion 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, serde-saphyr 1.3.0, smol 2.0.2, smol_str 0.3.7, syn 2.0.119, syn 3.0.12, thiserror 1.0.69, thiserror 2.0.27, thiserror-impl 1.0.69, thiserror-impl 2.0.27, unicode-ident 1.0.27, utf-8 0.7.6, utf8-zero 0.8.1, waker-fn 1.2.0, zmij 1.0.23
+adler2 2.0.1, anyhow 1.0.105, async-channel 1.9.0, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-io 2.7.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-task 4.8.0, async-trait 0.1.95, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, dyn-clone 1.0.20, enumn 0.1.14, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flume 0.12.0, futures-lite 2.7.0, inventory 0.3.29, itoa 1.0.19, lazy_static 1.5.1, once_cell 1.21.4, parking 2.2.1, paste 1.0.15, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, proc-macro-crate 3.5.0, proc-macro2 1.0.113, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, rustix 1.1.7, rustversion 1.0.23, serde 1.0.230, serde-saphyr 1.3.0, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, smol 2.0.2, smol_str 0.3.7, syn 2.0.119, syn 3.0.12, thiserror 1.0.69, thiserror 2.0.27, thiserror-impl 1.0.69, thiserror-impl 2.0.27, unicode-ident 1.0.27, utf-8 0.7.6, utf8-zero 0.8.1, waker-fn 1.2.0, zmij 1.0.23
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -1190,7 +1190,7 @@ Apache License
    limitations under the License.
 
 ================================================================================
-anyhow 1.0.105, async-trait 0.1.95, dyn-clone 1.0.20, enumn 0.1.14, inventory 0.3.29, itoa 1.0.19, libc 0.2.192, paste 1.0.15, proc-macro2 1.0.113, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, rustversion 1.0.23, ryu 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, serde_urlencoded 0.7.1, serde-saphyr 1.3.0, syn 2.0.119, syn 3.0.12, thiserror 1.0.69, thiserror 2.0.27, thiserror-impl 1.0.69, thiserror-impl 2.0.27, unicode-ident 1.0.27, utf-8 0.7.6, utf8-zero 0.8.1
+anyhow 1.0.105, async-trait 0.1.95, dyn-clone 1.0.20, enumn 0.1.14, inventory 0.3.29, itoa 1.0.19, libc 0.2.192, paste 1.0.15, proc-macro2 1.0.113, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, rustversion 1.0.23, ryu 1.0.23, serde 1.0.230, serde-saphyr 1.3.0, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, serde_urlencoded 0.7.1, syn 2.0.119, syn 3.0.12, thiserror 1.0.69, thiserror 2.0.27, thiserror-impl 1.0.69, thiserror-impl 2.0.27, unicode-ident 1.0.27, utf-8 0.7.6, utf8-zero 0.8.1
 ================================================================================
 
 Apache License
@@ -1371,7 +1371,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ================================================================================
-arc-swap 1.9.5, arrayvec 0.7.9, async-channel 1.9.0, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-imap 0.12.0, async-io 2.7.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-task 4.8.0, atomic-waker 1.1.2, backtrace 0.3.77, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.3, blocking 1.7.0, bstr 1.14.0, cfg-if 1.0.5, concurrent-queue 2.5.0, core_detect 1.0.0, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, data-url 0.3.2, displaydoc 0.2.7, either 1.19.0, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flate2 1.2.0, form_urlencoded 1.2.3, futf 0.1.5, futures-lite 2.7.0, gif 0.14.2, glob 0.3.4, hash32 0.3.1, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, heck 0.5.0, html5ever 0.27.0, httparse 1.10.1, idna 1.1.0, idna_adapter 1.2.2, imap-proto 0.17.0, indexmap 2.15.0, itertools 0.11.0, itertools 0.14.0, lazy_static 1.5.1, lock_api 0.4.14, log 0.4.35, markup5ever 0.12.1, markup5ever_rcdom 0.3.0, mime 0.3.18, num_cpus 1.17.0, num-traits 0.2.19, once_cell 1.21.4, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, roxmltree 0.21.3, rustc-demangle 0.1.28, rustix 1.1.7, rustls 0.23.49, scopeguard 1.2.0, shellexpand 3.1.2, similar 2.7.0, simplecss 0.2.2, smallvec 1.16.7, smol 2.0.2, smol_str 0.3.7, socket2 0.6.7, stable_deref_trait 1.2.1, string_cache 0.8.9, svgtypes 0.16.2, tendril 0.4.3, thread_local 1.1.10, ttf-parser 0.25.1, unicase 2.10.0, unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-segmentation 1.14.0, unicode-vo 0.1.0, unicode-width 0.2.3, url 2.5.9, uuid 1.30.0, waker-fn 1.2.0, weezl 0.1.12, xml5ever 0.18.1
+arc-swap 1.9.5, arrayvec 0.7.9, async-channel 1.9.0, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-imap 0.12.0, async-io 2.7.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-task 4.8.0, atomic-waker 1.1.2, backtrace 0.3.77, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.3, blocking 1.7.0, bstr 1.14.0, cfg-if 1.0.5, concurrent-queue 2.5.0, core_detect 1.0.0, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, data-url 0.3.2, displaydoc 0.2.7, either 1.19.0, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flate2 1.2.0, form_urlencoded 1.2.3, futf 0.1.5, futures-lite 2.7.0, gif 0.14.2, glob 0.3.4, hash32 0.3.1, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, heck 0.5.0, html5ever 0.27.0, httparse 1.10.1, idna 1.1.0, idna_adapter 1.2.2, imap-proto 0.17.0, indexmap 2.15.0, itertools 0.11.0, itertools 0.14.0, lazy_static 1.5.1, lock_api 0.4.14, log 0.4.35, markup5ever 0.12.1, markup5ever_rcdom 0.3.0, mime 0.3.18, num-traits 0.2.19, num_cpus 1.17.0, once_cell 1.21.4, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, roxmltree 0.21.3, rustc-demangle 0.1.28, rustix 1.1.7, rustls 0.23.49, scopeguard 1.2.0, shellexpand 3.1.2, similar 2.7.0, simplecss 0.2.2, smallvec 1.16.7, smol 2.0.2, smol_str 0.3.7, socket2 0.6.7, stable_deref_trait 1.2.1, string_cache 0.8.9, svgtypes 0.16.2, tendril 0.4.3, thread_local 1.1.10, ttf-parser 0.25.1, unicase 2.10.0, unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-segmentation 1.14.0, unicode-vo 0.1.0, unicode-width 0.2.3, url 2.5.9, uuid 1.30.0, waker-fn 1.2.0, weezl 0.1.12, xml5ever 0.18.1
 ================================================================================
 
 Apache License
@@ -3347,7 +3347,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-email_address 0.3.1, email-encoding 0.4.4, encoding_rs 0.8.44, flume 0.12.0, kurbo 0.13.2, multiversion 0.8.1, multiversion_no_op 1.0.0, multiversion-macros 0.8.1, nohash-hasher 0.2.0, polycool 0.4.0, rustls-platform-verifier 0.7.1, secrecy 0.10.3, self_cell 1.3.0, siphasher 1.0.6, static_assertions 1.1.0, sys-locale 0.3.2, target-features 0.1.6, tinyvec 1.13.3, unicode-linebreak 0.1.5, ureq 3.6.1, ureq-proto 0.7.3, utf_types 1.0.0, utf8_iter 1.1.0, zeroize 1.9.2, zune-core 0.5.6, zune-inflate 0.2.56, zune-jpeg 0.5.19
+email-encoding 0.4.4, email_address 0.3.1, encoding_rs 0.8.44, flume 0.12.0, kurbo 0.13.2, multiversion 0.8.1, multiversion-macros 0.8.1, multiversion_no_op 1.0.0, nohash-hasher 0.2.0, polycool 0.4.0, rustls-platform-verifier 0.7.1, secrecy 0.10.3, self_cell 1.3.0, siphasher 1.0.6, static_assertions 1.1.0, sys-locale 0.3.2, target-features 0.1.6, tinyvec 1.13.3, unicode-linebreak 0.1.5, ureq 3.6.1, ureq-proto 0.7.3, utf8_iter 1.1.0, utf_types 1.0.0, zeroize 1.9.2, zune-core 0.5.6, zune-inflate 0.2.56, zune-jpeg 0.5.19
 ================================================================================
 
 Apache License
@@ -3553,10 +3553,12 @@ Apache License
    limitations under the License.
 
 ================================================================================
-email_address 0.3.1
+email-encoding 0.4.4
 ================================================================================
 
-Copyright 2025 Simon Johnston <johnstonskj@gmail.com>
+MIT License
+
+Copyright (c) 2021-2026 Paolo Barbolini <paolo@paolobarbolini.it>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3577,12 +3579,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-email-encoding 0.4.4
+email_address 0.3.1
 ================================================================================
 
-MIT License
-
-Copyright (c) 2021-2026 Paolo Barbolini <paolo@paolobarbolini.it>
+Copyright 2025 Simon Johnston <johnstonskj@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3625,7 +3625,7 @@ Test code within encoding_rs is dedicated to the Public Domain when so
 designated (see the individual files for PD/CC0-dedicated sections).
 
 ================================================================================
-encoding_rs 0.8.44, multiversion_no_op 1.0.0, utf_types 1.0.0, utf8_iter 1.1.0
+encoding_rs 0.8.44, multiversion_no_op 1.0.0, utf8_iter 1.1.0, utf_types 1.0.0
 ================================================================================
 
 Copyright Mozilla Foundation
@@ -4274,32 +4274,6 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ================================================================================
-fontdb 0.24.0
-================================================================================
-
-The MIT License (MIT)
-
-Copyright (c) 2020 Yevhenii Reizner
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-================================================================================
 font-types 0.12.7, read-fonts 0.41.0, skrifa 0.44.0
 ================================================================================
 
@@ -4400,6 +4374,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+================================================================================
+fontdb 0.24.0
+================================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2020 Yevhenii Reizner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ================================================================================
 form_urlencoded 1.2.3
@@ -5075,7 +5075,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-gpui 0.3.0, gpui_derive_refineable 0.3.0, gpui_http_client 0.3.0, gpui_platform 0.3.0, gpui_platform_windows 0.3.0, gpui_refineable 0.3.0, gpui_renderer_d3d11 0.3.0, gpui_scheduler 0.3.0, gpui_shared_string 0.3.0, gpui_sum_tree 0.3.0, gpui_util 0.3.0, gpui-macros 0.3.0, gpui-pre-macros 0.3.16
+gpui 0.3.0, gpui-macros 0.3.0, gpui-pre-macros 0.3.16, gpui_derive_refineable 0.3.0, gpui_http_client 0.3.0, gpui_platform 0.3.0, gpui_platform_windows 0.3.0, gpui_refineable 0.3.0, gpui_renderer_d3d11 0.3.0, gpui_scheduler 0.3.0, gpui_shared_string 0.3.0, gpui_sum_tree 0.3.0, gpui_util 0.3.0
 ================================================================================
 
 Copyright 2022 - 2025 Zed Industries, Inc.
@@ -6240,30 +6240,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-httparse 1.10.1, num_cpus 1.17.0
-================================================================================
-
-Copyright (c) 2015-2025 Sean McArthur
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-================================================================================
 http-body 1.1.0
 ================================================================================
 
@@ -6292,6 +6268,30 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+================================================================================
+httparse 1.10.1, num_cpus 1.17.0
+================================================================================
+
+Copyright (c) 2015-2025 Sean McArthur
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ================================================================================
 httpdate 1.0.4
@@ -7842,37 +7842,6 @@ THE SOFTWARE.
 moxcms 0.8.2, pxfm 0.2.5
 ================================================================================
 
-Copyright (c) Radzivon Bartoshyk. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
-
-1.  Redistributions of source code must retain the above copyright notice, this
-    list of conditions and the following disclaimer.
-
-2.  Redistributions in binary form must reproduce the above copyright notice,
-    this list of conditions and the following disclaimer in the documentation
-    and/or other materials provided with the distribution.
-
-3.  Neither the name of the copyright holder nor the names of its
-    contributors may be used to endorse or promote products derived from
-    this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-================================================================================
-moxcms 0.8.2, pxfm 0.2.5
-================================================================================
-
 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -8074,6 +8043,37 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+================================================================================
+moxcms 0.8.2, pxfm 0.2.5
+================================================================================
+
+Copyright (c) Radzivon Bartoshyk. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1.  Redistributions of source code must retain the above copyright notice, this
+    list of conditions and the following disclaimer.
+
+2.  Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+
+3.  Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 multiversion 0.8.1, multiversion-macros 0.8.1
@@ -14132,31 +14132,6 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-utf_types 1.0.0
-================================================================================
-
-Copyright Mozilla Foundation
-
-Licensed under the Apache License (Version 2.0), or the MIT license,
-(the "Licenses") at your option. You may not use this file except in
-compliance with one of the Licenses. You may obtain copies of the
-Licenses at:
-
-   https://www.apache.org/licenses/LICENSE-2.0
-   https://opensource.org/licenses/MIT
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the Licenses is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the Licenses for the specific language governing permissions and
-limitations under the Licenses.
-
---
-
-Test code is dedicated to the Public Domain when so designated (see
-the individual files for PD/CC0-dedicated sections).
-
-================================================================================
 utf8_iter 1.1.0
 ================================================================================
 
@@ -14202,6 +14177,31 @@ Except as otherwise noted (below and/or in individual files), Rust is
 licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
+
+================================================================================
+utf_types 1.0.0
+================================================================================
+
+Copyright Mozilla Foundation
+
+Licensed under the Apache License (Version 2.0), or the MIT license,
+(the "Licenses") at your option. You may not use this file except in
+compliance with one of the Licenses. You may obtain copies of the
+Licenses at:
+
+   https://www.apache.org/licenses/LICENSE-2.0
+   https://opensource.org/licenses/MIT
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the Licenses is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the Licenses for the specific language governing permissions and
+limitations under the Licenses.
+
+--
+
+Test code is dedicated to the Public Domain when so designated (see
+the individual files for PD/CC0-dedicated sections).
 
 ================================================================================
 uuid 1.30.0

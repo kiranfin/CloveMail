@@ -5,6 +5,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 Set-Location $root
 $windows = 'x86_64-pc-windows-msvc'
+# cargo writes UTF-8, which Windows PowerShell 5 would otherwise read in the code page of the
+# console and garble the names of authors.
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 
 function Read-Text($path) {
     ([IO.File]::ReadAllText($path) -replace "`r`n?", "`n").Trim()
@@ -28,17 +31,25 @@ function Add-Text($text, $owner) {
     $texts[$text].Add($owner)
 }
 
-$crates = @($metadata.packages | Where-Object { $_.source -and $wanted["$($_.name) $($_.version)"] } |
-        Sort-Object name, version)
+# By the bytes of the names: PowerShell 5 and 7 sort words in different ways, and both have to
+# write the same file.
+function Get-Ordered($items, [scriptblock]$key) {
+    $byKey = New-Object 'Collections.Generic.SortedDictionary[string,object]' ([StringComparer]::Ordinal)
+    foreach ($item in $items) { $byKey.Add((& $key $item), $item) }
+    @($byKey.Values)
+}
+
+$used = $metadata.packages | Where-Object { $_.source -and $wanted["$($_.name) $($_.version)"] }
+$crates = Get-Ordered $used { param($crate) "$($crate.name) $($crate.version)" }
 $list = New-Object Collections.Generic.List[string]
 foreach ($crate in $crates) {
     $owner = "$($crate.name) $($crate.version)"
     $by = if ($crate.authors) { " by $($crate.authors -join ', ')" } else { '' }
     $list.Add("$owner ($($crate.license))$by")
     $folder = Split-Path $crate.manifest_path
-    $files = Get-ChildItem $folder -File |
-        Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE|UNLICENSE|COPYRIGHT)' } |
-        Sort-Object Name
+    $found = Get-ChildItem $folder -File |
+        Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE|UNLICENSE|COPYRIGHT)' }
+    $files = Get-Ordered $found { param($file) $file.Name }
     foreach ($file in $files) { Add-Text (Read-Text $file.FullName) $owner }
 }
 foreach ($font in 'Figtree', 'Geist') {
