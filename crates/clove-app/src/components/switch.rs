@@ -3,13 +3,16 @@
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::Button,
-    div, px,
+    base::motion::transition, div, px,
 };
 
-use super::icon::hint;
+use super::{NORMAL, curve, icon::hint};
 use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// How far the knob goes from off to on.
+const TRAVEL: f32 = 14.;
 
 /// An on and off switch. `label` is its tooltip and its name for screen readers.
 #[derive(IntoElement)]
@@ -38,16 +41,17 @@ impl Switch {
 }
 
 impl RenderOnce for Switch {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let (track, knob) = if self.on {
             (c.primary, c.primary_ink)
         } else {
             (c.control, c.muted)
         };
-        let knob = div().size(px(14.)).rounded(px(7.)).bg(knob);
+        let at = if self.on { TRAVEL } else { 0. };
+        let at = transition((self.id.clone(), "knob"), px(at), curve(NORMAL), window, cx);
+        let knob = div().size(px(14.)).ml(at).rounded(px(7.)).bg(knob);
         let place = div().w_full().flex().px(px(2.));
-        let place = if self.on { place.justify_end() } else { place };
         let accent = c.accent;
         Button::new(self.id)
             .accessibility_label(self.label.clone())

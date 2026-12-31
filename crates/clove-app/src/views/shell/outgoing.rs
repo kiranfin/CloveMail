@@ -5,12 +5,12 @@ use std::{collections::HashSet, time::Duration};
 
 use clove_core::compose::{DraftId, Event, State};
 use clove_store::{LeavingMail, MailStore};
-use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
+use gpui_kit::{App, Context, Window};
 
 use super::{Page, Shell, quit::Quit};
 use crate::{
     clock::Clock,
-    components::{ActionButton, ButtonKind, toast},
+    components::{ActionButton, ButtonKind, Toast, toast},
     strings,
 };
 
@@ -180,7 +180,7 @@ impl Shell {
     }
 
     /// The one word about the outbox that matters most, if there is one.
-    pub(super) fn outbox_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn outbox_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         if !self.outbox.refused.is_empty() {
             let text = format!(
                 "{} {}",
@@ -193,7 +193,7 @@ impl Shell {
                     this.outbox.refused.clear();
                     cx.notify();
                 }));
-            return Some(toast("refused", text, Some(close.into_any_element()), cx));
+            return Some(toast("refused", text, Some(close)));
         }
         self.leaving_toast(cx)
             .or_else(|| self.stopped_toast(cx))
@@ -201,7 +201,7 @@ impl Shell {
     }
 
     /// The countdown of the newest waiting mail with its way back, or that one is sent.
-    fn leaving_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn leaving_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         let now = self.outbox.clock.now(cx);
         let waiting = self.outbox.pending().filter_map(|mail| match mail.state {
             State::Waiting { due, attempts: 0 } if due > now => Some((due, mail.id)),
@@ -214,7 +214,7 @@ impl Shell {
                 .on_click(cx.listener(move |this: &mut Self, _, window, cx| {
                     this.take_back(id, window, cx);
                 }));
-            return Some(toast("leaving", text, Some(undo.into_any_element()), cx));
+            return Some(toast("leaving", text, Some(undo)));
         }
         let under_way = self.outbox.pending().any(|mail| {
             matches!(
@@ -222,10 +222,10 @@ impl Shell {
                 State::Sending { .. } | State::Waiting { attempts: 0, .. }
             )
         });
-        under_way.then(|| toast("leaving", strings::SENDING, None, cx))
+        under_way.then(|| toast("leaving", strings::SENDING, None))
     }
 
-    fn stopped_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn stopped_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         let new = |mail: &LeavingMail| stopped(mail) && !self.outbox.seen.contains(&mail.id);
         if !self.outbox.pending().any(new) {
             return None;
@@ -233,11 +233,10 @@ impl Shell {
         let show = ActionButton::new("show-outbox", strings::SHOW, ButtonKind::Secondary)
             .small()
             .on_click(cx.listener(|this: &mut Self, _, window, cx| this.show_outbox(window, cx)));
-        let show = Some(show.into_any_element());
-        Some(toast("not-sent", strings::NOT_SENT, show, cx))
+        Some(toast("not-sent", strings::NOT_SENT, Some(show)))
     }
 
-    fn recovered_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn recovered_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         if !self.outbox.recovered {
             return None;
         }
@@ -247,8 +246,7 @@ impl Shell {
                 this.outbox.recovered = false;
                 this.show_drafts(None, cx);
             }));
-        let show = Some(show.into_any_element());
-        Some(toast("recovered", strings::BACK_IN_DRAFTS, show, cx))
+        Some(toast("recovered", strings::BACK_IN_DRAFTS, Some(show)))
     }
 
     /// Whether a quit that waits for the server is under way.

@@ -83,6 +83,6 @@ pub const LANGUAGE_NOTE: Text = Text::new(
 );
 /// Note of the motion switch.
 pub const MOTION_NOTE: Text = Text::new(
-    "Listen springen, statt zu gleiten.",
-    "Lists jump instead of gliding.",
+    "Nichts gleitet, blendet oder klappt mehr.",
+    "Nothing glides, fades or unfolds.",
 );

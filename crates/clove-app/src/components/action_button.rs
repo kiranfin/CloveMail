@@ -69,6 +69,11 @@ impl ActionButton {
         }
     }
 
+    /// What it says.
+    pub(super) fn label(&self) -> SharedString {
+        self.label.clone()
+    }
+
     /// For an action whose sign says something that its words should not have to.
     #[must_use]
     pub fn icon(mut self, name: &'static str) -> Self {

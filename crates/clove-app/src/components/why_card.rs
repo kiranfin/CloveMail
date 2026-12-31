@@ -9,7 +9,7 @@ use gpui_kit::{
     anchored, base::TestSupportExt as _, deferred, div, point, px,
 };
 
-use super::{ActionButton, floating, said, shown::shown};
+use super::{ActionButton, NORMAL, arrived, floating, said, shown::shown};
 use crate::theme::{self, Palette};
 
 /// Wide enough for the longest sign.
@@ -91,7 +91,7 @@ fn row(at: usize, text: SharedString, points: Option<String>, c: &Palette) -> St
 }
 
 impl RenderOnce for WhyCard {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let sum_at = self.lines.len();
         let lines = self.lines.into_iter().enumerate();
@@ -109,7 +109,11 @@ impl RenderOnce for WhyCard {
         });
         let buttons = div().flex().gap(px(8.)).pt(px(10.)).children(self.buttons);
         let (escape, outside) = (Rc::clone(&self.on_close), self.on_close);
+        let shown = arrived("why-in", NORMAL, window, cx);
         let card: AnyElement = floating(cx)
+            .opacity(shown)
+            .relative()
+            .top(px(14. * (1. - shown)))
             .bg(c.float)
             .id("why-card")
             .test_support()

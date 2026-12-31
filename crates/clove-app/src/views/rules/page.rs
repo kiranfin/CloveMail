@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use super::lines::entry;
 use crate::{
-    components::{ActionButton, ButtonKind, Modal, Scrolled, said, state_screen},
+    components::{ActionButton, ButtonKind, Late, Modal, Scrolled, said, state_screen},
     strings, theme,
 };
 use clove_core::{
@@ -208,14 +208,11 @@ impl Render for RulesPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let none = Vec::<SharedString>::new();
         let content = match &self.state {
-            State::Loading => state_screen(
-                "rules-loading",
-                None,
-                strings::RULES_LOADING,
-                none,
-                Vec::new(),
-                cx,
-            ),
+            State::Loading => {
+                let heading = strings::RULES_LOADING;
+                let screen = state_screen("rules-loading", None, heading, none, Vec::new(), cx);
+                Late::new("rules-late", screen).into_any_element()
+            }
             State::Failed => {
                 let again =
                     ActionButton::new("rules-again", strings::TRY_AGAIN, ButtonKind::Secondary)

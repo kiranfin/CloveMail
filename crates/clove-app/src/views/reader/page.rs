@@ -13,8 +13,8 @@ use jiff::ZonedDateTime;
 use super::{Opened, Reader, SpamState, State, Web};
 use crate::{
     components::{
-        ActionButton, ButtonKind, InMail, Link, MailView, Scrolled, TextButton, address_mark,
-        avatar, banner, icon, marked_each, said, state_screen, told,
+        ActionButton, ButtonKind, Cascade, InMail, Late, Link, MailView, Scrolled, TextButton,
+        address_mark, avatar, banner, icon, marked_each, said, state_screen, told,
     },
     strings, theme,
     views::inbox::long_date,
@@ -147,7 +147,13 @@ impl Reader {
         Some(banner("spam-line", "spam", text.get(), Some(no), cx))
     }
 
-    fn page(&self, opened: &Opened, account: &Account, cx: &mut Context<Self>) -> AnyElement {
+    fn page(
+        &self,
+        opened: &Opened,
+        account: &Account,
+        parts: Cascade,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let inert = self.spam == SpamState::Folder;
         let original = (opened.letter.html.is_some() && !inert).then(|| {
             let open = cx.listener(|this: &mut Self, _, _, cx| this.open_original(cx));
@@ -169,34 +175,38 @@ impl Reader {
             .flex_col()
             .gap(px(14.))
             .p(px(20.))
-            .child(self.subject(opened, cx))
-            .child(people(opened, account, cx))
+            .child(parts.part(0, self.subject(opened, cx)))
+            .child(parts.part(2, people(opened, account, cx)))
             .children(self.spam_line(cx))
             .children((!inert).then(|| web_line(opened, cx)).flatten())
             .children(trouble)
-            .children(self.glance_card(opened, cx))
-            .child(body(opened, inert, self.text_marks(opened, cx), cx))
+            .children(self.glance_card(opened, cx).map(|card| parts.part(4, card)))
+            .child(parts.part(6, body(opened, inert, self.text_marks(opened, cx), cx)))
             .children(self.saving_line(cx))
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(8.))
-                    .children(Self::chips(&opened.letter.files, cx))
-                    .children(original)
-                    .child(div().child(rule)),
+                parts.part(
+                    8,
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(8.))
+                        .children(Self::chips(&opened.letter.files, cx))
+                        .children(original)
+                        .child(div().child(rule)),
+                ),
             )
             .into_any_element()
     }
 
-    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let none = Vec::<SharedString>::new();
         match (&self.state, &self.shown) {
             (State::Ready(opened), Some((key, account))) => {
-                let page = self.page(opened, account, cx);
                 // A place of its own for each mail, so that every one starts at its top.
                 let number = u64::try_from(key.0).unwrap_or_default();
+                let parts = Cascade::of("mail-in", number, window, cx);
+                let page = self.page(opened, account, parts, cx);
                 let id = ("reader-scroll", number);
                 Scrolled::tracked(id, div().child(page), &self.scroll)
                     .flex_1()
@@ -205,7 +215,8 @@ impl Reader {
             }
             (State::Loading, _) => {
                 let heading = strings::LOADING_MAIL;
-                state_screen("reader-loading", None, heading, none, Vec::new(), cx)
+                let screen = state_screen("reader-loading", None, heading, none, Vec::new(), cx);
+                Late::new("reader-late", screen).into_any_element()
             }
             (State::Failed(reason), _) => {
                 let again = cx.listener(|this: &mut Self, _, _, cx| this.reload(cx));
@@ -227,8 +238,8 @@ impl Reader {
 }
 
 impl Render for Reader {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = self.content(cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = self.content(window, cx);
         let find = self.find_bar(cx);
         let theme = theme::current(cx);
         div()

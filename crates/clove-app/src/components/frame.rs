@@ -1,17 +1,22 @@
 //! What dialogs and modals share: the dimmed window, the card with its title and cross, the
 //! keyboard that stays inside, and Escape.
 
-use std::{rc::Rc, sync::Arc};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui_kit::{
     AnyElement, App, Div, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     base::{FocusTrapElement as _, TestSupportExt as _},
-    div, px,
+    div,
+    prelude::FluentBuilder as _,
+    px,
 };
 
-use super::IconButton;
+use super::{IconButton, arrived};
 use crate::{strings, theme};
+
+/// How far a card rises while it appears.
+const RISE: f32 = 28.;
 
 pub(super) type CancelHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -22,13 +27,21 @@ pub(super) fn framed(
     title: SharedString,
     focus: &FocusHandle,
     on_cancel: CancelHandler,
-    cx: &App,
+    takes: Duration,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
+    let part =
+        |name: &'static str| ElementId::NamedChild(Arc::new(ElementId::from(focus)), name.into());
+    let shown = arrived(part("arrive"), takes, window, cx);
     let veil = theme::current(cx).colors.veil;
     // To a screen reader the card is a dialog of this name, which holds the rest back.
-    let key = ElementId::NamedChild(Arc::new(ElementId::from(focus)), "card".into());
+    // The card rises the last pixels into its place.
+    let card = card.when(shown < 1., |card| {
+        card.relative().top(px(RISE * (1. - shown)))
+    });
     let card = card
-        .id(key)
+        .id(part("card"))
         .role(Role::Dialog)
         .aria_label(title)
         .a11y_synthetic_children(|card| card.parent_node().set_modal());
@@ -40,6 +53,7 @@ pub(super) fn framed(
         .items_center()
         .justify_center()
         .bg(veil)
+        .opacity(shown)
         .occlude()
         .capture_key_down(move |event, window, cx| {
             if event.keystroke.key == "escape" {

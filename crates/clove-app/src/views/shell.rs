@@ -11,6 +11,7 @@ mod expired;
 mod folder_tasks;
 mod forward;
 mod later;
+mod leaving;
 mod menus;
 mod modals;
 mod moving;
@@ -38,8 +39,9 @@ use clove_store::MailStore;
 use clove_sync::{Events, SyncState};
 use compose::Writing;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Div, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
+    AnyElement, AppContext as _, Context, Div, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
+    Window, actions, div, px,
 };
 
 use super::{
@@ -59,7 +61,7 @@ use super::{
 use crate::{
     accounts::AccountBook,
     components::{
-        OpenMenu, SmoothScroll, TOASTS_LOW, TOASTS_OVER_COMPOSER, title_bar, toast, toasts,
+        Appear, OpenMenu, SmoothScroll, TOASTS_LOW, TOASTS_OVER_COMPOSER, title_bar, toast, toasts,
     },
     notifications::Notifier,
     services::Services,
@@ -141,6 +143,8 @@ pub struct Shell {
     /// The search for a folder, while it is open.
     picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
+    /// The dialogs that just closed, while they fade.
+    leaving: leaving::Leaving,
     /// Tells Windows of new mails.
     notifier: Entity<Notifier>,
     /// What Windows speaks, for the choice that follows it.
@@ -209,6 +213,7 @@ impl Shell {
             design: None,
             options: settings::Options::default(),
             settings,
+            leaving: leaving::Leaving::default(),
             notifier,
             system,
             focus,
@@ -334,7 +339,20 @@ impl Shell {
             .child(self.page(cx))
     }
 
-    fn page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// The page on screen, which fades in when it takes the place of another.
+    fn page(&self, cx: &mut Context<Self>) -> Appear {
+        let (id, from) = match self.writing.composer() {
+            Some(composer) => (ElementId::from(("composer-in", composer.entity_id())), 60.),
+            None => (
+                ElementId::NamedInteger("page-in".into(), self.page as u64),
+                20.,
+            ),
+        };
+        let frame = div().flex_1().min_w_0().min_h_0().flex().flex_col();
+        Appear::new(id, frame.child(self.shown_page(cx))).rising(from)
+    }
+
+    fn shown_page(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(composer) = self.writing.composer() {
             return composer.clone().into_any_element();
         }
@@ -409,6 +427,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let dialogs = self.dialogs(window, cx);
         let tabs = self.tabs(cx);
         let bar = title_bar(self.menu_titles(cx), tabs, cx);
         let questions = [
@@ -432,11 +451,11 @@ impl Render for Shell {
         let root = Self::actions(cx);
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
-        let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
+        let notice = self.trouble.map(|text| toast("trouble", text, None));
         let note = self
             .writing
             .note
-            .map(|text| toast("draft-note", text, None, cx));
+            .map(|text| toast("draft-note", text, None));
         // The persistent ones would otherwise cover the buttons below the text of a mail.
         let above = match self.writing.composer() {
             Some(_) => TOASTS_OVER_COMPOSER,
@@ -462,7 +481,7 @@ impl Render for Shell {
             .child(tools)
             .child(body)
             .children(self.address_menu.as_ref().map(OpenMenu::element))
-            .children(self.dialogs())
+            .children(dialogs)
             .children(questions.into_iter().flatten())
             .child(toasts);
         SmoothScroll::new(content)

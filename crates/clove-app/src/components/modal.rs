@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use super::{
-    floating,
+    SLOW, floating,
     frame::{CancelHandler, framed, heading},
     shown::shown,
 };
@@ -55,7 +55,7 @@ impl Modal {
 }
 
 impl RenderOnce for Modal {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let line = theme::current(cx).colors.line;
         let ids = ("modal-title", "modal-close");
         let head = heading(ids, self.title.clone(), Rc::clone(&self.on_close))
@@ -72,6 +72,14 @@ impl RenderOnce for Modal {
             .overflow_hidden()
             .child(head)
             .child(content);
-        framed(card, self.title, &self.focus, self.on_close, cx)
+        framed(
+            card,
+            self.title,
+            &self.focus,
+            self.on_close,
+            SLOW,
+            window,
+            cx,
+        )
     }
 }

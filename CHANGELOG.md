@@ -27,6 +27,12 @@ Polish before 1.0.0.
   another folder becomes the trash.
 - A rule can move mails to the trash and delete them for good after 1 to 365 days there. A mail
   that is taken out of the trash before then stays.
+- The app moves instead of jumping: dialogs and menus rise into place, pages, drafts and the
+  sections of the settings slide up, an opened mail comes in part by part, and the rows of the
+  lists one after the other. The side panel and the marked option of a choice glide, folders and
+  the open line of the start page unfold, and a ticked off line folds away. Nothing waits for it,
+  and "Weniger Bewegung" switches it all off.
+- "Lädt" only shows where reading takes longer than a moment.
 
 ## 0.8.0
 

@@ -20,8 +20,8 @@ use super::{
 };
 use crate::{
     components::{
-        ActionButton, Attached, AttachmentChip, ButtonKind, MailView, Scrolled, said, state_screen,
-        surface,
+        ActionButton, Appear, Attached, AttachmentChip, ButtonKind, Late, MailView, Scrolled, said,
+        state_screen, surface,
     },
     strings, theme,
     views::{composer::written, reader::reason},
@@ -272,10 +272,20 @@ impl Drafts {
     pub(super) fn beside(&self, cx: &mut Context<Self>) -> AnyElement {
         let none = Vec::<SharedString>::new();
         let content = match self.preview.as_ref().map(|preview| &preview.state) {
-            Some(State::Ready(ready)) => page(ready, cx),
+            Some(State::Ready(ready)) => {
+                let number = match self.picked {
+                    Some(Pick::Here(id)) => ("draft-in", id.0.unsigned_abs()),
+                    Some(Pick::There(key)) => ("server-draft-in", key.0.unsigned_abs()),
+                    None => ("draft-in", 0),
+                };
+                let frame = div().flex_1().min_h_0().flex().flex_col();
+                let draft = Appear::new(number, frame.child(page(ready, cx))).rising(24.);
+                draft.into_any_element()
+            }
             Some(State::Loading) => {
                 let heading = strings::LOADING_MAIL;
-                state_screen("draft-loading", None, heading, none, Vec::new(), cx)
+                let screen = state_screen("draft-loading", None, heading, none, Vec::new(), cx);
+                Late::new("draft-late", screen).into_any_element()
             }
             Some(State::Failed(reason)) => {
                 let details = [(*reason).into()];

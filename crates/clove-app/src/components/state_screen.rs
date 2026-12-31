@@ -1,12 +1,15 @@
 //! What a view shows instead of its content: under way, nothing to show and failed.
 
 use gpui_kit::{
-    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::{ActionButton, said::said};
+use super::{ActionButton, Appear, said::said};
 use crate::theme;
+
+/// How far it rises while it appears.
+const RISE: f32 = 14.;
 
 /// A centered heading with explanations and the ways out.
 pub fn state_screen(
@@ -19,7 +22,7 @@ pub fn state_screen(
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
     let detail = |text: SharedString| said(text).max_w(px(440.));
-    div()
+    let screen = div()
         .id(id)
         .test_support()
         .flex_1()
@@ -39,6 +42,12 @@ pub fn state_screen(
                 .text_color(c.text),
         )
         .children(details.into_iter().map(detail))
-        .child(div().flex().gap(px(8.)).mt(px(4.)).children(buttons))
-        .into_any_element()
+        .child(div().flex().gap(px(8.)).mt(px(4.)).children(buttons));
+    let frame = div().flex_1().min_w_0().min_h_0().flex().flex_col();
+    let arrives = Appear::new(
+        ElementId::Name(format!("{id}-in").into()),
+        frame.child(screen),
+    )
+    .rising(RISE);
+    arrives.into_any_element()
 }

@@ -16,7 +16,9 @@ use jiff::ZonedDateTime;
 
 use super::{Drafts, Entry};
 use crate::{
-    components::{DRAFT_ROW, DraftRow, PanelHeading, Scrolled, address_mark, notice, panel, said},
+    components::{
+        Cascade, DRAFT_ROW, DraftRow, PanelHeading, Scrolled, address_mark, notice, panel, said,
+    },
     strings, theme,
     views::inbox::{date_label, row_after},
 };
@@ -104,9 +106,13 @@ impl Drafts {
         let cursor = self.focus.is_focused(window);
         let listed = self.listed();
         let shown = listed.get(range).unwrap_or_default();
-        shown
+        let only = self.only.map_or(0, |only| only.0.unsigned_abs());
+        let parts = Cascade::of("draft-rows-in", only, window, cx);
+        let rows = shown
             .iter()
             .filter_map(|&entry| self.row(entry, cursor, cx))
+            .enumerate();
+        rows.map(|(at, row)| parts.part(at, row).into_any_element())
             .collect()
     }
 

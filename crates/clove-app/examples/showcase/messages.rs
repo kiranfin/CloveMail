@@ -167,15 +167,8 @@ fn questions(cx: &App) -> Vec<AnyElement> {
 
 /// The toast over a card of its own, as it lies over a window.
 fn short_word(cx: &App) -> AnyElement {
-    let undo = ActionButton::new("undo", t("Rückgängig", "Undo"), ButtonKind::Secondary)
-        .small()
-        .into_any_element();
-    let word = toast(
-        "moved",
-        t("Mail archiviert", "Mail archived"),
-        Some(undo),
-        cx,
-    );
+    let undo = ActionButton::new("undo", t("Rückgängig", "Undo"), ButtonKind::Secondary);
+    let word = toast("moved", t("Mail archiviert", "Mail archived"), Some(undo));
     div()
         .relative()
         .h(px(90.))

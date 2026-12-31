@@ -6,8 +6,8 @@ use clove_core::{importance::Choice, kinds::Kind, mail::MessageKey};
 use clove_store::{MailStore, Snooze};
 use gpui_kit::{App, ClipboardItem, Context, KeyDownEvent, Window};
 
-use super::{Asked, Load, StartPage, draw::local, words};
-use crate::strings;
+use super::{Asked, Folding, Load, StartPage, draw::local, words};
+use crate::{components::NORMAL, strings};
 
 /// How long the word about what was done stands.
 const OFFERED: Duration = Duration::from_secs(8);
@@ -96,6 +96,36 @@ impl StartPage {
         written.is_ok()
     }
 
+    /// Keeps the line of `key` a moment longer, to fold it away.
+    fn fold_away(&mut self, key: MessageKey, cx: &mut Context<Self>) {
+        let listed = self.listed();
+        let at = listed.iter().position(|task| task.key == key);
+        let Some(at) = at.filter(|_| !cx.reduce_motion()) else {
+            return;
+        };
+        let task = listed[at].clone();
+        let open = self.open_line() == Some(key);
+        self.folds += 1;
+        let number = self.folds;
+        self.folding = Some(Folding {
+            task,
+            at,
+            open,
+            number,
+        });
+        cx.spawn(async move |page, cx| {
+            cx.background_executor().timer(NORMAL).await;
+            // The window is closing if the page is gone.
+            let _ = page.update(cx, |this, cx| {
+                if this.folding.as_ref().is_some_and(|f| f.number == number) {
+                    this.folding = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Ticks a mail off.
     pub(super) fn tick_off(&mut self, key: MessageKey, cx: &mut Context<Self>) {
         if !self.write_done(key, true) {
@@ -109,6 +139,7 @@ impl StartPage {
     /// offers to take that back.
     pub(super) fn leave(&mut self, key: MessageKey, done: Done, cx: &mut Context<Self>) {
         self.changes += 1;
+        self.fold_away(key, cx);
         if self.open_line() == Some(key) {
             let listed = self.listed();
             let at = listed.iter().position(|task| task.key == key);
@@ -148,6 +179,8 @@ impl StartPage {
         let Some((key, done)) = self.offered.take() else {
             return;
         };
+        // The line comes back, so it must not be there twice.
+        self.folding = None;
         let written = match done {
             Done::Ticked => self.write_done(key, false),
             Done::Said {

@@ -10,7 +10,7 @@ use gpui_kit::{
 use super::{Check, FolderPlace, Inbox, Load};
 use crate::{
     accounts::EXPIRED,
-    components::{ActionButton, ButtonKind, said, state_screen},
+    components::{ActionButton, ButtonKind, Late, said, state_screen},
     strings, theme,
     views::{AddAddress, start_page::broken_screen, sync_status::sync_status},
 };
@@ -167,14 +167,9 @@ fn unreadable(cx: &mut Context<Inbox>) -> AnyElement {
 fn loading(cx: &App) -> AnyElement {
     let none = Vec::new();
     let buttons = Vec::new();
-    state_screen(
-        "inbox-loading",
-        None,
-        strings::LOADING_MAILS,
-        none,
-        buttons,
-        cx,
-    )
+    let heading = strings::LOADING_MAILS;
+    let screen = state_screen("inbox-loading", None, heading, none, buttons, cx);
+    Late::new("inbox-late", screen).into_any_element()
 }
 
 pub(super) fn no_address(cx: &App) -> AnyElement {

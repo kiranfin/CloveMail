@@ -1,44 +1,33 @@
 //! The dialogs that lie above the window.
 
-use gpui_kit::{AnyElement, AnyView, IntoElement as _};
+use gpui_kit::{AnyView, App, Entity, FocusHandle, Focusable};
 
 use super::Shell;
 
+fn open<V: Focusable + gpui_kit::Render, S>(
+    dialog: Option<&(Entity<V>, S)>,
+    cx: &App,
+) -> Option<(AnyView, FocusHandle)> {
+    dialog.map(|(view, _)| (view.clone().into(), view.read(cx).focus_handle(cx)))
+}
+
 impl Shell {
-    /// The dialogs that are open, above the window.
-    pub(super) fn dialogs(&self) -> impl Iterator<Item = AnyElement> {
-        let element = |view: AnyView| view.into_any_element();
+    /// The dialogs that are open, in the order they are drawn in, each with its keyboard.
+    pub(super) fn open_dialogs(&self, cx: &App) -> Vec<(AnyView, FocusHandle)> {
         let settings = self.options.view.as_ref().filter(|_| self.options.open);
-        let settings = settings.map(|(view, _)| view.clone().into());
-        let rules = self
-            .rules
-            .page
-            .as_ref()
-            .map(|(view, _)| view.clone().into());
-        let account = self.dialog.as_ref().map(|(view, _)| view.clone().into());
-        let picker = self.picker.as_ref().map(|(view, _)| view.clone().into());
-        let editor = self
-            .rules
-            .editor
-            .as_ref()
-            .map(|(view, _)| view.clone().into());
-        let copy = self
-            .rules
-            .copy
-            .as_ref()
-            .map(|(view, _)| view.clone().into());
-        let folder = self
-            .folder_dialog
-            .as_ref()
-            .map(|(view, _)| view.clone().into());
-        let day = self
-            .day_dialog
-            .as_ref()
-            .map(|(view, _)| view.clone().into());
         // The modals first: everything else opens above them.
-        [settings, rules, account, picker, editor, copy, folder, day]
-            .into_iter()
-            .flatten()
-            .map(element)
+        [
+            open(settings, cx),
+            open(self.rules.page.as_ref(), cx),
+            open(self.dialog.as_ref(), cx),
+            open(self.picker.as_ref(), cx),
+            open(self.rules.editor.as_ref(), cx),
+            open(self.rules.copy.as_ref(), cx),
+            open(self.folder_dialog.as_ref(), cx),
+            open(self.day_dialog.as_ref(), cx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }

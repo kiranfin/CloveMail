@@ -7,7 +7,9 @@ use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, KeyDownEvent,
     ParentElement as _, ScrollStrategy, Styled as _, Window,
     base::{TestSupportExt as _, v_virtual_list},
-    div, px, size,
+    div,
+    prelude::FluentBuilder as _,
+    px, size,
 };
 
 use super::{Line, RowKey, Shell, Target, lines::Sign};
@@ -70,10 +72,10 @@ impl Shell {
         let lines = Rc::new(self.lines(narrow, cx));
         let focused = self.tree.focus.is_focused(window);
         let cursor = focused.then(|| self.cursor_in(&lines)).flatten();
-        let heights = lines
-            .iter()
-            .enumerate()
-            .map(|(at, line)| size(px(0.), px(above(line, at, narrow) + height(line, narrow))));
+        let shares = self.shares(&lines, window, cx);
+        let full = |line: &Line, at| above(line, at, narrow) + height(line, narrow);
+        let heights = lines.iter().zip(&shares).enumerate();
+        let heights = heights.map(|(at, (line, share))| size(px(0.), px(full(line, at) * share)));
         let heights = Rc::new(heights.collect());
         let shown = Rc::clone(&lines);
         let draw =
@@ -83,7 +85,12 @@ impl Shell {
                 lines
                     .map(|(line, at)| {
                         let row = Self::line(line, narrow, cursor == Some(at), cx);
-                        div().w_full().pt(px(above(line, at, narrow))).child(row)
+                        let share = shares.get(at).copied().unwrap_or(1.);
+                        let row = div().w_full().pt(px(above(line, at, narrow))).child(row);
+                        row.when(share < 1., |row| {
+                            let full = above(line, at, narrow) + height(line, narrow);
+                            row.h(px(full * share)).overflow_hidden().opacity(share)
+                        })
                     })
                     .collect::<Vec<_>>()
             };

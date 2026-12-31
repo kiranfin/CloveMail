@@ -23,7 +23,7 @@ impl Shell {
             outgoing: self.outbox.pending().count(),
             list,
         };
-        side_panel::side_panel(shown, cx)
+        side_panel::side_panel(shown, window, cx)
     }
 
     fn current_entry(&self, cx: &Context<Self>) -> Option<Page> {

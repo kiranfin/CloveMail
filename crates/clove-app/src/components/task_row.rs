@@ -15,13 +15,15 @@ use super::{
     spoken::spoken,
     tick_box,
 };
-use super::{cut_line, cut_small};
+use super::{cut_line, cut_small, folded};
 use crate::theme::{self, Palette};
 
 /// Height of a closed line.
 const LINE: f32 = 40.;
 /// How far the text of the open line is set in, under sender and subject.
 const INSET: f32 = 57.;
+/// A bit more than what the open line says below, to unfold up to.
+const MORE: f32 = 140.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -33,6 +35,8 @@ pub struct TaskMore {
     pub reason: Option<SharedString>,
     /// What can be done with it.
     pub buttons: Vec<AnyElement>,
+    /// How far it has unfolded, 1 once it is all there.
+    pub unfolded: f32,
 }
 
 /// One important mail.
@@ -186,6 +190,8 @@ impl RenderOnce for TaskRow {
                 .child(head)
                 .into_any_element();
         };
+        let unfolded = more.unfolded;
+        let below_of = below(more, &c);
         div()
             .id(id)
             .test_support()
@@ -197,7 +203,7 @@ impl RenderOnce for TaskRow {
             .rounded(px(radius))
             .bg(c.control)
             .child(head)
-            .child(below(more, &c))
+            .child(folded(below_of, unfolded, MORE))
             .into_any_element()
     }
 }

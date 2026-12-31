@@ -13,7 +13,7 @@ use jiff::ZonedDateTime;
 use super::{EmptyWanted, Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
-        ActionButton, ButtonKind, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
+        ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
         address_color, panel, said, state_screen, surface,
     },
     strings, theme,
@@ -103,12 +103,13 @@ impl Inbox {
         let now = ZonedDateTime::now();
         let cursor = self.focus.is_focused(window);
         let places = self.listed.get(range).unwrap_or_default();
+        let parts = Cascade::of("inbox-rows-in", self.shows, window, cx);
         let mut rows = Vec::with_capacity(places.len());
         for mail in places.iter().map(|&i| &mails[i]) {
             let account = self.accounts.iter().find(|a| a.id == mail.account);
             if let Some(account) = account {
                 let row = self.row(mail, account, &now, cursor, cx);
-                rows.push(row.into_any_element());
+                rows.push(parts.part(rows.len(), row).into_any_element());
             }
         }
         rows

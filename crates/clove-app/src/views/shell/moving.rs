@@ -2,11 +2,11 @@
 //! panel, and the word that offers to take a move back.
 
 use clove_core::mail::{Action, FolderId, MessageKey};
-use gpui_kit::{AnyElement, AppContext as _, Context, IntoElement as _, Window};
+use gpui_kit::{AppContext as _, Context, Window};
 
 use super::{MoveMails, Page, Shell};
 use crate::{
-    components::{ActionButton, ButtonKind, toast},
+    components::{ActionButton, ButtonKind, Toast, toast},
     strings,
     views::move_picker::{MovePicker, Picked},
 };
@@ -76,7 +76,7 @@ impl Shell {
     }
 
     /// What was just moved, with the way back.
-    pub(super) fn moved_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn moved_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         let text = self.inbox.read(cx).moved()?;
         let undo = ActionButton::new("undo-move", strings::UNDO, ButtonKind::Secondary)
             .small()
@@ -86,11 +86,11 @@ impl Shell {
                     inbox.take_keys(window, cx);
                 });
             }));
-        Some(toast("moved", text, Some(undo.into_any_element()), cx))
+        Some(toast("moved", text, Some(undo)))
     }
 
     /// The word about a mail that just left the start page, with the way back.
-    pub(super) fn start_toast(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn start_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         let (text, id) = self.start.read(cx).offered(cx)?;
         let undo = ActionButton::new("undo-done", strings::UNDO, ButtonKind::Secondary)
             .small()
@@ -100,6 +100,6 @@ impl Shell {
                     start.take_keys(window, cx);
                 });
             }));
-        Some(toast(id, text, Some(undo.into_any_element()), cx))
+        Some(toast(id, text, Some(undo)))
     }
 }

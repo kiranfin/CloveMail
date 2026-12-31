@@ -12,7 +12,7 @@ use jiff::ZonedDateTime;
 use super::{Load, StartPage, draw};
 use crate::{
     accounts::{Broken, EXPIRED},
-    components::{ActionButton, ButtonKind, icon, state_screen},
+    components::{ActionButton, ButtonKind, Late, icon, state_screen},
     strings, theme,
     views::{AddAddress, inbox::date_label, sync_status::sync_status},
 };
@@ -72,7 +72,8 @@ impl StartPage {
             let screen = state_screen(id, None, heading, Vec::new(), vec![again], cx);
             return alone(screen, cx);
         }
-        alone(quiet("start-loading", strings::LOOKING, cx), cx)
+        let looking = quiet("start-loading", strings::LOOKING, cx);
+        alone(Late::new("start-late", looking).into_any_element(), cx)
     }
 
     /// What stands in the middle while nothing is important: the first fetch, a fetch that

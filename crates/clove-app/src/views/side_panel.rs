@@ -3,12 +3,13 @@
 
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Styled as _, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
+    Styled as _, Window, base::TestSupportExt as _, base::motion::transition, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{Shell, ToggleSidebar, shell::Page};
 use crate::{
-    components::{IconButton, NavEntry, icon, said},
+    components::{IconButton, NORMAL, NavEntry, curve, icon, said},
     strings, theme,
 };
 
@@ -41,7 +42,7 @@ pub(super) struct Shown {
     pub(super) list: AnyElement,
 }
 
-pub(super) fn side_panel(shown: Shown, cx: &mut Context<Shell>) -> AnyElement {
+pub(super) fn side_panel(shown: Shown, window: &mut Window, cx: &mut Context<Shell>) -> AnyElement {
     let (narrow, known) = (shown.narrow, shown.known);
     let pages = pages(&shown, cx);
     let none = (!narrow && known && shown.none).then(|| {
@@ -53,10 +54,14 @@ pub(super) fn side_panel(shown: Shown, cx: &mut Context<Shell>) -> AnyElement {
             .py(px(4.))
             .text_color(muted)
     });
+    let wanted = px(if narrow { NARROW } else { WIDE });
+    let width = transition("sidebar-width", wanted, curve(NORMAL), window, cx);
     div()
         .id("sidebar")
         .test_support()
-        .w(px(if narrow { NARROW } else { WIDE }))
+        .w(width)
+        // While it glides, what does not fit yet is cut.
+        .when(width != wanted, gpui_kit::Styled::overflow_hidden)
         .flex_shrink_0()
         .min_h_0()
         .flex()

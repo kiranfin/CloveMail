@@ -22,6 +22,7 @@ mod look;
 mod mail;
 mod microsoft;
 mod modals;
+mod motion;
 mod moving;
 mod notifications;
 mod reader;

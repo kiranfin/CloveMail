@@ -3,6 +3,7 @@
 
 mod act;
 mod draw;
+mod lines;
 mod side;
 mod snooze;
 mod states;
@@ -75,6 +76,16 @@ enum Reading {
     Stale,
 }
 
+/// A line that just left the page and still folds away.
+struct Folding {
+    task: Task,
+    /// Where it was among the lines.
+    at: usize,
+    open: bool,
+    /// Tells one folding from the next.
+    number: u64,
+}
+
 /// The start page.
 pub(crate) struct StartPage {
     database: PathBuf,
@@ -96,6 +107,9 @@ pub(crate) struct StartPage {
     /// How many changes the user made, so that a read from before one is not taken.
     changes: u64,
     not_saved: bool,
+    folding: Option<Folding>,
+    /// How many lines have folded.
+    folds: u64,
     /// The menu of times to put a mail aside until, while it is open.
     menu: Option<OpenMenu>,
     /// The card that says why a mail is here, while it is open.
@@ -133,6 +147,8 @@ impl StartPage {
             offers: 0,
             changes: 0,
             not_saved: false,
+            folding: None,
+            folds: 0,
             menu: None,
             why: None,
             reading: Reading::Idle,
@@ -233,10 +249,14 @@ impl StartPage {
     }
 
     /// The picture, the list and the column beside it.
-    fn page(&self, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
+    fn page(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (AnyElement, Option<AnyElement>) {
         match &self.load {
             Load::Ready(today) if !self.accounts.is_empty() && self.broken.is_none() => {
-                (self.content(today, cx), self.side(today, cx))
+                (self.content(today, window, cx), self.side(today, cx))
             }
             _ => (self.instead(cx), None),
         }
@@ -244,8 +264,8 @@ impl StartPage {
 }
 
 impl Render for StartPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (content, side) = self.page(cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (content, side) = self.page(window, cx);
         let theme = theme::current(cx);
         let main = div()
             .flex_1()

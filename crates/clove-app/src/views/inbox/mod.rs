@@ -91,6 +91,8 @@ pub(crate) struct Inbox {
     /// Something changed while reading.
     stale: bool,
     scroll: UniformListScrollHandle,
+    /// Counts the places shown, so that each one's rows come in anew.
+    shows: u64,
     focus: FocusHandle,
     /// Where the picked mail is read.
     reader: Entity<Reader>,
@@ -151,6 +153,7 @@ impl Inbox {
             reading: false,
             stale: false,
             scroll: UniformListScrollHandle::new(),
+            shows: 0,
             focus: cx.focus_handle().tab_stop(true),
         }
     }
@@ -188,6 +191,7 @@ impl Inbox {
                 self.end_search(cx);
             }
             self.place = place;
+            self.shows += 1;
             self.selection.only(None);
             self.check = None;
             if other_mails {

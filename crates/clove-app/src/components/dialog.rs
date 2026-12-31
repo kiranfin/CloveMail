@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use super::Scrolled;
 use super::{
-    ActionButton, floating,
+    ActionButton, NORMAL, floating,
     frame::{CancelHandler, framed, heading},
     shown::shown,
 };
@@ -165,6 +165,14 @@ impl RenderOnce for Dialog {
             .child(heading(ids, self.title.clone(), Rc::clone(&self.on_cancel)))
             .child(body)
             .children(footer);
-        framed(card, self.title, &self.focus, self.on_cancel, cx)
+        framed(
+            card,
+            self.title,
+            &self.focus,
+            self.on_cancel,
+            NORMAL,
+            window,
+            cx,
+        )
     }
 }

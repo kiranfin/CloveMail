@@ -7,7 +7,7 @@ use gpui_kit::{
 
 use super::{Section, SettingsAsk, SettingsPage};
 use crate::{
-    components::{Modal, NavEntry, OpenMenu, Scrolled, icon, said},
+    components::{Appear, Modal, NavEntry, OpenMenu, Scrolled, icon, said},
     strings::{self, Text},
     theme,
 };
@@ -139,7 +139,10 @@ impl SettingsPage {
             .py(px(24.))
             .child(header)
             .children(content);
-        Scrolled::column("settings-scroll", column)
+        // Each section comes in anew.
+        let id = ("section-in", self.section as usize);
+        let column = Appear::new(id, div().child(column)).rising(18.);
+        Scrolled::column("settings-scroll", div().child(column))
             .flex_1()
             .min_w_0()
             .min_h_0()
