@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use jiff::ZonedDateTime;
 
-use super::{Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
+use super::{EmptyWanted, Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
         ActionButton, ButtonKind, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
@@ -127,8 +127,25 @@ impl Inbox {
             .flex()
             .flex_col()
             .children(self.trouble(cx))
+            .children(self.trash_tools(cx))
             .child(list.flex_1().min_h_0())
             .into_any_element()
+    }
+
+    /// Above the mails of a trash, the button that empties it.
+    fn trash_tools(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let folder = self.place.folder()?;
+        if folder.role != Some(FolderRole::Trash) {
+            return None;
+        }
+        let account = folder.account;
+        let ask = cx.listener(move |_, _, _, cx| cx.emit(EmptyWanted(account)));
+        let kind = ButtonKind::SecondaryDanger;
+        let button = ActionButton::new("trash-empty", strings::EMPTY_TRASH, kind)
+            .small()
+            .on_click(ask);
+        let row = div().flex_shrink_0().flex().px(px(8.)).pb(px(8.));
+        Some(row.child(button).into_any_element())
     }
 
     fn heading(&self, cx: &Context<Self>) -> PanelHeading {

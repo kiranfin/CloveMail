@@ -1,6 +1,6 @@
 //! The IMAP commands for folders and for changing something on the server. Nothing is ever
-//! expunged but the original of a mail that was just copied elsewhere, and the copy of a
-//! draft that was replaced or sent.
+//! expunged but the original of a mail that was just copied elsewhere, the copy of a draft
+//! that was replaced or sent, and what a trash holds when it is emptied.
 
 use std::time::Duration;
 
@@ -186,6 +186,30 @@ impl Session {
             self.ask(&expunge, self.patience, |_| {}).await?;
         }
         Ok(())
+    }
+
+    /// Deletes these mails of the open folder for good. A server that cannot expunge single
+    /// mails only gets them marked, until [`Self::expunge_marked`].
+    pub(crate) async fn delete_for_good(&mut self, uids: &[u32]) -> Result<(), ConnectError> {
+        let set: Vec<_> = uids.iter().map(u32::to_string).collect();
+        let set = set.join(",");
+        let mark = format!("UID STORE {set} +FLAGS.SILENT (\\Deleted)");
+        self.ask(&mark, self.patience, |_| {}).await?;
+        if self.abilities().await?.uid_expunge {
+            let expunge = format!("UID EXPUNGE {set}");
+            self.ask(&expunge, self.patience, |_| {}).await?;
+        }
+        Ok(())
+    }
+
+    /// On a server that cannot expunge single mails, removes everything of the open folder
+    /// that is marked as deleted. Only right for a trash that is being emptied, where all of
+    /// it is meant to go, also what an earlier try left marked.
+    pub(crate) async fn expunge_marked(&mut self) -> Result<(), ConnectError> {
+        if self.abilities().await?.uid_expunge {
+            return Ok(());
+        }
+        self.ask("EXPUNGE", self.patience, |_| {}).await
     }
 
     /// The mails of the open folder with this `Message-ID`.

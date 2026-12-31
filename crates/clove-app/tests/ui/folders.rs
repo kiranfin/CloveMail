@@ -7,9 +7,9 @@ use gpui_kit::{ElementId, TestAppContext};
 
 use crate::common::{App, World};
 
-const ADDRESS: (&str, u64) = ("address", 1);
+pub const ADDRESS: (&str, u64) = ("address", 1);
 
-fn add(app: &mut App<'_>) {
+pub fn add(app: &mut App<'_>) {
     app.click("add-address");
     app.type_into("account-address", "jo@gmx.de");
     app.type_into("account-password", "secret");
@@ -17,7 +17,7 @@ fn add(app: &mut App<'_>) {
 }
 
 /// The arrow of the address, or of a folder.
-fn arrow(entry: (&'static str, u64)) -> ElementId {
+pub fn arrow(entry: (&'static str, u64)) -> ElementId {
     (ElementId::from(entry), "fold").into()
 }
 
@@ -30,7 +30,7 @@ fn listed(name: &str, role: Option<FolderRole>) -> ListedFolder {
     }
 }
 
-fn mail(uid: u32, subject: &str) -> NewMessage {
+pub fn mail(uid: u32, subject: &str) -> NewMessage {
     NewMessage {
         uid,
         envelope: Envelope {
@@ -47,7 +47,7 @@ fn mail(uid: u32, subject: &str) -> NewMessage {
 
 /// Puts the folders into the database, as the sync would, and says so. Returns the ids in
 /// the order of the names.
-fn folders(app: &mut App<'_>, world: &World, names: &[(&str, Option<FolderRole>)]) -> Vec<u64> {
+pub fn folders(app: &mut App<'_>, world: &World, names: &[(&str, Option<FolderRole>)]) -> Vec<u64> {
     let mut store = world.mail_store();
     let account = AccountId(1);
     let there: Vec<_> = names.iter().map(|&(n, role)| listed(n, role)).collect();
@@ -63,7 +63,7 @@ fn folders(app: &mut App<'_>, world: &World, names: &[(&str, Option<FolderRole>)
     ids
 }
 
-fn put(app: &mut App<'_>, world: &World, folder: u64, mails: &[NewMessage]) {
+pub fn put(app: &mut App<'_>, world: &World, folder: u64, mails: &[NewMessage]) {
     let id = FolderId(i64::try_from(folder).unwrap());
     world.mail_store().save_messages(id, mails).unwrap();
     world.servers.tell(1, SyncState::FoldersChanged);

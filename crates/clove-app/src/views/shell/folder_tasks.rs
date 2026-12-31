@@ -27,6 +27,8 @@ pub(crate) enum FolderTask {
     NewBelow,
     Rename,
     Delete,
+    /// Delete every mail of the trash for good.
+    Empty,
 }
 
 impl Shell {
@@ -68,6 +70,12 @@ impl Shell {
                 let mails = self.mails_in(folder.id);
                 Task::Delete { folder, mails }
             }
+            (FolderTask::Empty, Some(folder)) if folder.role == Some(FolderRole::Trash) => {
+                let Some(task) = self.emptying_of(account, folder, cx) else {
+                    return;
+                };
+                task
+            }
             _ => return,
         };
         let there = self.inbox.read(cx).folders(account).to_vec();
@@ -75,12 +83,71 @@ impl Shell {
         let dialog = cx.new(|cx| FolderDialog::new(servers, account, there, task, window, cx));
         let done = cx.subscribe_in(&dialog, window, |this, _, _: &Closed, window, cx| {
             this.folder_dialog = None;
-            this.focus.focus(window, cx);
+            // Asked from the settings, which stay open below.
+            if this.options.open {
+                this.give_back(window, cx);
+                this.inform_settings(cx);
+            } else {
+                this.focus.focus(window, cx);
+            }
             this.inform_inbox(cx);
             cx.notify();
         });
         self.folder_dialog = Some((dialog, done));
         cx.notify();
+    }
+
+    /// What the question about emptying a trash says. An empty one is only said to be so.
+    fn emptying_of(
+        &mut self,
+        account: AccountId,
+        folder: Folder,
+        cx: &mut Context<Self>,
+    ) -> Option<Task> {
+        let accounts = self.book.accounts();
+        let found = accounts.iter().find(|a| a.id == account)?;
+        let address = found.settings.address.as_str().to_owned();
+        let mails = self.mails_in(folder.id);
+        if mails == 0 {
+            self.tell(strings::TRASH_IS_EMPTY, cx);
+            return None;
+        }
+        Some(Task::Empty {
+            folder,
+            mails,
+            address,
+        })
+    }
+
+    /// Asks whether the trash of an address shall be emptied.
+    pub(super) fn empty_trash(
+        &mut self,
+        account: AccountId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let trash = MailStore::open(&self.database).and_then(|store| store.trash(account));
+        match trash {
+            Ok(Some(folder)) => {
+                self.folder_task(FolderTask::Empty, account, Some(folder), window, cx);
+            }
+            Ok(None) => self.tell(strings::NO_TRASH, cx),
+            Err(error) => {
+                tracing::warn!(%error, "the trash cannot be found");
+                self.tell(strings::ACTION_FAILED, cx);
+            }
+        }
+    }
+
+    /// Says once that a trash does not empty itself any more.
+    pub(super) fn say_emptying_stopped(&mut self, account: AccountId, cx: &mut Context<Self>) {
+        let stopped = MailStore::open(&self.database)
+            .and_then(|mut store| store.tell_emptying_stopped(account));
+        match stopped {
+            Ok(true) => self.tell(strings::EMPTYING_STOPPED_NOTE, cx),
+            Ok(false) => {}
+            Err(error) => tracing::warn!(%error, "the trash settings cannot be read"),
+        }
     }
 
     /// How many mails a folder has, by what the server said and what is here.
@@ -148,10 +215,16 @@ impl Shell {
             MenuItem::new(label, act)
         };
         let own = folder.role.is_none();
-        let mut lines = vec![MenuLine::Item(item(
+        let mut lines = Vec::new();
+        if folder.role == Some(FolderRole::Trash) {
+            let empty =
+                item(strings::EMPTY_TRASH, FolderTask::Empty).enabled(self.mails_in(folder.id) > 0);
+            lines.extend([MenuLine::Item(empty), MenuLine::Separator]);
+        }
+        lines.push(MenuLine::Item(item(
             strings::NEW_SUBFOLDER,
             FolderTask::NewBelow,
-        ))];
+        )));
         if own {
             let rename = item(strings::RENAME_FOLDER, FolderTask::Rename);
             lines.push(MenuLine::Item(rename.shortcut(Some("F2".into()))));

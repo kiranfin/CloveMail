@@ -1,7 +1,7 @@
 //! The menu of the right button on a row. It acts on the picked mails if the row is one of
 //! them, else on that row alone.
 
-use clove_core::mail::{Action, MessageKey};
+use clove_core::mail::{AccountId, Action, MessageKey};
 use clove_store::MailStore;
 use gpui_kit::{Context, EventEmitter, Pixels, Point, Window};
 
@@ -20,6 +20,11 @@ impl EventEmitter<MoveAsked> for Inbox {}
 pub(crate) struct RuleWanted(pub(crate) MessageKey);
 
 impl EventEmitter<RuleWanted> for Inbox {}
+
+/// The user wants the trash of an address emptied.
+pub(crate) struct EmptyWanted(pub(crate) AccountId);
+
+impl EventEmitter<EmptyWanted> for Inbox {}
 
 impl Inbox {
     fn lines(&self, keys: &[MessageKey], cx: &Context<Self>) -> Vec<MenuLine> {

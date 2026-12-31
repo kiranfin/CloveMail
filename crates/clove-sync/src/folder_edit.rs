@@ -1,5 +1,5 @@
-//! Making, renaming and removing folders, at once on the server. Removing one never deletes
-//! mails: they go to the trash first.
+//! Making, renaming, removing and emptying folders, at once on the server. Removing one never
+//! deletes mails: they go to the trash first. Only the trash can be emptied.
 
 use std::rc::Rc;
 
@@ -7,7 +7,8 @@ use clove_core::mail::{Account, FolderId, FolderRole};
 use clove_store::{Folder, MailStore};
 
 use crate::{
-    ConnectError, Proof, Session, SyncError, SyncState, push::Targets, sweep, worker::Surroundings,
+    ConnectError, Proof, Session, SyncError, SyncState, empty::empty, push::Targets, sweep,
+    worker::Surroundings,
 };
 
 /// What is done with a folder. Names are written as the server takes them.
@@ -19,6 +20,8 @@ pub enum FolderEdit {
     Rename(FolderId, String),
     /// Remove one, its mails going to the trash.
     Delete(FolderId),
+    /// Delete every mail of the trash for good.
+    Empty(FolderId),
 }
 
 /// Moves every mail of `folder` to the trash, then removes the folder.
@@ -69,6 +72,10 @@ async fn apply(
                 return Err(ConnectError::Refused.into());
             }
             delete(session, store, account, &folder).await?;
+        }
+        FolderEdit::Empty(id) => {
+            let folder = known(store, id)?.ok_or(SyncError::Gone)?;
+            empty(session, store, account.id, &folder).await?;
         }
     }
     Ok(())

@@ -20,6 +20,11 @@ Polish before 1.0.0.
   question.
 - Drafts that only the server has can be previewed and discarded too. Pictures from the web stay
   blocked in them.
+- "Papierkorb leeren" in the menu of the trash and above its list deletes all of its mails for
+  good, after asking.
+- The settings have a section "Papierkorb": each address can empty its trash by itself, every one
+  day to 52 weeks, off by default. It happens while Clove Mail runs, and switches itself off if
+  another folder becomes the trash.
 
 ## 0.8.0
 

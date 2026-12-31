@@ -320,7 +320,7 @@ impl Inbox {
             }
             ["UID", "STORE", uid, change] => {
                 let on = change.starts_with('+');
-                for mail in self.mails.iter_mut().filter(|m| m.uid.to_string() == *uid) {
+                for mail in self.mails.iter_mut().filter(|m| in_set(uid, m.uid)) {
                     if change.contains("Seen") {
                         mail.seen = on;
                     } else if change.contains("Flagged") {
@@ -334,16 +334,16 @@ impl Inbox {
                 self.take_to(verb, uid, folder, answer);
             }
             ["UID", "EXPUNGE", uid] => {
-                self.mails
-                    .retain(|m| !(m.deleted && m.uid.to_string() == *uid));
+                self.mails.retain(|m| !(m.deleted && in_set(uid, m.uid)));
             }
+            ["EXPUNGE"] => self.mails.retain(|m| !m.deleted),
             _ => return false,
         }
         true
     }
 
     fn fetch(&self, set: &str, items: &str, answer: &mut Vec<u8>) {
-        let wanted = |uid: u32| set == "1:*" || set.split(',').any(|one| one == uid.to_string());
+        let wanted = |uid: u32| set == "1:*" || in_set(set, uid);
         let since = items
             .split_once("(CHANGEDSINCE ")
             .and_then(|(_, rest)| rest.trim_end_matches(')').parse().ok())
@@ -378,6 +378,11 @@ impl Inbox {
             answer.extend(line.bytes());
         }
     }
+}
+
+/// Whether a list of numbers such as `1,2,5` names `uid`.
+fn in_set(set: &str, uid: u32) -> bool {
+    set.split(',').any(|one| one == uid.to_string())
 }
 
 /// Waits for `DONE` and tells of mails that arrive or go meanwhile. `None` once the client

@@ -30,7 +30,7 @@ use gpui_kit::{
 pub(crate) use date::{date_label, full_date, long_date};
 pub(crate) use drag::DraggedMails;
 pub(crate) use keys::target as row_after;
-pub(crate) use menu::{MoveAsked, RuleWanted};
+pub(crate) use menu::{EmptyWanted, MoveAsked, RuleWanted};
 pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_title};
 
 use super::reader::{Reader, RuleAsked, Shown, SpamAsked, SpamState};

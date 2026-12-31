@@ -49,7 +49,7 @@ use super::{
     drafts::Drafts,
     folder_dialog::FolderDialog,
     folders::Tree,
-    inbox::{Inbox, MoveAsked, Place, RuleWanted},
+    inbox::{EmptyWanted, Inbox, MoveAsked, Place, RuleWanted},
     later::Later,
     move_picker::MovePicker,
     outbox::outbox_page,
@@ -248,6 +248,10 @@ impl Shell {
             this.rule_from_mail(asked.0, window, cx);
         })
         .detach();
+        cx.subscribe_in(inbox, window, |this, _, asked: &EmptyWanted, window, cx| {
+            this.empty_trash(asked.0, window, cx);
+        })
+        .detach();
         cx.subscribe_in(inbox, window, |this, _, asked: &MoveAsked, window, cx| {
             this.ask_folder(asked.0.clone(), window, cx);
         })
@@ -265,6 +269,9 @@ impl Shell {
                     shell.book.note(event);
                     shell.inform_inbox(cx);
                     shell.look_for_news(event.state, cx);
+                    if event.state == SyncState::FoldersChanged {
+                        shell.say_emptying_stopped(event.account, cx);
+                    }
                     // The drafts folder may hold something new, or something less.
                     if matches!(event.state, SyncState::UpToDate { .. }) {
                         shell.reload_drafts(cx);

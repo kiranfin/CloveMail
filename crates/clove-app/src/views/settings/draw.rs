@@ -31,11 +31,12 @@ pub(super) fn quiet(id: &'static str, text: Text, cx: &App) -> AnyElement {
 
 impl Section {
     /// Every section, in the order of the list.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Addresses,
         Self::Reading,
         Self::Writing,
         Self::Rules,
+        Self::Trash,
         Self::Notifications,
         Self::Start,
         Self::Language,
@@ -47,6 +48,7 @@ impl Section {
             Self::Reading => strings::SECTION_READING,
             Self::Writing => strings::SECTION_WRITING,
             Self::Rules => strings::SECTION_RULES,
+            Self::Trash => strings::SECTION_TRASH,
             Self::Notifications => strings::SECTION_NOTIFY,
             Self::Start => strings::SECTION_START,
             Self::Language => strings::SECTION_LANGUAGE,
@@ -59,6 +61,7 @@ impl Section {
             Self::Reading => strings::READING_NOTE,
             Self::Writing => strings::WRITING_NOTE,
             Self::Rules => strings::RULES_SECTION_NOTE,
+            Self::Trash => strings::TRASH_NOTE,
             Self::Notifications => strings::NOTIFY_NOTE,
             Self::Start => strings::START_NOTE,
             Self::Language => strings::LANGUAGE_NOTE,
@@ -71,6 +74,7 @@ impl Section {
             Self::Reading => ("section-reading", "book"),
             Self::Writing => ("section-writing", "compose"),
             Self::Rules => ("section-rules", "spam"),
+            Self::Trash => ("section-trash", "trash"),
             Self::Notifications => ("section-notify", "bell"),
             Self::Start => ("section-start", "start"),
             Self::Language => ("section-language", "look"),
@@ -109,6 +113,7 @@ impl SettingsPage {
             Section::Reading => vec![self.glance_row(cx)],
             Section::Writing => vec![self.undo_row(cx)],
             Section::Rules => self.rule_rows(cx),
+            Section::Trash => vec![self.trash.clone().into_any_element()],
             Section::Notifications => self.notify_rows(cx),
             Section::Start => self.sender_rows(cx),
             Section::Language => self.language_rows(cx),

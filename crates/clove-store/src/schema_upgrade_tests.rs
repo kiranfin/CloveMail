@@ -155,3 +155,24 @@ fn what_a_migration_deletes_leaves_no_parts_behind() {
     assert_eq!(count(&store, "messages"), 0);
     assert_eq!(count(&store, "bodies"), 0);
 }
+
+/// How many migrations 0.8.0 knew.
+const V0_8_0: usize = 19;
+
+#[test]
+fn a_database_of_0_8_0_keeps_its_mails_and_no_trash_is_emptied_by_itself() {
+    let scratch = Scratch::new();
+    let old = MailStore::open_as(&scratch.file(), &MIGRATIONS[..V0_8_0]).unwrap();
+    old.db
+        .execute_batch(
+            "INSERT INTO accounts (address, name, color, symbol, host, port, tls, user)
+             VALUES ('jo@example.org', 'A', 0, 0, 'h', 993, 0, 'jo');",
+        )
+        .unwrap();
+    drop(old);
+
+    let store = MailStore::open(&scratch.file()).unwrap();
+
+    let account = store.accounts().unwrap()[0].id;
+    assert!(!store.emptying(account).unwrap().enabled);
+}

@@ -6,6 +6,7 @@ mod general;
 mod notifications;
 mod senders;
 mod spam;
+mod trash;
 
 use std::path::PathBuf;
 
@@ -20,6 +21,7 @@ use gpui_kit::{
     Window,
 };
 use spam::{SpamChanged, SpamSettings};
+use trash::{EmptyNow, TrashSettings};
 
 use crate::{
     accounts::{AccountBook, Broken},
@@ -33,6 +35,7 @@ pub(crate) enum Section {
     Reading,
     Writing,
     Rules,
+    Trash,
     Notifications,
     Start,
     Language,
@@ -50,6 +53,8 @@ pub(crate) enum SettingsAsk {
     Notify(Notifications),
     /// Marks or mails may look different now.
     SpamChanged,
+    /// Empty the trash of an address, after asking.
+    EmptyTrash(AccountId),
     Close,
 }
 
@@ -66,6 +71,8 @@ pub(crate) struct SettingsPage {
     not_saved: bool,
     spam: Entity<SpamSettings>,
     _spam_changes: Subscription,
+    trash: Entity<TrashSettings>,
+    _empty_asks: Subscription,
     /// The menu of hours of the quiet time, while it is open.
     menu: Option<OpenMenu>,
     /// Where the keyboard starts, so that Tab goes through the page.
@@ -86,6 +93,10 @@ impl SettingsPage {
         let changes = cx.subscribe(&spam, |_, _, _: &SpamChanged, cx| {
             cx.emit(SettingsAsk::SpamChanged);
         });
+        let trash = cx.new(|_| TrashSettings::new(database.clone(), accounts.clone()));
+        let asks = cx.subscribe(&trash, |_, _, &EmptyNow(account), cx| {
+            cx.emit(SettingsAsk::EmptyTrash(account));
+        });
         Self {
             database,
             settings,
@@ -96,6 +107,8 @@ impl SettingsPage {
             not_saved: false,
             spam,
             _spam_changes: changes,
+            trash,
+            _empty_asks: asks,
             menu: None,
             focus: cx.focus_handle(),
         }
@@ -116,6 +129,12 @@ impl SettingsPage {
             self.spam.update(cx, |spam, cx| spam.follow(accounts, cx));
         }
         self.broken = book.broken();
+        // A sync may have found the trash, or another one.
+        if self.section == Section::Trash {
+            let accounts = self.accounts.clone();
+            self.trash
+                .update(cx, |trash, cx| trash.follow(accounts, cx));
+        }
         cx.notify();
     }
 
@@ -127,6 +146,13 @@ impl SettingsPage {
         match section {
             Section::Rules => self.spam.update(cx, SpamSettings::look_again),
             Section::Start => self.read_senders(),
+            Section::Trash => {
+                let accounts = self.accounts.clone();
+                self.trash.update(cx, |trash, cx| {
+                    trash.follow(accounts, cx);
+                    trash.show(cx);
+                });
+            }
             Section::Addresses
             | Section::Reading
             | Section::Writing

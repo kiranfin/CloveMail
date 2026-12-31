@@ -1,5 +1,5 @@
 //! The look through every folder that is not watched: the list of them, then the contents of
-//! those that changed.
+//! those that changed. A trash whose time has come is emptied at the end.
 
 use std::{
     rc::Rc,
@@ -12,6 +12,7 @@ use tokio::time;
 
 use crate::{
     ConnectError, Proof, Session, SyncError, SyncState,
+    empty::empty_due,
     pass::{RECENT, look},
     worker::Surroundings,
 };
@@ -41,14 +42,18 @@ async fn once(
     // The names show before the contents of all of them are there.
     surroundings.report(account.id, SyncState::FoldersChanged);
     visit_all(&mut session, &mut store, account.id, now()).await?;
+    // Told of also after a failure: part of it may have happened.
+    let emptied = empty_due(&mut session, &mut store, account.id, now()).await;
     surroundings.report(account.id, SyncState::FoldersChanged);
+    emptied?;
     if let Err(error) = session.logout().await {
         tracing::info!(%error, "no goodbye from the server");
     }
     Ok(())
 }
 
-fn now() -> i64 {
+/// Seconds since 1970.
+pub(crate) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX))
 }
@@ -97,7 +102,8 @@ pub(crate) async fn sweep(
     now: i64,
 ) -> Result<(), SyncError> {
     take_list(session, store, account).await?;
-    visit_all(session, store, account, now).await
+    visit_all(session, store, account, now).await?;
+    empty_due(session, store, account, now).await
 }
 
 async fn visit_all(

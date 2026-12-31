@@ -8,6 +8,7 @@ mod bodies;
 mod contacts;
 mod draft_files;
 mod drafts;
+mod emptying;
 mod error;
 mod filing;
 mod folder_status;
@@ -47,6 +48,7 @@ use rusqlite::{Connection, TransactionBehavior};
 
 pub use actions::{Applied, PendingAction};
 pub use awaited::Awaited;
+pub use emptying::Emptying;
 pub use error::{Result, StoreError};
 pub use filing::{ServerDraft, Unsettled};
 pub use folder_status::FolderStatus;

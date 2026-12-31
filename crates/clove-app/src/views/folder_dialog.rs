@@ -37,6 +37,13 @@ pub(crate) enum Task {
         folder: Folder,
         mails: usize,
     },
+    /// Delete every mail of the trash for good.
+    Empty {
+        folder: Folder,
+        mails: usize,
+        /// Whose trash it is.
+        address: String,
+    },
 }
 
 /// The dialog is done with.
@@ -86,7 +93,7 @@ impl FolderDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let field = (!matches!(task, Task::Delete { .. }))
+        let field = matches!(task, Task::New { .. } | Task::Rename { .. })
             .then(|| field_state(strings::FOLDER_NAME, false, window, cx));
         if let (Some(field), Task::Rename { folder }) = (&field, &task) {
             let name = folder_title(folder);
@@ -143,6 +150,7 @@ impl FolderDialog {
                 FolderEdit::Rename(folder.id, name)
             }
             Task::Delete { folder, .. } => FolderEdit::Delete(folder.id),
+            Task::Empty { folder, .. } => FolderEdit::Empty(folder.id),
         })
     }
 
@@ -199,7 +207,22 @@ impl FolderDialog {
                 strings::REMOVE_FOLDER,
                 ButtonKind::Danger,
             ),
+            Task::Empty { .. } => (
+                strings::EMPTY_TRASH.get().to_owned(),
+                strings::DELETE_FOR_GOOD,
+                ButtonKind::Danger,
+            ),
         }
+    }
+
+    /// Names whose mails go, how many, and that they are gone then.
+    fn emptying(mails: usize, address: &str) -> String {
+        let (of, gone) = if mails == 1 {
+            (strings::MAIL_OF, strings::DELETED_ONE)
+        } else {
+            (strings::MAILS_OF, strings::DELETED_MANY)
+        };
+        format!("{mails} {of} {address} {gone} {}", strings::NOT_UNDONE)
     }
 
     fn question(mails: usize) -> String {
@@ -232,8 +255,12 @@ impl Render for FolderDialog {
         if let Some(field) = &self.field {
             dialog = dialog.child(TextField::new("folder-name", strings::FOLDER_NAME, field));
         }
-        if let Task::Delete { mails, .. } = self.task {
-            dialog = dialog.child(said(Self::question(mails)));
+        match &self.task {
+            Task::Delete { mails, .. } => dialog = dialog.child(said(Self::question(*mails))),
+            Task::Empty { mails, address, .. } => {
+                dialog = dialog.child(said(Self::emptying(*mails, address)));
+            }
+            Task::New { .. } | Task::Rename { .. } => {}
         }
         if let Some(trouble) = self.trouble.clone() {
             let bad = theme::current(cx).colors.bad;

@@ -72,6 +72,7 @@ impl Shell {
             SettingsAsk::Glance => self.toggle_glance(cx),
             SettingsAsk::Notify(ref chosen) => self.set_notifications(chosen.clone(), cx),
             SettingsAsk::SpamChanged => self.inform_inbox(cx),
+            SettingsAsk::EmptyTrash(id) => self.empty_trash(id, window, cx),
             SettingsAsk::Close => {
                 self.options.open = false;
                 self.give_back(window, cx);

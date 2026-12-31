@@ -12,6 +12,7 @@ mod attachments;
 mod compose;
 mod design;
 mod drafts;
+mod emptying;
 mod expired;
 mod folders;
 mod glance;
