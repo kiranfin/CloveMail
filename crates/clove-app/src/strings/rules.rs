@@ -6,8 +6,6 @@ use super::Text;
 pub const STARRED: Text = Text::new("Mit Stern", "Starred");
 /// Heading of the page and entry of menus.
 pub const RULES: Text = Text::new("Regeln", "Rules");
-/// Keys that open the page.
-pub const RULES_KEYS: Text = Text::new("Strg+Umschalt+E", "Ctrl+Shift+E");
 /// Behind the name of the address.
 pub const RULES_ORDER: Text = Text::new(
     "sie laufen von oben nach unten",

@@ -1,18 +1,24 @@
 //! Goes through the tree of a mail and keeps what is allowed.
 
-use html5ever::{parse_document, tendril::TendrilSink as _};
-use markup5ever_rcdom::{Handle, NodeData, RcDom};
+use markup5ever_rcdom::{Handle, NodeData};
 
 use super::{
     Align, Block, Button, Cell, Document, Marks, Picture, PictureSource,
     element::{attribute, frame_of, heading_level, marks_of},
     inline::Flow,
+    limits::{self, MAX_DEPTH},
     style::{self, Style},
     table::framed,
 };
 
 /// More blocks and cells than this and the rest is left out, so that drawing stays quick.
 const MAX_BLOCKS: usize = 10_000;
+
+/// More letters than this and the rest is left out, for the same reason.
+const MAX_TEXT: usize = 200_000;
+
+/// Longest words that stand for a picture, in characters.
+const MAX_ALT: usize = 1000;
 
 /// Never shown, with everything inside.
 const DROPPED: &[&str] = &[
@@ -56,6 +62,10 @@ struct Context {
 pub(super) struct Walker {
     context: Context,
     blocks_left: usize,
+    text_left: usize,
+    depth: usize,
+    /// Set once something lies deeper than is walked.
+    too_deep: bool,
     remote: usize,
     complete: bool,
 }
@@ -109,15 +119,29 @@ impl Walker {
     }
 
     fn node(&mut self, node: &Handle, flow: &mut Flow) {
+        if self.depth >= MAX_DEPTH {
+            self.too_deep = true;
+            return;
+        }
+        self.depth += 1;
         match &node.data {
             NodeData::Text { contents } => self.text(&contents.borrow(), flow),
             NodeData::Element { name, .. } => self.element(&name.local, node, flow),
             NodeData::Document => self.children(node, flow),
             _ => {}
         }
+        self.depth -= 1;
     }
 
-    fn text(&self, text: &str, flow: &mut Flow) {
+    fn text(&mut self, text: &str, flow: &mut Flow) {
+        // Spaces do not count, the source of a newsletter is full of them.
+        let letters: usize = text.split_ascii_whitespace().map(str::len).sum();
+        if letters > self.text_left {
+            self.text_left = 0;
+            self.complete = false;
+            return;
+        }
+        self.text_left -= letters;
         let (marks, align) = (&self.context.marks, self.context.align);
         if self.context.preformatted {
             flow.push(text, marks, align);
@@ -198,12 +222,18 @@ impl Walker {
 
     fn list(&mut self, ordered: bool, node: &Handle, flow: &mut Flow) {
         let children = node.children.borrow().clone();
-        let items: Vec<Vec<Block>> = children
-            .iter()
-            .filter(|child| matches!(child.data, NodeData::Element { .. }))
-            .map(|child| self.cell(child).blocks)
-            .filter(|blocks| !blocks.is_empty())
-            .collect();
+        let mut items = Vec::new();
+        for child in &children {
+            if self.is_full() {
+                break;
+            }
+            if matches!(child.data, NodeData::Element { .. }) {
+                let blocks = self.cell(child).blocks;
+                if !blocks.is_empty() {
+                    items.push(blocks);
+                }
+            }
+        }
         if !items.is_empty() {
             self.add(Block::List { ordered, items }, flow);
         }
@@ -220,7 +250,8 @@ impl Walker {
             return;
         }
         let alt = attribute(node, "alt").unwrap_or_default();
-        let alt = crate::shown_line(alt.trim()).into_owned();
+        let alt: String = alt.trim().chars().take(MAX_ALT).collect();
+        let alt = crate::shown_line(&alt).into_owned();
         let source = attribute(node, "src").and_then(|src| PictureSource::of(&src));
         let Some(source) = source else {
             let words = format!(" {alt} ");
@@ -273,20 +304,23 @@ fn plain_text(blocks: &[Block]) -> String {
     text.concat().trim().to_owned()
 }
 
-/// Reads a whole mail.
-pub(super) fn document(html: &str) -> Document {
-    let tree = parse_document(RcDom::default(), html5ever::ParseOpts::default()).one(html);
+/// Reads a whole mail, or `None` if it cannot be read safely.
+pub(super) fn document(html: &str) -> Option<Document> {
+    let tree = limits::tree(html)?;
     let mut walker = Walker {
         context: Context::default(),
         blocks_left: MAX_BLOCKS,
+        text_left: MAX_TEXT,
+        depth: 0,
+        too_deep: false,
         remote: 0,
         complete: true,
     };
     let mut flow = Flow::default();
     walker.node(&tree.document, &mut flow);
-    Document {
+    (!walker.too_deep).then(|| Document {
         blocks: flow.finish(),
         remote_pictures: walker.remote,
         complete: walker.complete,
-    }
+    })
 }

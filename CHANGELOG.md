@@ -1,5 +1,58 @@
 # Changelog
 
+## Unreleased
+
+- Clove Mail is free software under the MIT license. "Einstellungen", "Über Clove Mail" shows the
+  version, what changed and the software it is built from.
+- Uninstalling asks whether mails, settings and passwords should be removed too. They stay unless
+  you say yes.
+- Fixed after a security review: the log no longer takes lines of libraries, which could name a link
+  or a file of a mail. The original view in the browser is told not to look up linked hosts ahead,
+  and loading pictures refuses further kinds of addresses of the own network.
+- Clove Mail updates itself. At the start it asks GitHub for a newer version and offers it with its
+  notes; the installer only runs if its signed checksum fits. A waiting mail is asked about first.
+  "Einstellungen", "Updates" searches by hand and can switch the search at the start off. The
+  portable program leads to the download page.
+- Fixed: a click on "Start" no longer draws a blue frame around the whole start page. It shows
+  only when you get there with the keyboard.
+- Screen readers are told the links, lists, quotes and picture descriptions of a mail. New mails,
+  errors and "Gesendet" are announced once.
+- `Ctrl` and `+`, `-`, `0` make the text of mails larger, smaller or normal again, from 80 to 200 %.
+- "Weniger Bewegung" follows Windows until you choose. With high contrast in Windows the app offers
+  the scheme "Schwarz".
+- The mark of an address on a sender's picture has its sign, not only its color.
+- In a narrow window the toolbar shows icons instead of overlapping, and the smallest window fits
+  on small screens.
+- Everything can be done with the keyboard. New keys: `F1` shows all of them, `F5` fetches now,
+  `F6` and `Shift+F6` go through the areas of the window, `Ctrl+1` to `9` open the start page and
+  the addresses, `Ctrl+Shift+PageUp` and `PageDown` move a draft tab, `Shift+F10` opens a menu and
+  `Ctrl+B` makes text bold while writing. `Ctrl+Z` takes back the last action from anywhere.
+- The toolbar, the search button and a long mail are reached with the keyboard, and the new
+  button "Links" below a mail lists where it leads. The keyboard stays where it was after a
+  dialog, a menu or the last mail of a list is gone.
+- In the text of a new mail `Tab` now goes to the next control instead of indenting.
+- Fixed: large mailboxes stay quick. Picking all mails of a long list no longer freezes the window, scrolling
+  through picked mails stays smooth, and the app rests when nothing happens.
+- A mail over 50 MB is no longer fetched by itself, only when it is opened.
+- Fixed: a screen reader reads the text of a mail. Before, it found only the buttons of a mail, not
+  its paragraphs and headings.
+- Fixed: a mail made for it can no longer close or freeze the app. Very large, very slow or very
+  deeply nested HTML is shown as bare text, and very long mails are cut, with the original to open
+  in the browser.
+- A picture that would need too much memory is not decoded, and the pictures of one mail share one
+  limit.
+- The tooltip of a link warns and names the real host if the address can be taken for another one,
+  because of a name before an `@` or letters of another alphabet that look like Latin ones.
+- A mail keeps at most 1000 recipients per field, 100 references and 500 files.
+- After sleep or a change of network every address connects anew within seconds, and a broken line
+  is made anew once before anything is said.
+- A full mailbox and a full disk are named as such.
+- A damaged database can be made anew from the app: addresses, rules, drafts and waiting mails are
+  carried over, the mails come from the server again, and the old file is kept.
+- Clove Mail starts only once per data folder. A second start says so, so that no mail is sent twice.
+- A login page of a hotel network is reported as no secure connection, also on a port with
+  `STARTTLS`.
+
 ## 0.9.0
 
 Polish before 1.0.0. A database of 0.8.0 is upgraded, with a copy of before kept beside it

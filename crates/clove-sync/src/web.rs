@@ -4,7 +4,7 @@
 //! a mail cannot reach the router or another service at home.
 
 use std::{
-    net::{IpAddr, Ipv4Addr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
     thread,
     time::{Duration, Instant},
 };
@@ -57,32 +57,47 @@ impl Resolver for PublicOnly {
 }
 
 fn is_public_v4(ip: Ipv4Addr) -> bool {
-    let [first, second, ..] = ip.octets();
+    let [first, second, third, _] = ip.octets();
     let shared = first == 100 && (64..128).contains(&second);
+    let special = first == 192 && second == 0 && third == 0;
+    let benchmarking = first == 198 && (18..20).contains(&second);
+    // From 240 on nothing is given out, the broadcast address included.
     !(ip.is_private()
         || ip.is_loopback()
         || ip.is_link_local()
-        || ip.is_broadcast()
         || ip.is_multicast()
         || first == 0
-        || shared)
+        || first >= 240
+        || shared
+        || special
+        || benchmarking)
+}
+
+/// The IPv4 address that an IPv6 address stands for: a mapped one, or one a translator or a
+/// tunnel would pass the request on to.
+fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+    let joined = |high: u16, low: u16| Ipv4Addr::from(u32::from(high) << 16 | u32::from(low));
+    match ip.segments() {
+        // NAT64, which networks without IPv4 use for the whole internet, and 6to4.
+        [0x64, 0xff9b, 0, 0, 0, 0, high, low] | [0x2002, high, low, ..] => Some(joined(high, low)),
+        _ => ip.to_ipv4(),
+    }
 }
 
 /// Whether an address belongs to the internet and not to this PC or its network.
 fn is_public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => is_public_v4(ip),
-        IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
-            Some(mapped) => is_public_v4(mapped),
-            None => {
-                !(ip.is_loopback()
-                    || ip.is_unspecified()
-                    || ip.is_multicast()
-                    || ip.is_unique_local()
-                    || ip.is_unicast_link_local())
-            }
-        },
+        // `::` and `::1` come out as addresses that start with 0.
+        IpAddr::V6(ip) => embedded_v4(ip).map_or_else(|| is_public_v6(ip), is_public_v4),
     }
+}
+
+/// The same for an IPv6 address that stands for no IPv4 one.
+fn is_public_v6(ip: Ipv6Addr) -> bool {
+    // The translator of a local network.
+    let local_nat64 = ip.segments()[..3] == [0x64, 0xff9b, 1];
+    !(ip.is_multicast() || ip.is_unique_local() || ip.is_unicast_link_local() || local_nat64)
 }
 
 fn config() -> Config {
@@ -217,5 +232,26 @@ mod tests {
         }
         assert!(!is_public("::ffff:192.168.0.1".parse().unwrap()));
         assert!(is_public("93.184.215.14".parse().unwrap()));
+    }
+
+    #[test]
+    fn an_address_of_the_own_network_in_another_form_is_not_public() {
+        for ip in [
+            "::",
+            "::192.168.0.1",
+            "64:ff9b::c0a8:1",
+            "64:ff9b:1::1",
+            "2002:c0a8:1::1",
+            "192.0.0.8",
+            "198.18.0.1",
+            "240.0.0.1",
+            "255.255.255.255",
+        ] {
+            assert!(!is_public(ip.parse().unwrap()), "{ip}");
+        }
+        // A network without IPv4 reaches the web through these.
+        for ip in ["64:ff9b::5db8:d70e", "2606:4700::1111"] {
+            assert!(is_public(ip.parse().unwrap()), "{ip}");
+        }
     }
 }

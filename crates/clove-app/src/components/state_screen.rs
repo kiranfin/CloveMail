@@ -5,7 +5,10 @@ use gpui_kit::{
     ParentElement as _, SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::{ActionButton, Appear, said::said};
+use super::{
+    ActionButton, Appear,
+    said::{announced, said},
+};
 use crate::theme;
 
 /// How far it rises while it appears.
@@ -20,8 +23,34 @@ pub fn state_screen(
     buttons: Vec<ActionButton>,
     cx: &App,
 ) -> AnyElement {
+    screen_of(id, picture, heading, details, buttons, false, cx)
+}
+
+/// The same for something that failed, which a screen reader says at once.
+pub fn failure_screen(
+    id: &'static str,
+    picture: Option<AnyElement>,
+    heading: impl Into<SharedString>,
+    details: impl IntoIterator<Item = SharedString>,
+    buttons: Vec<ActionButton>,
+    cx: &App,
+) -> AnyElement {
+    screen_of(id, picture, heading, details, buttons, true, cx)
+}
+
+fn screen_of(
+    id: &'static str,
+    picture: Option<AnyElement>,
+    heading: impl Into<SharedString>,
+    details: impl IntoIterator<Item = SharedString>,
+    buttons: Vec<ActionButton>,
+    failed: bool,
+    cx: &App,
+) -> AnyElement {
     let c = &theme::current(cx).colors;
     let detail = |text: SharedString| said(text).max_w(px(440.));
+    let title = said(heading);
+    let title = if failed { announced(title) } else { title };
     let screen = div()
         .id(id)
         .test_support()
@@ -36,7 +65,7 @@ pub fn state_screen(
         .text_color(c.muted)
         .children(picture)
         .child(
-            said(heading)
+            title
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c.text),

@@ -17,10 +17,8 @@ impl Inbox {
 
     /// Whether every one of these mails counts as spam now, so that "not spam" is offered.
     pub(crate) fn counts_as_spam(&self, keys: &[MessageKey]) -> bool {
-        let spam = |&key: &MessageKey| {
-            self.in_spam_folder(key) || self.mail(key).is_some_and(|mail| mail.spam)
-        };
-        !keys.is_empty() && keys.iter().all(spam)
+        let mut mails = self.mails_of(keys);
+        !keys.is_empty() && mails.all(|mail| mail.spam || self.in_spam_folder(mail.key))
     }
 
     /// Says the other of what the picked mails count as.

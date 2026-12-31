@@ -3,20 +3,26 @@
 //! block model it keeps style sheets, which is what makes it the way out for a mail that the
 //! reader shows badly.
 
-use markup5ever_rcdom::{Handle, NodeData, RcDom};
+use markup5ever_rcdom::{Handle, NodeData};
 
 use std::fmt::Write as _;
 
-use html5ever::{ParseOpts, parse_document, tendril::TendrilSink as _};
-
-use super::{element::safe_link, image::data_url, limits, to_html};
+use super::{
+    element::safe_link,
+    image::data_url,
+    limits::{self, MAX_DEPTH},
+    to_html,
+};
 use crate::mail::InlinePicture;
 
-/// Nothing is loaded from anywhere. Pictures the mail carries in itself are fine.
+/// Nothing is loaded from anywhere. Pictures the mail carries in itself are fine. The browser
+/// is also not to look up the hosts of links ahead of a click, which would tell their owner
+/// that the mail is being read.
 const POLICY: &str = "<!doctype html><meta charset=\"utf-8\"><meta \
     http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; \
     style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">\
-    <meta name=\"referrer\" content=\"no-referrer\">";
+    <meta name=\"referrer\" content=\"no-referrer\">\
+    <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">";
 
 /// Elements that are written out. Others give way to what is inside them.
 const KEPT: &[&str] = &[
@@ -124,36 +130,72 @@ fn escaped(text: &str) -> String {
 #[must_use]
 pub fn original(html: &str, pictures: &[InlinePicture]) -> String {
     let mut out = POLICY.to_owned();
-    if limits::too_deep(html) {
+    let mut writer = Writer {
+        out: &mut out,
+        attached: pictures,
+        depth: 0,
+        too_deep: false,
+    };
+    let read = limits::tree(html).map(|tree| writer.node(&tree.document));
+    if read.is_none() || writer.too_deep {
+        out.truncate(POLICY.len());
         out.push_str(&to_html(&limits::bare_text(html)));
-        return out;
     }
-    let dom = parse_document(RcDom::default(), ParseOpts::default()).one(html);
-    write_node(&mut out, &dom.document, pictures);
     out
 }
 
-fn write_children(out: &mut String, node: &Handle, attached: &[InlinePicture]) {
-    for child in node.children.borrow().iter() {
-        write_node(out, child, attached);
-    }
+/// What goes through the tree and writes what is allowed.
+struct Writer<'a> {
+    out: &'a mut String,
+    attached: &'a [InlinePicture],
+    depth: usize,
+    /// Set once something lies deeper than is walked.
+    too_deep: bool,
 }
 
-fn write_node(out: &mut String, node: &Handle, attached: &[InlinePicture]) {
-    match &node.data {
-        NodeData::Text { contents } => out.push_str(&escaped(&contents.borrow())),
-        NodeData::Element { name, .. } => {
-            let name: &str = &name.local;
-            if name == "style" {
-                write_sheet(out, node);
-            } else if KEPT.contains(&name) {
-                write_element(out, name, node, attached);
-            } else if !DROPPED.contains(&name) {
-                write_children(out, node, attached);
-            }
+impl Writer<'_> {
+    fn children(&mut self, node: &Handle) {
+        for child in node.children.borrow().iter() {
+            self.node(child);
         }
-        NodeData::Document => write_children(out, node, attached),
-        _ => {}
+    }
+
+    fn node(&mut self, node: &Handle) {
+        if self.depth >= MAX_DEPTH {
+            self.too_deep = true;
+            return;
+        }
+        self.depth += 1;
+        match &node.data {
+            NodeData::Text { contents } => self.out.push_str(&escaped(&contents.borrow())),
+            NodeData::Element { name, .. } => {
+                let name: &str = &name.local;
+                if name == "style" {
+                    write_sheet(self.out, node);
+                } else if KEPT.contains(&name) {
+                    self.element(name, node);
+                } else if !DROPPED.contains(&name) {
+                    self.children(node);
+                }
+            }
+            NodeData::Document => self.children(node),
+            _ => {}
+        }
+        self.depth -= 1;
+    }
+
+    fn element(&mut self, name: &str, node: &Handle) {
+        self.out.push('<');
+        self.out.push_str(name);
+        write_attributes(self.out, name, node, self.attached);
+        self.out.push('>');
+        if VOID.contains(&name) {
+            return;
+        }
+        self.children(node);
+        self.out.push_str("</");
+        self.out.push_str(name);
+        self.out.push('>');
     }
 }
 
@@ -167,20 +209,6 @@ fn write_sheet(out: &mut String, node: &Handle) {
         }
     }
     out.push_str("</style>");
-}
-
-fn write_element(out: &mut String, name: &str, node: &Handle, attached: &[InlinePicture]) {
-    out.push('<');
-    out.push_str(name);
-    write_attributes(out, name, node, attached);
-    out.push('>');
-    if VOID.contains(&name) {
-        return;
-    }
-    write_children(out, node, attached);
-    out.push_str("</");
-    out.push_str(name);
-    out.push('>');
 }
 
 fn write_attributes(out: &mut String, element: &str, node: &Handle, attached: &[InlinePicture]) {
@@ -263,6 +291,17 @@ mod tests {
         assert!(!out.contains("steal"), "{out}");
         assert!(
             out.contains('y') && out.contains("go") && out.contains('z'),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn the_browser_is_told_to_look_nothing_up_ahead() {
+        let out = original("<a href=\"https://t.example\">x</a>", &[]);
+
+        let told = out.find("x-dns-prefetch-control\" content=\"off\"");
+        assert!(
+            told.is_some_and(|at| Some(at) < out.find("t.example")),
             "{out}"
         );
     }

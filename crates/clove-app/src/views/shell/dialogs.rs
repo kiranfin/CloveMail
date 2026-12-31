@@ -25,6 +25,8 @@ impl Shell {
             open(self.rules.copy.as_ref(), cx),
             open(self.folder_dialog.as_ref(), cx),
             open(self.day_dialog.as_ref(), cx),
+            open(self.overview.as_ref(), cx),
+            self.update_dialog(cx),
         ]
         .into_iter()
         .flatten()

@@ -12,9 +12,9 @@ use jiff::ZonedDateTime;
 use super::{Load, StartPage, draw};
 use crate::{
     accounts::{Broken, EXPIRED},
-    components::{ActionButton, ButtonKind, Late, icon, state_screen},
+    components::{ActionButton, ButtonKind, Late, failure_screen, icon, state_screen},
     strings, theme,
-    views::{AddAddress, inbox::date_label, sync_status::sync_status},
+    views::{AddAddress, RebuildDatabase, inbox::date_label, sync_status::sync_status},
 };
 
 fn sign(name: &'static str, cx: &App) -> AnyElement {
@@ -26,12 +26,18 @@ fn sign(name: &'static str, cx: &App) -> AnyElement {
 pub(crate) fn broken_screen(id: &'static str, broken: Broken, cx: &App) -> AnyElement {
     let detail = match broken {
         Broken::Newer => strings::DATABASE_NEWER,
+        Broken::Damaged => strings::DATABASE_DAMAGED,
+        Broken::NotUpgraded => strings::DATABASE_NOT_UPGRADED,
         Broken::Unreadable => strings::DATABASE_UNREADABLE,
     };
     let details = [detail.into()];
-    let none = Vec::new();
+    let rebuild = (broken == Broken::Damaged).then(|| {
+        ActionButton::new("rebuild-database", strings::REBUILD, ButtonKind::Primary)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(RebuildDatabase), cx))
+    });
+    let buttons = rebuild.into_iter().collect();
     let sign = Some(sign("warn", cx));
-    state_screen(id, sign, strings::NO_DATABASE, details, none, cx)
+    failure_screen(id, sign, strings::NO_DATABASE, details, buttons, cx)
 }
 
 /// A whole page with a word in it, above the picture.
@@ -114,7 +120,10 @@ impl StartPage {
         let line = |account: &Account| {
             let state = self.states.get(&account.id).copied();
             let synced = today.synced.get(&account.id);
-            let wrong = matches!(state, Some(SyncState::Failed(_) | SyncState::Refused(_)));
+            let wrong = matches!(
+                state,
+                Some(SyncState::Failed(_) | SyncState::Refused(_) | SyncState::Full)
+            );
             let first = synced.is_none() && !matches!(state, Some(SyncState::UpToDate { .. }));
             if state == Some(EXPIRED) || !(wrong || first) {
                 return None;

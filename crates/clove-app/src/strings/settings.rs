@@ -6,9 +6,6 @@ use super::Text;
 pub const SETTINGS: Text = Text::new("Einstellungen", "Settings");
 /// Entry of the "File" menu.
 pub const SETTINGS_MENU: Text = Text::new("Einstellungen …", "Settings …");
-/// Keys that open the page.
-pub const SETTINGS_KEYS: Text = Text::new("Strg+,", "Ctrl+,");
-
 /// Section of the settings.
 pub const SECTION_READING: Text = Text::new("Lesen", "Reading");
 /// Section of the settings.
@@ -83,6 +80,15 @@ pub const LANGUAGE_NOTE: Text = Text::new(
 );
 /// Note of the motion switch.
 pub const MOTION_NOTE: Text = Text::new(
-    "Nichts gleitet, blendet oder klappt mehr.",
-    "Nothing glides, fades or unfolds.",
+    "Nichts gleitet, blendet oder klappt mehr. Bis du hier wählst, gilt die Einstellung von Windows.",
+    "Nothing glides, fades or unfolds. Until you choose here, the setting of Windows holds.",
 );
+/// The offer while Windows uses high contrast.
+pub const HIGH_CONTRAST: Text = Text::new(
+    "Windows verwendet hohen Kontrast. Das Schema Schwarz ist hier am deutlichsten.",
+    "Windows uses high contrast. The scheme Black is the clearest one here.",
+);
+/// Takes that offer.
+pub const USE_BLACK: Text = Text::new("Schwarz verwenden", "Use Black");
+/// Turns it down for good.
+pub const NO_THANKS: Text = Text::new("Nein, danke", "No, thanks");

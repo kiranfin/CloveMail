@@ -203,3 +203,17 @@ async fn a_refused_token_gets_the_empty_line_and_is_rejected_without_hanging() {
     assert_eq!(result.err(), Some(ConnectError::Rejected));
     assert_eq!(heard.lock().unwrap().last().unwrap().1, "");
 }
+
+#[tokio::test]
+async fn the_login_page_of_a_hotel_network_gets_no_password() {
+    for tls in [Tls::Direct, Tls::StartTls] {
+        let (port, heard) = fake_server::start(Mood::Portal).await;
+
+        let error = failure_of(&connector(), &account(port, tls)).await;
+
+        assert_eq!(error, ConnectError::Tls, "{tls:?}");
+        let heard = heard.lock().unwrap();
+        let secret = |told: &str| told.contains("LOGIN") || told.contains(PASSWORD);
+        assert!(!heard.iter().any(|(_, told)| secret(told)), "{tls:?}");
+    }
+}

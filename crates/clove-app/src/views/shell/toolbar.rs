@@ -12,6 +12,7 @@ use gpui_kit::{
 use super::{MoveMails, Page, Shell, menus::on_shell};
 use crate::{
     components::{ToolButton, search_button, tool_separator},
+    shortcuts::{self, Does},
     strings,
     views::composer::Composer,
 };
@@ -30,7 +31,7 @@ impl Shell {
             let send = ToolButton::new("tool-send", "send", strings::SEND, move |_, w, cx| {
                 act(w, cx);
             })
-            .keys(Some(strings::SEND_KEYS.into()));
+            .keys(Some(shortcuts::hint(Does::Send)));
             return vec![
                 send.into_any_element(),
                 attach.into_any_element(),
@@ -57,9 +58,9 @@ impl Shell {
         let answer_why = (!one).then(|| strings::PICK_FIRST.into());
         let act = |id, glyph, label, action| self.act_tool(id, glyph, label, action, none, cx);
         let archive = act("tool-archive", "archive", strings::ARCHIVE, Action::Archive)
-            .keys(Some(strings::ARCHIVE_KEY.into()));
+            .keys(Some(shortcuts::hint(Does::Archive)));
         let delete = act("tool-delete", "trash", strings::DELETE, Action::Trash)
-            .keys(Some(strings::DELETE_KEY.into()))
+            .keys(Some(shortcuts::hint(Does::Trash)))
             .icon_only(true);
         let mark = if none || seen {
             strings::MARK_UNREAD
@@ -67,7 +68,7 @@ impl Shell {
             strings::MARK_READ
         };
         let mark = act("tool-seen", "mail", mark, Action::SetSeen(!seen))
-            .keys(Some(strings::SEEN_KEY.into()));
+            .keys(Some(shortcuts::hint(Does::ToggleSeen)));
         let mut tools = Self::answer_tools(answer_why.as_ref(), cx);
         tools.push(tool_separator(cx).into_any_element());
         tools.extend([
@@ -121,7 +122,7 @@ impl Shell {
                 inbox.take_keys(window, cx);
             });
         })
-        .keys(Some(strings::SPAM_KEY.into()))
+        .keys(Some(shortcuts::hint(Does::ToggleSpam)))
         .icon_only(true)
         .enabled(!none)
         .why(none.then(|| strings::PICK_FIRST.into()))
@@ -143,7 +144,7 @@ impl Shell {
         ToolButton::new("tool-move", "move", strings::MOVE, move |_, w, cx| {
             choose(w, cx);
         })
-        .keys(Some(strings::MOVE_KEYS.into()))
+        .keys(Some(shortcuts::hint(Does::Move)))
         .enabled(one_address)
         .why(why)
     }
@@ -151,20 +152,20 @@ impl Shell {
     /// Reply, reply to all and forward, grey with `why` while no mail is picked.
     fn answer_tools(why: Option<&SharedString>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let shell = cx.entity().downgrade();
-        let tool = |id, glyph, label: strings::Text, keys: strings::Text, kind| {
+        let tool = |id, glyph, label: strings::Text, keys: Does, kind| {
             let act = on_shell(&shell, move |this, window, cx| {
                 this.answer_picked(kind, window, cx);
             });
             ToolButton::new(id, glyph, label, move |_, window, cx| act(window, cx))
-                .keys(Some(keys.into()))
+                .keys(Some(shortcuts::hint(keys)))
                 .enabled(why.is_none())
                 .why(why.cloned())
         };
-        let (reply, keys) = (strings::REPLY, strings::REPLY_KEYS);
+        let (reply, keys) = (strings::REPLY, Does::Reply);
         let reply = tool("tool-reply", "reply", reply, keys, Answer::Reply);
-        let (all, keys) = (strings::REPLY_ALL, strings::REPLY_ALL_KEYS);
+        let (all, keys) = (strings::REPLY_ALL, Does::ReplyAll);
         let all = tool("tool-reply-all", "reply-all", all, keys, Answer::ReplyAll).icon_only(true);
-        let (forward, keys) = (strings::FORWARD, strings::FORWARD_KEYS);
+        let (forward, keys) = (strings::FORWARD, Does::Forward);
         let forward = tool("tool-forward", "forward", forward, keys, Answer::Forward);
         vec![
             reply.into_any_element(),
@@ -198,7 +199,7 @@ impl Shell {
             move |_, window, cx| new(window, cx),
         )
         .primary()
-        .keys(Some(strings::NEW_MAIL_KEYS.into()))
+        .keys(Some(shortcuts::hint(Does::NewMail)))
         .enabled(!none)
         .why(none.then(|| strings::ADD_ADDRESS_FIRST.into()))
         .into_any_element()
@@ -218,7 +219,7 @@ impl Shell {
         }
         let shell = cx.entity().downgrade();
         let open = on_shell(&shell, Shell::open_search);
-        let keys = Some(strings::SEARCH_KEYS.into());
+        let keys = Some(shortcuts::hint(Does::Search));
         search_button("search", strings::SEARCH, keys, move |_, window, cx| {
             open(window, cx);
         })

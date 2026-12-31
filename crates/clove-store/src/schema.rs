@@ -138,7 +138,7 @@ fn keep_copy(db: &Connection, path: &Path, version: usize) -> Result<()> {
 /// Foreign keys are off during an upgrade, so that a table can be made anew without taking
 /// what points at it along. What a migration deleted leaves its parts behind, which are
 /// removed here. Every foreign key of this database deletes with its parent.
-fn remove_orphans(db: &Connection) -> Result<()> {
+pub(crate) fn remove_orphans(db: &Connection) -> Result<()> {
     loop {
         let mut check = db.prepare("PRAGMA foreign_key_check")?;
         let found = check.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
@@ -165,9 +165,17 @@ pub(crate) fn upgrade(
     if version > 0 {
         keep_copy(db, path, version)?;
     }
+    apply(db, migrations).map_err(|error| match error {
+        // A migration that SQLite will not run must not pass for a damaged file.
+        StoreError::Sqlite(error) => StoreError::Upgrade(error),
+        other => other,
+    })
+}
+
+fn apply(db: &mut Connection, migrations: &[&str]) -> Result<()> {
     // Takes the lock at once, and looks again: another connection may have been quicker.
     let change = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let now = self::version(&change)?;
+    let now = version(&change)?;
     for migration in migrations.iter().skip(now) {
         change.execute_batch(migration)?;
     }
@@ -220,7 +228,9 @@ mod tests {
         let mut broken = MIGRATIONS.to_vec();
         broken.push("CREATE TABLE extra (a); nonsense;");
 
-        assert!(MailStore::open_as(&scratch.file(), &broken).is_err());
+        let refused = MailStore::open_as(&scratch.file(), &broken);
+        // Not taken for a damaged file, which would be made anew.
+        assert!(matches!(refused, Err(StoreError::Upgrade(_))));
 
         let store = MailStore::open(&scratch.file()).unwrap();
         assert_eq!(version(&store.db).unwrap(), MIGRATIONS.len());

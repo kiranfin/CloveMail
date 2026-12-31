@@ -10,7 +10,7 @@ use gpui_kit::{
 use super::{Check, FolderPlace, Inbox, Load};
 use crate::{
     accounts::EXPIRED,
-    components::{ActionButton, ButtonKind, Late, said, state_screen},
+    components::{ActionButton, ButtonKind, Late, failure_screen, said, state_screen},
     strings, theme,
     views::{AddAddress, start_page::broken_screen, sync_status::sync_status},
 };
@@ -33,7 +33,11 @@ impl Inbox {
     fn failures(&self, besides: Option<SyncState>) -> Vec<SharedString> {
         let failed = self.shown().filter_map(|(account, state)| {
             let wrong = |s: &SyncState| {
-                matches!(s, SyncState::Failed(_) | SyncState::Refused(_)) && Some(*s) != besides
+                let said = matches!(
+                    s,
+                    SyncState::Failed(_) | SyncState::Refused(_) | SyncState::Full
+                );
+                said && Some(*s) != besides
             };
             let state = state.filter(wrong)?;
             let status = sync_status(Some(state));
@@ -47,7 +51,7 @@ impl Inbox {
         self.shown().any(|(_, state)| {
             !matches!(
                 state,
-                Some(SyncState::UpToDate { .. } | SyncState::Refused(_))
+                Some(SyncState::UpToDate { .. } | SyncState::Refused(_) | SyncState::Full)
             )
         })
     }
@@ -76,7 +80,7 @@ impl Inbox {
         if !failures.is_empty() {
             let id = "inbox-unfetched";
             let none = Vec::new();
-            return state_screen(id, None, strings::FETCH_FAILED, failures, none, cx);
+            return failure_screen(id, None, strings::FETCH_FAILED, failures, none, cx);
         }
         if self.under_way() {
             return loading(cx);
@@ -102,7 +106,7 @@ impl Inbox {
                         .on_click(again);
                 let why = vec![sync_status(Some(SyncState::Failed(error))).into()];
                 let id = "folder-failed";
-                state_screen(id, None, strings::FETCH_FAILED, why, vec![again], cx)
+                failure_screen(id, None, strings::FETCH_FAILED, why, vec![again], cx)
             }
             None => folder_empty(cx),
         }

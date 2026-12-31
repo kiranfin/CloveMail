@@ -4,13 +4,13 @@ use std::{
     fs,
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
-use clove_app::{app, services::Services, views::Shell};
+use clove_app::{app, comfort::Comfort, services::Services, views::Shell};
 use clove_core::{
     Settings, Store, UiLanguage,
     mail::{Account, AccountId},
@@ -18,19 +18,22 @@ use clove_core::{
 use clove_store::MailStore;
 use clove_sync::SyncState;
 use gpui_kit::{
-    AppContext as _, ElementId, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
-    base::Root, test::TestWindowExt as _,
+    AppContext as _, ElementId, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+    MouseButton, TestAppContext, VisualTestContext, base::Root, test::TestWindowExt as _,
 };
 
-use crate::servers::FakeServers;
+use crate::{releases::FakeReleases, servers::FakeServers};
 
 /// A folder below the system temp folder, removed when dropped, and what Windows speaks.
 pub struct World {
     folder: PathBuf,
     /// German, so that the tests do not depend on the PC.
     pub windows_speaks: UiLanguage,
+    /// What Windows is set to, the same on every PC.
+    pub comfort: Arc<Mutex<Comfort>>,
     /// Outlives a restart of the app, as the real servers do.
     pub servers: Arc<FakeServers>,
+    pub releases: Arc<FakeReleases>,
 }
 
 impl World {
@@ -44,13 +47,20 @@ impl World {
         Self {
             folder,
             windows_speaks: UiLanguage::German,
+            comfort: Arc::default(),
             servers: Arc::default(),
+            releases: Arc::default(),
         }
+    }
+
+    /// The file of the mail database.
+    pub fn database_file(&self) -> PathBuf {
+        self.folder.join("mail.db")
     }
 
     /// The database as the sync would open it.
     pub fn mail_store(&self) -> MailStore {
-        MailStore::open(&self.folder.join("mail.db")).unwrap()
+        MailStore::open(&self.database_file()).unwrap()
     }
 
     /// A file outside the data folder of the app, to attach.
@@ -104,9 +114,12 @@ impl World {
     pub fn start<'a>(&self, cx: &'a mut TestAppContext) -> App<'a> {
         let store = Store::new(self.folder.clone());
         let system = self.windows_speaks;
+        let comfort = self.comfort.clone();
         let services = Services {
+            ask_windows: Arc::new(move || *comfort.lock().unwrap()),
             database: self.folder.join("mail.db"),
             servers: self.servers.clone(),
+            updates: self.releases.services(),
         };
         cx.update(app::init);
         let mut shell = None;
@@ -116,6 +129,9 @@ impl World {
             shell = Some(view.clone());
             Root::new(view, window, cx)
         });
+        // A screen reader listens in every test. GPUI then stops at two nodes with one id, and
+        // every state on the way is checked for names.
+        cx.simulate_accessibility_activation();
         let mut app = App {
             cx,
             shell: shell.unwrap(),
@@ -129,6 +145,27 @@ impl Drop for World {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);
     }
+}
+
+fn is_unnamed(node: &serde_json::Value) -> bool {
+    let told = &node["aria"];
+    let used = told["on_action"].as_array().is_some_and(|actions| {
+        actions
+            .iter()
+            .any(|action| action == "Click" || action == "Focus")
+    });
+    let kind = ["Dialog", "Image", "TabList", "Tree"];
+    let said = ["label", "value"].iter().any(|key| {
+        told[key]
+            .as_str()
+            .is_some_and(|text| !text.trim().is_empty())
+    });
+    let of_kind = kind.iter().any(|kind| told["role"] == *kind);
+    // The window itself is named by its title, a menu and the list of a choice need none of their own in Windows.
+    let exempt = ["Window", "Menu", "List"]
+        .iter()
+        .any(|kind| told["role"] == *kind);
+    !exempt && !said && (used || of_kind)
 }
 
 /// The running app.
@@ -145,6 +182,28 @@ impl App<'_> {
         self.cx.run_until_parked();
         self.cx.update(|window, _| window.refresh());
         self.cx.run_until_parked();
+        let unnamed = self.unnamed();
+        assert!(unnamed.is_empty(), "controls without a name: {unnamed:#?}");
+    }
+
+    /// What a screen reader is told of the window.
+    pub fn tree(&mut self) -> String {
+        let tree = self.cx.update(|window, _| window.debug_a11y_tree_json());
+        tree.unwrap_or_default()
+    }
+
+    /// What can be used or focused and has nothing a screen reader could call it.
+    fn unnamed(&mut self) -> Vec<String> {
+        let tree = self.cx.update(|window, _| window.debug_a11y_tree_json());
+        let Some(tree) = tree else {
+            return Vec::new();
+        };
+        let tree: serde_json::Value = serde_json::from_str(&tree).unwrap();
+        let nodes = tree["nodes"].as_object().unwrap().values();
+        nodes
+            .filter(|node| is_unnamed(node))
+            .map(ToString::to_string)
+            .collect()
     }
 
     pub fn settings(&mut self) -> Settings {
@@ -201,6 +260,19 @@ impl App<'_> {
 
     pub fn press(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
+        self.settle();
+    }
+
+    /// Presses the button that has the keyboard. It is pressed when the key comes up again,
+    /// which `press` leaves out.
+    pub fn push_button(&mut self) {
+        let keystroke = Keystroke::parse("enter").unwrap();
+        self.cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        self.cx.simulate_event(KeyUpEvent { keystroke });
         self.settle();
     }
 

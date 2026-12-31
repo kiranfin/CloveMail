@@ -1,5 +1,6 @@
 //! Every text the user can read, in one place.
 
+mod about;
 mod account;
 mod actions;
 mod compose;
@@ -7,6 +8,7 @@ mod design;
 mod emptying;
 mod folders;
 mod inbox;
+mod keys;
 mod microsoft;
 mod moving;
 mod notifications;
@@ -21,8 +23,10 @@ mod spam;
 mod start;
 mod sync;
 mod text;
+mod updates;
 mod why;
 
+pub use about::*;
 pub use account::*;
 pub use actions::*;
 pub use compose::*;
@@ -30,6 +34,7 @@ pub use design::*;
 pub use emptying::*;
 pub use folders::*;
 pub use inbox::*;
+pub use keys::*;
 pub use microsoft::*;
 pub use moving::*;
 pub use notifications::*;
@@ -44,6 +49,7 @@ pub use spam::*;
 pub use start::*;
 pub use sync::*;
 pub use text::*;
+pub use updates::*;
 pub use why::*;
 
 /// Name of the app.
@@ -80,8 +86,6 @@ pub const QUIT: Text = Text::new("Beenden", "Exit");
 pub const SIDEBAR_NARROW: Text = Text::new("Seitenleiste einklappen", "Fold side panel");
 /// Button of the folded side panel.
 pub const SIDEBAR_WIDE: Text = Text::new("Seitenleiste ausklappen", "Unfold side panel");
-/// Keys that fold the side panel.
-pub const SIDEBAR_KEYS: Text = Text::new("Strg+B", "Ctrl+B");
 /// Menu entry.
 pub const REDUCE_MOTION: Text = Text::new("Weniger Bewegung", "Reduce motion");
 
@@ -154,6 +158,10 @@ pub const fn scheme(scheme: clove_core::ColorScheme) -> Text {
 
 /// In place of a picture from the web.
 pub const PICTURE_BLOCKED: Text = Text::new("Bild blockiert", "Picture blocked");
+/// What a screen reader calls a linked picture without words.
+pub const PICTURE: Text = Text::new("Bild", "Picture");
+/// What it calls the part of a mail that quotes another.
+pub const MAIL_QUOTE: Text = Text::new("Zitat", "Quote");
 /// Below a mail that could not be shown as a whole.
 pub const MAIL_CUT: Text = Text::new(
     "Diese Mail wird nicht vollständig angezeigt.",

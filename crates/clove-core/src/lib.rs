@@ -10,6 +10,7 @@ pub mod kinds;
 pub mod mail;
 pub mod mail_html;
 pub mod notify;
+pub mod release;
 pub mod rules;
 #[cfg(test)]
 mod scheme_contrast;
@@ -20,6 +21,7 @@ mod shown;
 pub mod snooze;
 pub mod spam;
 mod store;
+mod text_size;
 pub mod today;
 mod ui_language;
 mod window_place;
@@ -29,5 +31,6 @@ pub use appearance::{Accent, Appearance, ColorScheme, Corners, IconStyle, Mood, 
 pub use settings::{Glance, Motion, Settings, UndoWindow};
 pub use shown::{shown_line, shown_text};
 pub use store::{Store, StoreError};
+pub use text_size::TextSize;
 pub use ui_language::{LanguageChoice, UiLanguage};
 pub use window_place::WindowPlace;

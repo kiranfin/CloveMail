@@ -24,6 +24,8 @@ pub struct TextButton {
     tone: Option<Rgba>,
     icon: Option<&'static str>,
     rest: Option<(SharedString, Rgba)>,
+    /// Its menu is open, which a tooltip would cover.
+    covered: bool,
     on_click: ClickHandler,
 }
 
@@ -43,6 +45,7 @@ impl TextButton {
             tone: None,
             icon: None,
             rest: None,
+            covered: false,
             on_click: Box::new(on_click),
         }
     }
@@ -58,6 +61,13 @@ impl TextButton {
     #[must_use]
     pub fn followed_by(mut self, rest: impl Into<SharedString>, color: Rgba) -> Self {
         self.rest = Some((rest.into(), color));
+        self
+    }
+
+    /// Keeps the tooltip away while the menu of the button is open.
+    #[must_use]
+    pub fn menu_open(mut self, open: bool) -> Self {
+        self.covered = open;
         self
     }
 
@@ -87,7 +97,13 @@ impl RenderOnce for TextButton {
         let lit_color = self.tone.unwrap_or(text);
         // What it shows and what a click does, so that neither is lost on a screen reader.
         let rest = self.rest.as_ref().map_or("", |(rest, _)| rest.as_ref());
-        let name = format!("{}{rest}, {}", self.text, self.label);
+        let shown = format!("{}{rest}", self.text);
+        // Where the tooltip only repeats the word, it is said once.
+        let name = if shown == self.label.as_ref() {
+            shown
+        } else {
+            format!("{shown}, {}", self.label)
+        };
         Button::new(self.id)
             .accessibility_label(name)
             .h(px(28.))
@@ -105,7 +121,7 @@ impl RenderOnce for TextButton {
             .text_color(color)
             .when_some(lit, Styled::bg)
             .hover(move |style| style.bg(lit.unwrap_or(hover)).text_color(lit_color))
-            .tooltip(hint(self.label))
+            .when(!self.covered, |this| this.tooltip(hint(self.label)))
             .on_click(self.on_click)
             .child(words(
                 self.text,

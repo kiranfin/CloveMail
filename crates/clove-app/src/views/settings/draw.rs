@@ -31,7 +31,7 @@ pub(super) fn quiet(id: &'static str, text: Text, cx: &App) -> AnyElement {
 
 impl Section {
     /// Every section, in the order of the list.
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 10] = [
         Self::Addresses,
         Self::Reading,
         Self::Writing,
@@ -40,6 +40,8 @@ impl Section {
         Self::Notifications,
         Self::Start,
         Self::Language,
+        Self::Updates,
+        Self::About,
     ];
 
     const fn name(self) -> Text {
@@ -52,6 +54,8 @@ impl Section {
             Self::Notifications => strings::SECTION_NOTIFY,
             Self::Start => strings::SECTION_START,
             Self::Language => strings::SECTION_LANGUAGE,
+            Self::Updates => strings::SECTION_UPDATES,
+            Self::About => strings::SECTION_ABOUT,
         }
     }
 
@@ -65,6 +69,8 @@ impl Section {
             Self::Notifications => strings::NOTIFY_NOTE,
             Self::Start => strings::START_NOTE,
             Self::Language => strings::LANGUAGE_NOTE,
+            Self::Updates => strings::UPDATES_NOTE,
+            Self::About => strings::ABOUT_NOTE,
         }
     }
 
@@ -78,6 +84,8 @@ impl Section {
             Self::Notifications => ("section-notify", "bell"),
             Self::Start => ("section-start", "start"),
             Self::Language => ("section-language", "look"),
+            Self::Updates => ("section-updates", "download"),
+            Self::About => ("section-about", "info"),
         }
     }
 }
@@ -117,6 +125,12 @@ impl SettingsPage {
             Section::Notifications => self.notify_rows(cx),
             Section::Start => self.sender_rows(cx),
             Section::Language => self.language_rows(cx),
+            Section::Updates => self.update_rows(cx),
+            Section::About => {
+                let mut rows = Self::about_rows(cx);
+                rows.extend(Self::change_rows(cx));
+                rows
+            }
         };
         let header = div()
             .flex_shrink_0()

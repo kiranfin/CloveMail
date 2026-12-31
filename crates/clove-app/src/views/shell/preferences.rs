@@ -1,8 +1,8 @@
 //! Reading and changing the settings, and what follows from a change.
 
 use clove_core::{
-    Appearance, Glance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
-    notify::Notifications,
+    Appearance, Glance, LanguageChoice, Motion, Settings, Store, TextSize, UndoWindow,
+    mail::AccountId, notify::Notifications,
 };
 use gpui_kit::{Context, Window};
 
@@ -11,7 +11,7 @@ use crate::{
     data::SETTINGS,
     glancing,
     strings::{self, Spoken, Text},
-    theme, window_place,
+    text_size, theme, window_place,
 };
 
 /// The saved settings. A file that cannot be read stays as it is, and the user is told.
@@ -43,7 +43,11 @@ pub(super) fn remember_window_on_close(window: &mut Window, cx: &mut Context<She
 
 impl Shell {
     /// Writes `change` into the settings and lets the whole app follow.
-    fn change_settings(&mut self, change: impl Fn(&mut Settings), cx: &mut Context<Self>) {
+    pub(super) fn change_settings(
+        &mut self,
+        change: impl Fn(&mut Settings),
+        cx: &mut Context<Self>,
+    ) {
         match self.store.update(SETTINGS, &change) {
             Ok(settings) => {
                 self.settings = settings;
@@ -64,8 +68,9 @@ impl Shell {
         strings::speak(self.settings.language.language(self.system));
         cx.set_global(Spoken);
         glancing::set(self.settings.glance, cx);
+        text_size::set(self.settings.mail_text, cx);
         theme::apply(self.settings.appearance, cx);
-        cx.set_reduce_motion(self.settings.motion == Motion::Reduced);
+        cx.set_reduce_motion(self.settings.motion.reduces(self.asked.comfort.animations));
         self.inform_settings(cx);
         let chosen = self.settings.notifications.clone();
         self.notifier
@@ -107,15 +112,30 @@ impl Shell {
     }
 
     pub(super) fn toggle_motion(&mut self, cx: &mut Context<Self>) {
+        // The switch shows what holds now, so it turns that around.
+        let chosen = if cx.reduce_motion() {
+            Motion::Moving
+        } else {
+            Motion::Reduced
+        };
+        self.change_settings(move |settings| settings.motion = chosen, cx);
+    }
+
+    pub(super) fn decline_contrast(&mut self, cx: &mut Context<Self>) {
+        self.change_settings(|settings| settings.contrast_declined = true, cx);
+    }
+
+    pub(super) fn set_mail_text(
+        &mut self,
+        change: fn(TextSize) -> TextSize,
+        cx: &mut Context<Self>,
+    ) {
         self.change_settings(
-            |settings| {
-                settings.motion = match settings.motion {
-                    Motion::Full => Motion::Reduced,
-                    Motion::Reduced => Motion::Full,
-                };
-            },
+            move |settings| settings.mail_text = change(settings.mail_text),
             cx,
         );
+        // Mails that are on screen already are drawn anew.
+        cx.refresh_windows();
     }
 
     pub(super) fn toggle_glance(&mut self, cx: &mut Context<Self>) {

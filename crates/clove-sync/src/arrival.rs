@@ -10,15 +10,19 @@ use clove_core::{
 use clove_store::{Folder, MailStore, Waiting};
 use jiff::tz::TimeZone;
 
-use crate::{ConnectError, Session, SyncError, push::push, read};
+use crate::{
+    ConnectError, Session, SyncError,
+    push::{Turned, push},
+    read,
+};
 
 /// What became of the new mails.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Arrived {
     /// How many left the inbox.
     pub(crate) moved: usize,
-    /// How many changes the server would not take.
-    pub(crate) refused: usize,
+    /// The changes the server would not take.
+    pub(crate) turned: Turned,
 }
 
 /// What the rules of one address are applied with.
@@ -136,7 +140,7 @@ pub(crate) async fn arrive(
     }
     if !store.pending_actions(inbox.id)?.is_empty() {
         session.open(&inbox.name, true).await?;
-        arrived.refused = push(session, store, inbox).await?;
+        arrived.turned = push(session, store, inbox).await?;
     }
     Ok(arrived)
 }

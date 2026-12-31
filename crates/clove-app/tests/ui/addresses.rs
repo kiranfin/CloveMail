@@ -220,3 +220,16 @@ fn what_went_wrong_stands_above_the_server_fields(cx: &mut TestAppContext) {
 
     assert!(app.top("message-heading") < app.top("account-host"));
 }
+
+#[gpui_kit::test]
+fn a_damaged_database_can_be_made_anew_at_the_next_start(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_database("this is no database".repeat(100).as_str());
+    let mut app = world.start(cx);
+
+    app.click("rebuild-database");
+    app.settle();
+
+    clove_store::rebuild_if_asked(&world.database_file()).unwrap();
+    assert_eq!(world.mail_store().accounts().unwrap().len(), 0);
+}

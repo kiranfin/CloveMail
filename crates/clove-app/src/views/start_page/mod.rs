@@ -266,7 +266,21 @@ impl StartPage {
 impl Render for StartPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (content, side) = self.page(window, cx);
+        // Without a line to mark, a ring shows where the keyboard is. A click needs none.
+        let ringed = self.listed().is_empty()
+            && self.focus.is_focused(window)
+            && window.last_input_was_keyboard();
         let theme = theme::current(cx);
+        let ring = ringed.then(|| {
+            div()
+                .id("start-ring")
+                .test_support()
+                .absolute()
+                .inset_0()
+                .rounded(px(theme.radii.panel))
+                .border_1()
+                .border_color(theme.colors.accent)
+        });
         let main = div()
             .flex_1()
             .min_w_0()
@@ -279,7 +293,10 @@ impl Render for StartPage {
             .child(content);
         div()
             .id("start-page")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
             .test_support()
+            .relative()
             .flex_1()
             .min_w_0()
             .min_h_0()
@@ -289,5 +306,6 @@ impl Render for StartPage {
             .children(side)
             .children(self.menu.as_ref().map(OpenMenu::element))
             .children(self.why_card(cx))
+            .children(ring)
     }
 }

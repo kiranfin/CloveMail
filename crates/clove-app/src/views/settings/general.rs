@@ -1,7 +1,7 @@
 //! The sections whose rows come from the settings and the addresses: addresses, reading,
 //! writing, rules and spam, language and motion.
 
-use clove_core::{Glance, LanguageChoice, Motion, UndoWindow, mail::Account};
+use clove_core::{Glance, LanguageChoice, UndoWindow, mail::Account};
 use gpui_kit::{
     AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, div, px,
 };
@@ -117,7 +117,7 @@ impl SettingsPage {
         let language = self.settings.language;
         let language = Segmented::new("settings-language", &options, language, pick);
         let toggle = cx.listener(|_, _, _, cx| cx.emit(SettingsAsk::Motion));
-        let reduced = self.settings.motion == Motion::Reduced;
+        let reduced = cx.reduce_motion();
         let motion = Switch::new("settings-motion", strings::REDUCE_MOTION, reduced, toggle);
         vec![
             SettingRow::new("row-language", strings::LANGUAGE)

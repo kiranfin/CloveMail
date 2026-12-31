@@ -10,6 +10,56 @@ your mails.
 a password or through Microsoft, keeps it in order with folders, rules, search and a spam
 filter, and shows what matters today and in a longer mail.
 
+## Install
+
+Download from the [releases](https://github.com/kiranfin/CloveMail/releases):
+
+- `CloveMail-<version>-setup.exe` installs for your user, needs no administrator rights and updates
+  itself.
+- `CloveMail-<version>-portable.exe` runs without installing. It only shows where to get a newer one.
+
+The program is not signed with a certificate from Microsoft's list, so Windows SmartScreen warns at
+the first start ("Windows protected your PC"). Click "More info", then "Run anyway". Only do that
+for a file from the page above. `SHA256SUMS.txt` of the release names the checksum of each file:
+
+```powershell
+Get-FileHash .\CloveMail-<version>-setup.exe
+```
+
+## Add your address
+
+Type the address, and Clove Mail fills in the servers of the large providers.
+
+- **GMX, Web.de:** first allow IMAP in the settings of your mailbox on the web, then use your password.
+  With two-factor login they want an app password.
+- **Gmail:** make an app password in your Google account (it needs two-step verification) and use it
+  instead of your password.
+- **Outlook.com, Hotmail, Live, Microsoft 365:** you sign in in the browser. At Outlook.com turn IMAP
+  on first, under Settings, Mail, Forwarding and IMAP. Universities and companies can block the app.
+- **Your own domain:** IMAP and SMTP with a password; correct the server names if the guess is wrong.
+
+## Your data
+
+Everything stays on your PC. There is no account with us and no server of ours, and nothing about you
+is counted or sent to us.
+
+| What | Where |
+|---|---|
+| Mails, rules, what the spam filter learned | `%LOCALAPPDATA%\CloveMail` |
+| Settings and log (no addresses, subjects or texts in it) | `%APPDATA%\CloveMail` |
+| Passwords and login tokens | Windows Credential Manager, entries of `CloveMail` |
+
+The database is not encrypted, like that of other mail clients. Turn on BitLocker if the PC can get
+into other hands.
+
+The app connects to these places and no others: your mail servers; Microsoft's login and mail service
+for Microsoft addresses; the servers of pictures in a mail, only after you click to load them; and
+GitHub, to look for a newer version (you can switch that off). "Original" opens a cleaned copy of a
+mail in your browser, and links you click open there too.
+
+**Remove everything:** when you uninstall, say yes to removing mails, settings and passwords. For the
+portable program, remove the addresses in the settings, close it and delete the two folders above.
+
 ## What works
 
 - IMAP addresses with a password or app password: GMX, Web.de, Gmail, your own domain.
@@ -52,16 +102,16 @@ filter, and shows what matters today and in a longer mail.
 - Settings (`Ctrl+,`) as a window above the page: addresses, how long a sent mail can be taken
   back, rules and the spam filter, the trash, notifications, "Auf einen Blick", the senders you
   decided about, language and motion.
+- Everything works with the keyboard (`F1` shows the keys) and is told to screen readers. The text
+  of mails grows with `Ctrl` and `+`, and motion follows the setting of Windows.
+- Updates from GitHub, checked with a signature before anything runs. The app asks for the newest
+  version at each start and sends nothing about you; you can switch that off in the settings. The
+  portable program only shows where to download it.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.
 - The installer can start Clove Mail with Windows, if you tick that. The portable program has no
   such choice.
-
-## Outlook.com
-
-IMAP is switched off there at first. Turn it on in Outlook.com under Settings, Mail, Forwarding and
-IMAP before you add the address.
 
 ## Sending from your own domain
 
@@ -96,3 +146,9 @@ cargo nextest run --workspace
 cargo audit
 cargo deny check
 ```
+
+## License
+
+[MIT](LICENSE). What Clove Mail is built from, with its licenses, is in
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). To report a security problem, see
+[SECURITY.md](SECURITY.md).

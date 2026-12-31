@@ -40,6 +40,9 @@ pub enum ConnectError {
     /// The line broke off.
     #[error("the connection was lost")]
     Lost,
+    /// The server has no room left for this mailbox.
+    #[error("the mailbox is full")]
+    Full,
 }
 
 impl ConnectError {
@@ -60,6 +63,9 @@ pub enum SyncError {
     /// The local database failed.
     #[error("the database failed")]
     Database,
+    /// Nothing more can be written on this PC.
+    #[error("the disk is full")]
+    DiskFull,
     /// There is no saved password to log in with.
     #[error("no saved password")]
     NoPassword,
@@ -74,7 +80,11 @@ pub enum SyncError {
 impl From<StoreError> for SyncError {
     fn from(error: StoreError) -> Self {
         tracing::warn!(%error, "the database failed");
-        Self::Database
+        if error.disk_full() {
+            Self::DiskFull
+        } else {
+            Self::Database
+        }
     }
 }
 

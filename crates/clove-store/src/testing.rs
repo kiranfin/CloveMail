@@ -103,3 +103,16 @@ pub(crate) fn envelope(uid: u32, subject: &str) -> NewMessage {
         preview: String::new(),
     }
 }
+
+/// How SQLite goes about `sql`, one step per line. The database is the bundled one, so a
+/// plan changes only with a new version of it or of the tables.
+pub(crate) fn plan(store: &MailStore, sql: &str) -> String {
+    let explain = format!("EXPLAIN QUERY PLAN {sql}");
+    let mut query = store.db.prepare(&explain).unwrap();
+    let mut rows = query.raw_query();
+    let mut steps = Vec::new();
+    while let Some(row) = rows.next().unwrap() {
+        steps.push(row.get::<_, String>("detail").unwrap());
+    }
+    steps.join("\n")
+}

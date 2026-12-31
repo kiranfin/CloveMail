@@ -66,6 +66,8 @@ pub(crate) struct Inbox {
     pub(crate) folders: Vec<(&'static str, String)>,
     /// What was moved or copied, with the folder it went to.
     pub(crate) moved: Vec<(String, Mail)>,
+    /// Whether the mailbox has no room left.
+    pub(crate) full: bool,
     /// Says no to a command that starts like this.
     pub(crate) refuses: Option<&'static str>,
     /// Drops the line, once, instead of answering a command that starts like this.
@@ -93,6 +95,7 @@ impl Inbox {
                 ("\\Archive", "Archiv".to_owned()),
             ],
             moved: Vec::new(),
+            full: false,
             refuses: None,
             hang_up_on: None,
             told: 0,
@@ -182,6 +185,11 @@ impl Inbox {
         let mut answer = Vec::new();
         if self.refuses(command) {
             answer.extend(format!("{tag} NO not allowed\r\n").bytes());
+            return answer;
+        }
+        let adds = command.starts_with("UID MOVE ") || command.starts_with("UID COPY ");
+        if self.full && adds {
+            answer.extend(format!("{tag} NO [OVERQUOTA] no room\r\n").bytes());
             return answer;
         }
         if command == "CAPABILITY" {

@@ -3,7 +3,10 @@
 use std::{
     cell::Cell,
     convert::Infallible,
+    future::poll_fn,
+    pin::pin,
     rc::Rc,
+    task::Poll,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -18,12 +21,11 @@ use tokio::{
 use crate::{
     ConnectError, Proof, Session, SyncError, SyncState,
     pass::{others, pass},
+    patience::Patience,
+    push::Turned,
     sweep::keep_sweeping,
     worker::Surroundings,
 };
-
-/// How often the wait after a failure doubles.
-const DOUBLINGS: u32 = 4;
 
 /// Watches one account for good, starting over after failures. Where only the user can help,
 /// it ends and leaves the reason in `stopped`.
@@ -35,22 +37,43 @@ pub(crate) async fn follow(
     stopped: Rc<Cell<Option<ConnectError>>>,
 ) {
     let id = account.id;
-    let mut failures = 0;
+    let disturbed = &surroundings.disturbed;
+    let mut patience = Patience::default();
     loop {
-        let looking = watch(&surroundings, &account, &proof, &wake, &mut failures);
-        let Err(error) = looking.await;
+        let looking = watch(&surroundings, &account, &proof, &wake, &mut patience);
+        // The connection is dead then, so it is dropped and made anew.
+        let Some(Err(error)) = unless(disturbed, looking).await else {
+            patience.disturbed();
+            continue;
+        };
         tracing::warn!(account = id.0, %error, "the sync stopped");
-        surroundings.report(id, SyncState::Failed(error));
+        let (said, wait) = patience.after(error, &surroundings.pace);
+        if said {
+            surroundings.report(id, SyncState::Failed(error));
+        }
         if let SyncError::Connect(error) = error
             && error.needs_user()
         {
             stopped.set(Some(error));
             return;
         }
-        let wait = surroundings.pace.retry * 2_u32.pow(failures.min(DOUBLINGS));
-        failures += 1;
-        wait_or_wake(wait, &wake).await;
+        if unless(disturbed, wait_or_wake(wait, &wake)).await.is_none() {
+            patience.disturbed();
+        }
     }
+}
+
+/// Does `work`, or drops it and gives `None` once the PC slept or changed its network.
+async fn unless<T>(disturbed: &Notify, work: impl Future<Output = T>) -> Option<T> {
+    let mut news = pin!(disturbed.notified());
+    let mut work = pin!(work);
+    poll_fn(|cx| {
+        if news.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
+        work.as_mut().poll(cx).map(Some)
+    })
+    .await
 }
 
 async fn wait_or_wake(at_most: Duration, wake: &Notify) {
@@ -63,13 +86,13 @@ fn now() -> i64 {
     since.map_or(0, |age| i64::try_from(age.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// Looks at the inbox and says how it went, `refused` changes elsewhere included.
+/// Looks at the inbox and says how it went, what was turned down elsewhere included.
 async fn look(
     surroundings: &Surroundings,
     session: &mut Session,
     store: &mut MailStore,
     id: AccountId,
-    refused: usize,
+    mut turned: Turned,
 ) -> Result<(), SyncError> {
     let mut progress = |done, total| {
         surroundings.report(id, SyncState::Fetching { done, total });
@@ -77,9 +100,9 @@ async fn look(
     let found = pass(session, store, id, now(), &mut progress).await?;
     let mails = found.mails;
     surroundings.report(id, SyncState::UpToDate { mails });
-    let refused = refused + found.refused;
-    if refused > 0 {
-        surroundings.report(id, SyncState::Refused(refused));
+    turned.add(found.turned);
+    if let Some(state) = turned.state() {
+        surroundings.report(id, state);
     }
     Ok(())
 }
@@ -99,7 +122,7 @@ async fn watch(
     account: &Account,
     proof: &Proof,
     wake: &Notify,
-    failures: &mut u32,
+    patience: &mut Patience,
 ) -> Result<Infallible, SyncError> {
     let id = account.id;
     surroundings.report(id, SyncState::Connecting);
@@ -107,7 +130,15 @@ async fn watch(
     let mut session = surroundings.session(account, proof).await?;
     let idles = session.abilities().await?.idle;
     // The inbox first, so that it does not wait for the other folders.
-    look(surroundings, &mut session, &mut store, id, 0).await?;
+    look(
+        surroundings,
+        &mut session,
+        &mut store,
+        id,
+        Turned::default(),
+    )
+    .await?;
+    patience.worked();
     // The other folders on a connection of their own, so that news of the inbox do not wait
     // for them. Only now, when the login is known to work.
     let sweeping = keep_sweeping(Rc::clone(surroundings), account.clone(), proof.clone());
@@ -116,10 +147,10 @@ async fn watch(
         // A connection outlives its login. Asked here, so that a login that ran out shows
         // without waiting for the line to break. A good token is only handed out again.
         proof.secret().await?;
-        let refused = others(&mut session, &mut store, id, now()).await?;
+        let turned = others(&mut session, &mut store, id, now()).await?;
         // The inbox last: it stays open for the waiting, and nothing arrives unseen.
-        look(surroundings, &mut session, &mut store, id, refused).await?;
-        *failures = 0;
+        look(surroundings, &mut session, &mut store, id, turned).await?;
+        patience.worked();
         if idles {
             session
                 .idle(surroundings.pace.idle, wake.notified())

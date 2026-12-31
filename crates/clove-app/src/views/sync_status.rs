@@ -13,6 +13,7 @@ fn failed(error: SyncError) -> String {
             format!("{} {}", connect_text(error), strings::TRYING_AGAIN)
         }
         SyncError::Database | SyncError::Unwritable => strings::SYNC_DATABASE.into(),
+        SyncError::DiskFull => strings::DISK_FULL.into(),
         SyncError::NoPassword => strings::NO_SAVED_PASSWORD.into(),
         SyncError::Gone => strings::MAIL_GONE.into(),
     }
@@ -31,6 +32,7 @@ pub(super) fn sync_status(state: Option<SyncState>) -> String {
         Some(SyncState::UpToDate { mails: 1 }) => strings::ONE_MAIL.into(),
         Some(SyncState::UpToDate { mails }) => format!("{mails} {}", strings::MAILS),
         Some(SyncState::Refused(_)) => strings::CHANGE_REFUSED.into(),
+        Some(SyncState::Full) => strings::MAILBOX_FULL.into(),
         Some(SyncState::Failed(error)) => failed(error),
     }
 }
@@ -51,6 +53,15 @@ mod tests {
         assert_eq!(sync_status(Some(fetching)), "lädt Mails, 200 von 900");
         let one = SyncState::UpToDate { mails: 1 };
         assert_eq!(sync_status(Some(one)), "1 Mail");
+    }
+
+    #[test]
+    fn a_full_mailbox_and_a_full_disk_are_named() {
+        let mailbox = sync_status(Some(SyncState::Full));
+        let disk = sync_status(Some(SyncState::Failed(SyncError::DiskFull)));
+
+        assert!(mailbox.contains("Postfach ist voll"), "{mailbox}");
+        assert!(disk.contains("Festplatte ist voll"), "{disk}");
     }
 
     #[test]

@@ -201,6 +201,26 @@ pub const DATABASE_UNREADABLE: Text = Text::new(
     "Die Datenbank kann nicht gelesen werden. Sie bleibt unverändert.",
     "The database cannot be read. It is left as it is.",
 );
+/// Start page when the database is damaged.
+pub const DATABASE_DAMAGED: Text = Text::new(
+    "Die Datenbank ist beschädigt. Beim Neuaufbau bleiben Adressen, Regeln, Entwürfe und wartende Mails erhalten, die Mails kommen neu vom Server. Zurückgestellt und erledigt geht dabei verloren. Die alte Datei bleibt liegen. Öffne Clove Mail danach wieder.",
+    "The database is damaged. Rebuilding it keeps addresses, rules, drafts and waiting mails, and the mail comes from the server again. What was put off or marked done is lost. The old file is kept. Open Clove Mail again afterwards.",
+);
+/// Start page when an older database could not be brought up to date.
+pub const DATABASE_NOT_UPGRADED: Text = Text::new(
+    "Die Datenbank ließ sich nicht auf diese Version bringen. Sie ist unverändert. Installiere die vorige Version wieder.",
+    "The database could not be brought up to this version. It is unchanged. Install the previous version again.",
+);
+/// Button under a damaged database.
+pub const REBUILD: Text = Text::new("Neu aufbauen und schließen", "Rebuild and close");
+/// A second start on the same data.
+pub const ALREADY_RUNNING: Text =
+    Text::new("Clove Mail läuft schon", "Clove Mail is already running");
+/// What to do then.
+pub const ALREADY_RUNNING_DETAIL: Text = Text::new(
+    "Wechsle zum offenen Fenster. Zweimal nebeneinander würden Mails doppelt gesendet.",
+    "Switch to the open window. Two at once would send mail twice.",
+);
 /// Heading of the start page then.
 pub const NO_DATABASE: Text = Text::new("Adressen nicht verfügbar", "Addresses not available");
 

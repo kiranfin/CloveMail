@@ -1,5 +1,6 @@
 //! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the logins for them,
-//! and pictures of mails from the web after a click. Nothing here writes an address, a password or an answer of a server into an error or the log.
+//! pictures of mails from the web after a click, and new versions of the program. Nothing here writes
+//! an address, a password or an answer of a server into an error or the log.
 
 mod arrival;
 mod change;
@@ -14,11 +15,14 @@ mod judge;
 mod load;
 mod oauth;
 mod pass;
+mod patience;
 mod proof;
 mod push;
 mod read;
+mod releases;
 mod search;
 mod send;
+mod senses;
 mod slots;
 mod sweep;
 mod vault;
@@ -27,6 +31,8 @@ mod worker;
 
 #[cfg(test)]
 mod fake_server;
+#[cfg(test)]
+mod log_tests;
 #[cfg(test)]
 mod testing;
 
@@ -39,6 +45,7 @@ pub use oauth::{
     sign_in,
 };
 pub use proof::Proof;
+pub use releases::{GitHubReleases, Progress, PublicKey, Releases, UpdateError, load_installer};
 pub use secrecy::SecretString;
 pub use send::{
     BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,

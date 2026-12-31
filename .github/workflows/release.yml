@@ -59,6 +59,9 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\clove-mail.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item target\release\clove-mail.exe "artifacts\release\CloveMail-$env:VERSION-portable.exe"
+          # The portable program carries no files, so they stand beside it.
+          Copy-Item LICENSE artifacts\release\LICENSE.txt
+          Copy-Item THIRD-PARTY-LICENSES.txt artifacts\release
 
       - name: Write the notes and checksums
         run: |
@@ -80,19 +83,47 @@ jobs:
           if-no-files-found: error
 
   # Holds the token that can write, and therefore runs nothing of the project.
-  # Nothing is signed yet: signing comes back with the updater, which checks the signature.
   publish:
     name: Publish
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Holds the signing key; limited to `main` in the repository settings.
+    environment: release
     permissions:
       contents: write
     steps:
+      # Only the public key, to check the signature below. Nothing of it is run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: installer/update-key.pub
+          sparse-checkout-cone-mode: false
+          path: repository
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: release
+
+      # An installed Clove Mail only takes an update whose checksums carry this signature.
+      - name: Sign the checksums
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::The secret UPDATE_SIGNING_KEY is missing, so nothing is released."
+            exit 1
+          fi
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" \
+            -in release/SHA256SUMS.txt -out release/SHA256SUMS.txt.sig
+          # The wrong key would leave every installed Clove Mail unable to update.
+          openssl pkeyutl -verify -rawin -pubin -inkey repository/installer/update-key.pub \
+            -in release/SHA256SUMS.txt -sigfile release/SHA256SUMS.txt.sig
 
       - name: Publish the release
         env:
@@ -113,6 +144,6 @@ jobs:
           stage=()
           if [[ "$VERSION" == 0.* ]]; then stage=(--prerelease); fi
 
-          gh release create "$tag" release/*.exe release/SHA256SUMS.txt "${stage[@]}" \
+          gh release create "$tag" release/*.exe release/*LICENSE*.txt release/SHA256SUMS.txt release/SHA256SUMS.txt.sig "${stage[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Clove Mail ${tag#v}" --notes-file release/notes.md

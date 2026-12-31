@@ -7,6 +7,7 @@ use gpui_kit::{AppContext as _, Context, Pixels, Point, WeakEntity, Window};
 use super::{Shell, menus::on_shell};
 use crate::{
     components::{MenuItem, MenuLine, OpenMenu},
+    shortcuts::{self, Does},
     strings,
     views::folder_dialog::{Closed, FolderDialog, Task},
 };
@@ -227,7 +228,9 @@ impl Shell {
         )));
         if own {
             let rename = item(strings::RENAME_FOLDER, FolderTask::Rename);
-            lines.push(MenuLine::Item(rename.shortcut(Some("F2".into()))));
+            lines.push(MenuLine::Item(
+                rename.shortcut(Some(shortcuts::hint(Does::RenameFolder))),
+            ));
         }
         if folder.selectable {
             let uses = Self::use_lines(&shell, account, &folder);
@@ -236,10 +239,10 @@ impl Shell {
         if own {
             let delete = item(strings::DELETE_FOLDER, FolderTask::Delete)
                 .enabled(self.childless(account, &folder, cx))
-                .shortcut(Some(strings::DELETE_KEY.into()));
+                .shortcut(Some(shortcuts::hint(Does::DeleteFolder)));
             lines.extend([MenuLine::Separator, MenuLine::Item(delete)]);
         }
-        self.focus.focus(window, cx);
+        self.keep_tree_keys(window, cx);
         let closed = |this: &mut Self, cx: &mut Context<Self>| {
             this.address_menu = None;
             cx.notify();

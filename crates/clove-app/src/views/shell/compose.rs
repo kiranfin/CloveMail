@@ -8,7 +8,7 @@ use clove_core::{
     mail::AccountId,
 };
 use clove_store::MailStore;
-use clove_sync::DraftUpload;
+use clove_sync::{ConnectError, DraftUpload, SyncError};
 use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, ScrollHandle, Subscription, Window};
 
 use super::{
@@ -95,6 +95,7 @@ impl Shell {
             || self.writing.taking.is_some()
             || self.sending.is_some()
             || self.quit.is_some()
+            || self.updating.open
     }
 
     /// Brings a saved draft to the front, opening it first if it has no tab.
@@ -234,11 +235,12 @@ impl Shell {
                     composer.uploaded(outcome.is_ok(), cx);
                 });
             }
-            if outcome == Ok(DraftUpload::KeptBoth) {
-                let _ = shell.update(cx, |shell, cx| {
-                    shell.tell(strings::DRAFT_KEPT_BOTH, cx);
-                });
-            }
+            let said = match outcome {
+                Ok(DraftUpload::KeptBoth) => strings::DRAFT_KEPT_BOTH,
+                Err(SyncError::Connect(ConnectError::Full)) => strings::MAILBOX_FULL,
+                _ => return,
+            };
+            let _ = shell.update(cx, |shell, cx| shell.tell(said, cx));
         })
         .detach();
     }

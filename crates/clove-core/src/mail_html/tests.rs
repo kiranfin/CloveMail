@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    fmt::Write as _,
+    time::{Duration, Instant},
+};
 
 use super::*;
 
@@ -238,4 +241,50 @@ fn rubbish_does_not_crash() {
     }
     in_time(&"<a".repeat(50_000));
     in_time(&format!("<p style=\"{}\">x</p>", "a:b;".repeat(50_000)));
+}
+
+/// End tags that close nothing must not make the nesting look shallow.
+#[test]
+fn stray_end_tags_and_self_closed_blocks_do_not_hide_the_depth() {
+    for piece in [
+        "<div></x>",
+        "<div/>",
+        "<div><!--</div>-->",
+        "<span><div></span>",
+    ] {
+        let html = format!("{}word", piece.repeat(20_000));
+
+        let mail = parse(&html);
+
+        assert!(!mail.complete, "{piece}");
+        assert!(mail.text().contains("word"), "{piece}");
+    }
+}
+
+#[test]
+fn a_tag_with_attributes_without_end_is_given_up_in_time() {
+    let mut attributes = String::new();
+    for at in 0..400_000 {
+        write!(attributes, " a{at}").unwrap();
+    }
+    let started = Instant::now();
+
+    let mail = parse(&format!("<p{attributes}>word</p>"));
+
+    assert!(!mail.complete);
+    assert!(started.elapsed() < Duration::from_secs(20));
+}
+
+#[test]
+fn text_links_and_picture_words_have_a_limit() {
+    let long = parse(&"<p>wordwordwordword</p>".repeat(20_000));
+    assert!(!long.complete);
+    assert!(long.text().len() < 250_000);
+
+    let link = format!("https://a.example/{}", "x".repeat(10_000));
+    let mail = parse(&format!("<a href=\"{link}\">y</a>"));
+    assert_eq!(mail.links(), []);
+
+    let alt = parse(&format!("<img src=cid:a alt=\"{}\">", "z".repeat(5000)));
+    assert_eq!(alt.text().trim().len(), 1000);
 }

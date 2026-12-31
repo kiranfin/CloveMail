@@ -7,6 +7,7 @@ version = "0.9.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
+license = "MIT"
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }
@@ -23,6 +24,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rustls-platform-verifier = "0.7"
 tokio = { version = "1", features = ["io-util", "net", "rt", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+# Signature and checksum of an update. `rustls` brings the same crate.
+ring = "0.17"
 
 # The date a server received a mail. GPUI Kit builds the same version.
 jiff = "1"
@@ -41,6 +45,10 @@ oauth2 = { version = "5", default-features = false }
 # Passwords: in the Windows Credential Manager, and wiped from memory after use.
 keyring = "4"
 secrecy = "0.10"
+
+# Two settings of Windows that GPUI does not pass on: animations and high contrast. GPUI
+# builds the same crate.
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
 
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.2.0"
@@ -73,6 +81,9 @@ lettre = { version = "0.11", default-features = false, features = [
 idna = "1"
 # Written mails: Markdown becomes the HTML that is sent.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+
+# Random input for everything that reads data from outside. Only for tests.
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 # Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
 embed-resource = "3.0"

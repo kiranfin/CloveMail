@@ -33,6 +33,7 @@ use crate::{
     judge::keep_judging,
     load, search,
     send::{DraftUpload, Senders, file, post},
+    senses,
     slots::Slots,
     sweep,
 };
@@ -57,6 +58,8 @@ pub enum SyncState {
     /// Up to date, but the server would not take so many of the user's changes. The mails
     /// are shown as it has them.
     Refused(usize),
+    /// Up to date, but the mailbox has no room left, so that something could not be put there.
+    Full,
     /// It stopped. Except after a rejected login it tries again by itself.
     Failed(SyncError),
     /// The folders or what is in one of them changed. It says nothing about the inbox, so
@@ -93,6 +96,9 @@ pub(crate) struct Pace {
     pub(crate) idle: Duration,
     /// Before the first new attempt after a failure; it doubles from there.
     pub(crate) retry: Duration,
+    /// Before the first quiet attempt after the PC woke up or a good line broke; it doubles
+    /// from there.
+    pub(crate) settle: Duration,
     /// How long a provider is given to file a sent mail by itself.
     pub(crate) filed: Duration,
     /// How often the folders that are not watched are looked through.
@@ -103,6 +109,7 @@ const PACE: Pace = Pace {
     poll: Duration::from_mins(5),
     idle: Duration::from_mins(10),
     retry: Duration::from_secs(30),
+    settle: Duration::from_secs(3),
     filed: Duration::from_secs(10),
     sweep: Duration::from_mins(15),
 };
@@ -178,6 +185,8 @@ pub(crate) struct Surroundings {
     pub(crate) pace: Pace,
     pub(crate) events: EventSender,
     pub(crate) slots: Slots,
+    /// Told when the PC slept or changed its network.
+    pub(crate) disturbed: Arc<Notify>,
 }
 
 impl Syncer {
@@ -190,6 +199,7 @@ impl Syncer {
             pace: PACE,
             events,
             slots: Slots::default(),
+            disturbed: Arc::default(),
         })
     }
 
@@ -333,6 +343,7 @@ async fn obey(surroundings: Rc<Surroundings>, mut orders: UnboundedReceiver<Orde
     let mut watched: HashMap<AccountId, Watched> = HashMap::new();
     let senders = Rc::new(Senders::default());
     spawn_local(keep_judging(Rc::clone(&surroundings)));
+    spawn_local(senses::feel(Arc::clone(&surroundings.disturbed)));
     if sends {
         spawn_local(post(Rc::clone(&surroundings), Rc::clone(&senders)));
         spawn_local(file(Rc::clone(&surroundings), Rc::clone(&senders)));

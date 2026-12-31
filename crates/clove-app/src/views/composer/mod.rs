@@ -244,6 +244,14 @@ impl Composer {
         self.changed(cx);
     }
 
+    /// Ctrl+B: bold where the text of the mail is written, nothing in the other fields.
+    fn bold(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let writing = self.text.read(cx).focus_handle(cx).is_focused(window);
+        if writing && self.preview.is_none() {
+            self.apply(Format::Bold, window, cx);
+        }
+    }
+
     fn toggle_awaits(&mut self, cx: &mut Context<Self>) {
         self.awaits_reply = !self.awaits_reply;
         self.changed(cx);

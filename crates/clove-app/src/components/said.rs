@@ -4,8 +4,8 @@
 use std::panic::Location;
 
 use gpui_kit::{
-    Div, ElementId, InteractiveElement as _, ParentElement as _, Role, SharedString, Stateful,
-    StatefulInteractiveElement as _, div,
+    AnyElement, Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Role, SharedString, Stateful, StatefulInteractiveElement, Styled as _, accesskit::Live, div,
 };
 
 use super::shown::shown_lines;
@@ -19,6 +19,23 @@ pub fn said(text: impl Into<SharedString>) -> Stateful<Div> {
     let at = Location::caller();
     let id = format!("said-{}-{}-{text}", at.line(), at.column());
     told(div().id(ElementId::Name(id.into())), text.clone()).child(text)
+}
+
+/// Has a screen reader say `block` when it appears and when its name changes, without
+/// moving there. It needs a role.
+pub fn announced<E: StatefulInteractiveElement>(block: E) -> E {
+    block.a11y_synthetic_children(|node| node.parent_node().set_live(Live::Polite))
+}
+
+/// Says `text` once without showing it. Another `number` says the same words anew.
+#[must_use]
+pub fn announcement(number: u64, text: impl Into<SharedString>) -> AnyElement {
+    let block = div()
+        .id(("announcement", number))
+        .absolute()
+        .size_0()
+        .overflow_hidden();
+    announced(told(block, text)).into_any_element()
 }
 
 /// Tells a screen reader `text` for `block`, which draws it in parts of its own.

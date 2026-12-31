@@ -40,3 +40,8 @@ jobs:
       - run: cargo nextest run --workspace --locked
       - run: cargo audit
       - run: cargo deny check
+      # The licenses that go out with the program have to name what it is built from.
+      - name: Check the list of licenses
+        run: |
+          ./installer/licenses.ps1
+          git diff --exit-code THIRD-PARTY-LICENSES.txt

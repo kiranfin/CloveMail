@@ -144,7 +144,7 @@ impl Connector {
         match server.tls {
             Tls::Direct => {
                 let mut client = Client::new(self.secure(tcp, &server.host).await?);
-                greeting(&mut client).await?;
+                greeting(&mut client, ConnectError::Refused).await?;
                 Ok(client)
             }
             Tls::StartTls => {
@@ -232,13 +232,17 @@ pub(crate) fn builder()
 }
 
 /// Reads the first line of a server and takes only a plain welcome. `PREAUTH` is refused too:
-/// it would skip both the login and `STARTTLS`.
-async fn greeting<T>(client: &mut Client<T>) -> Result<(), ConnectError>
+/// it would skip both the login and `STARTTLS`. `nonsense` is what a line means that is no IMAP.
+async fn greeting<T>(client: &mut Client<T>, nonsense: ConnectError) -> Result<(), ConnectError>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
 {
     let line = client.read_response().await;
-    let line = line.map_err(|_| ConnectError::Lost)?;
+    let line = line.map_err(|error| match error.kind() {
+        // What the parser of the library gives up with.
+        io::ErrorKind::Other => nonsense,
+        _ => ConnectError::Lost,
+    })?;
     let line = line.ok_or(ConnectError::Lost)?;
     match line.parsed() {
         imap_proto::Response::Data {
@@ -253,7 +257,8 @@ where
 /// with the client, so nothing slipped in before the encryption is ever read.
 async fn ask_for_tls(tcp: TcpStream) -> Result<TcpStream, ConnectError> {
     let mut plain = Client::new(tcp);
-    greeting(&mut plain).await?;
+    // A page in place of a greeting, as a hotel network answers, is no secured line.
+    greeting(&mut plain, ConnectError::Tls).await?;
     let asked = plain.run_command_and_check_ok("STARTTLS", None).await;
     asked.map_err(|error| match error {
         ImapError::No(_) | ImapError::Bad(_) => ConnectError::NoStartTls,
@@ -266,10 +271,16 @@ async fn ask_for_tls(tcp: TcpStream) -> Result<TcpStream, ConnectError> {
 pub(crate) fn failure(error: &ImapError) -> ConnectError {
     match error {
         // `Validate`: a password with a line break cannot even be sent.
+        ImapError::No(said) if says_full(said) => ConnectError::Full,
         ImapError::No(_) | ImapError::Validate(_) => ConnectError::Rejected,
         ImapError::Bad(_) | ImapError::Parse(_) => ConnectError::Refused,
         _ => ConnectError::Lost,
     }
+}
+
+/// Whether a no of the server is for lack of room, which it says with a code of its own.
+pub(crate) fn says_full(said: &str) -> bool {
+    said.to_ascii_uppercase().contains("[OVERQUOTA]") || said.contains("OverQuota")
 }
 
 fn handshake_failure(error: &io::Error) -> ConnectError {

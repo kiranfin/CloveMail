@@ -88,7 +88,8 @@ pub(super) fn not_connected(error: ConnectError) -> Event {
         ConnectError::Unreachable(_)
         | ConnectError::Timeout
         | ConnectError::Lost
-        | ConnectError::Refused => return Event::NotTaken,
+        | ConnectError::Refused
+        | ConnectError::Full => return Event::NotTaken,
         ConnectError::Rejected | ConnectError::Expired => Failure::Login,
         ConnectError::Certificate | ConnectError::Tls | ConnectError::NoStartTls => {
             Failure::Insecure

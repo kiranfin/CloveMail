@@ -1,9 +1,18 @@
 //! Moving through the list with the keyboard.
 
 use clove_core::mail::Action;
-use gpui_kit::{Context, KeyDownEvent, Modifiers, ScrollStrategy, Window};
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement as _, IntoElement as _, KeyDownEvent, Modifiers,
+    ParentElement as _, ScrollStrategy, Styled as _, Window, div, point,
+    prelude::FluentBuilder as _, px,
+};
 
 use super::Inbox;
+use crate::{
+    components::MAIL_ROW,
+    shortcuts::{self, Does, Place},
+    theme,
+};
 
 /// How many rows a page key jumps.
 const PAGE: usize = 10;
@@ -25,37 +34,53 @@ pub(crate) fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize
 }
 
 impl Inbox {
-    /// The keys that do something with the selection as a whole. `false` for any other.
-    fn on_selection_key(
+    /// Does what a key of the table stands for. `false` for any other.
+    fn on_table_key(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let held = event.keystroke.modifiers;
-        match event.keystroke.key.as_str() {
-            "a" if held.control => self.select_all(cx),
-            "z" if held.control => self.take_back_move(cx),
-            "escape" if !self.selection.marked.is_empty() => self.clear_selection(cx),
-            "escape" if self.search.is_some() => self.close_search(window, cx),
+        match shortcuts::pressed(Place::List, &event.keystroke) {
+            Some(Does::Archive) => self.act(Action::Archive, cx),
+            Some(Does::Trash) => self.act(Action::Trash, cx),
+            Some(Does::ToggleSeen) => self.toggle_seen(cx),
+            Some(Does::ToggleSpam) => self.toggle_spam(cx),
+            Some(Does::SelectAll) => self.select_all(cx),
+            Some(Does::Menu) => self.open_menu_at_cursor(window, cx),
             _ => return false,
         }
         true
     }
 
-    /// The keys that do something with the picked mails. `false` for any other.
-    fn on_action_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        if event.keystroke.modifiers.modified() {
+    /// Escape lets go of the selection, then closes the search.
+    fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.selection.marked.is_empty() {
+            self.clear_selection(cx);
+        } else if self.search.is_some() {
+            self.close_search(window, cx);
+        } else {
             return false;
         }
-        match event.keystroke.key.as_str() {
-            "e" => self.act(Action::Archive, cx),
-            "delete" => self.act(Action::Trash, cx),
-            "u" => self.toggle_seen(cx),
-            "j" => self.toggle_spam(cx),
-            _ => return false,
-        }
         true
+    }
+
+    /// The menu of the row the keys are on, beside that row.
+    fn open_menu_at_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let listed = self.listed_keys();
+        let cursor = self.selection.cursor;
+        let Some(row) = listed.iter().position(|&key| Some(key) == cursor) else {
+            return;
+        };
+        let scroll = self.scroll.0.borrow().base_handle.clone();
+        let (list, moved) = (scroll.bounds(), scroll.offset().y);
+        let rows_above = f32::from(u16::try_from(row).unwrap_or(u16::MAX));
+        let below = px(MAIL_ROW * (rows_above + 0.5)) + moved;
+        let at = point(
+            list.left() + px(40.),
+            (list.top() + below).max(list.top()).min(list.bottom()),
+        );
+        self.open_menu(listed[row], at, window, cx);
     }
 
     pub(super) fn on_key(
@@ -65,9 +90,10 @@ impl Inbox {
         cx: &mut Context<Self>,
     ) {
         // A key that is held must not sweep the list away.
-        if !event.is_held
-            && (self.on_action_key(event, cx) || self.on_selection_key(event, window, cx))
-        {
+        let done = !event.is_held
+            && (self.on_table_key(event, window, cx)
+                || (event.keystroke.key == "escape" && self.on_escape(window, cx)));
+        if done {
             cx.stop_propagation();
             return;
         }
@@ -93,6 +119,33 @@ impl Inbox {
             self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
         cx.stop_propagation();
+    }
+}
+
+impl Inbox {
+    /// The body of the panel as what takes the keyboard, also while nothing is listed. A
+    /// ring shows that it does where no row can.
+    pub(super) fn keyboard(
+        &self,
+        body: AnyElement,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let empty = self.listed.is_empty();
+        let ring = if self.focus.is_focused(window) {
+            theme::current(cx).colors.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
+        div()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .size_full()
+            .flex()
+            .flex_col()
+            .when(empty, |this| this.border_1().border_color(ring))
+            .child(body)
+            .into_any_element()
     }
 }
 

@@ -29,8 +29,7 @@ impl Shell {
             // The window is closing if the shell is gone.
             let _ = shell.update(cx, |this, cx| this.show_rules(id, window, cx));
         });
-        // The keyboard goes back to the window first, so that the menu returns it there.
-        self.focus.focus(window, cx);
+        self.keep_tree_keys(window, cx);
         let menu = OpenMenu::new(
             vec![MenuLine::Item(edit), MenuLine::Item(rules)],
             Some(position),
@@ -43,6 +42,14 @@ impl Shell {
         );
         self.address_menu = Some(menu);
         cx.notify();
+    }
+
+    /// Before a menu of the side panel: the keyboard stays on the addresses if it is there,
+    /// else it goes to the window, so that the menu returns it to one of the two.
+    pub(super) fn keep_tree_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.tree.has_keys(window) {
+            self.focus.focus(window, cx);
+        }
     }
 
     /// Opens the dialog for a new address, or for the saved one `id`.

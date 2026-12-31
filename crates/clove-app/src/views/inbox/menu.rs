@@ -8,6 +8,7 @@ use gpui_kit::{Context, EventEmitter, Pixels, Point, Window};
 use super::Inbox;
 use crate::{
     components::{MenuItem, MenuLine, OpenMenu},
+    shortcuts::{self, Does},
     strings,
 };
 
@@ -29,29 +30,27 @@ impl EventEmitter<EmptyWanted> for Inbox {}
 impl Inbox {
     fn lines(&self, keys: &[MessageKey], cx: &Context<Self>) -> Vec<MenuLine> {
         let inbox = cx.entity().downgrade();
-        let item = |label: strings::Text, shortcut: &str, action: Action| {
+        let item = |label: strings::Text, shortcut: Does, action: Action| {
             let (inbox, keys) = (inbox.clone(), keys.to_vec());
             let item = MenuItem::new(label, move |_, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.act_on(&keys, action, cx));
             });
-            MenuLine::Item(item.shortcut(Some(shortcut.to_owned().into())))
+            MenuLine::Item(item.shortcut(Some(shortcuts::hint(shortcut))))
         };
-        let seen = keys
-            .iter()
-            .all(|&key| self.mail(key).is_some_and(|m| m.seen));
+        let seen = self.mails_of(keys).all(|mail| mail.seen);
         let mark = if seen {
             strings::MARK_UNREAD
         } else {
             strings::MARK_READ
         };
         let mut lines = vec![
-            item(mark, strings::SEEN_KEY, Action::SetSeen(!seen)),
+            item(mark, Does::ToggleSeen, Action::SetSeen(!seen)),
             MenuLine::Separator,
         ];
         let moves = [
-            (strings::ARCHIVE, strings::ARCHIVE_KEY, Action::Archive),
-            (strings::DELETE, strings::DELETE_KEY.get(), Action::Trash),
+            (strings::ARCHIVE, Does::Archive, Action::Archive),
+            (strings::DELETE, Does::Trash, Action::Trash),
         ];
         let moves = moves.into_iter();
         let moves = moves.filter(|&(_, _, action)| self.place.forbids(action).is_none());
@@ -62,7 +61,7 @@ impl Inbox {
                 // The window is closing if the inbox is gone.
                 let _ = inbox.update(cx, |_, cx| cx.emit(MoveAsked(keys.clone())));
             });
-            let choose = choose.shortcut(Some(strings::MOVE_KEYS.into()));
+            let choose = choose.shortcut(Some(shortcuts::hint(Does::Move)));
             lines.push(MenuLine::Item(choose));
         }
         lines.push(self.spam_line(keys, cx));
@@ -119,7 +118,7 @@ impl Inbox {
             // The window is closing if the inbox is gone.
             let _ = inbox.update(cx, |this, cx| this.say_spam(&keys, spam, cx));
         });
-        MenuLine::Item(item.shortcut(Some(strings::SPAM_KEY.into())))
+        MenuLine::Item(item.shortcut(Some(shortcuts::hint(Does::ToggleSpam))))
     }
 
     pub(super) fn open_menu(

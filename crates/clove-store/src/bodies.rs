@@ -26,6 +26,9 @@ fn headers(row: &Row) -> rusqlite::Result<Option<ReplyHeaders>> {
     }))
 }
 
+/// The largest mail whose content is fetched without being asked for, in bytes.
+const UNASKED: u32 = 50 * 1024 * 1024;
+
 impl MailStore {
     /// Saves the content of a mail with the list of its files and its first words. Nothing
     /// happens if the mail is gone meanwhile.
@@ -148,7 +151,8 @@ impl MailStore {
     }
 
     /// The mails received since `since` whose content is still missing, each with its
-    /// server number, the newest first.
+    /// server number, the newest first. A very large one is left out: it would be held in
+    /// memory whole, and is fetched when the user opens it.
     ///
     /// # Errors
     ///
@@ -156,10 +160,10 @@ impl MailStore {
     pub fn without_body(&self, folder: FolderId, since: i64) -> Result<Vec<(MessageKey, u32)>> {
         let mut query = self.db.prepare(
             "SELECT id, uid FROM messages WHERE folder = ?1 AND uid > 0 AND received >= ?2
-             AND NOT EXISTS (SELECT 1 FROM bodies WHERE message = messages.id)
+             AND size <= ?3 AND NOT EXISTS (SELECT 1 FROM bodies WHERE message = messages.id)
              ORDER BY received DESC, id DESC",
         )?;
-        let found = query.query_map(params![folder.0, since], |row| {
+        let found = query.query_map(params![folder.0, since, UNASKED], |row| {
             Ok((MessageKey(row.get(0)?), row.get(1)?))
         })?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
@@ -180,6 +184,21 @@ mod tests {
             size: 1234,
             part: 2,
         }
+    }
+
+    #[test]
+    fn a_very_large_mail_is_not_fetched_without_being_asked_for() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (_, folder) = inbox(&mut store);
+        let mut largest = envelope(1, "large");
+        largest.envelope.size = UNASKED;
+        let mut too_large = envelope(2, "too large");
+        too_large.envelope.size = UNASKED + 1;
+        let key = save(&mut store, folder, &largest).unwrap();
+        save(&mut store, folder, &too_large);
+
+        assert_eq!(store.without_body(folder, 0).unwrap(), [(key, 1)]);
     }
 
     #[test]

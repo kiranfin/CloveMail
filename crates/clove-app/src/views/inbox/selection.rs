@@ -127,15 +127,18 @@ impl Inbox {
 
     /// The picked mails in the order of the list.
     pub(crate) fn picked_keys(&self) -> Vec<MessageKey> {
-        let listed = self.listed_keys().into_iter();
+        let Load::Ready(mails) = &self.load else {
+            return Vec::new();
+        };
+        let listed = self.listed.iter().map(|&i| mails[i].key);
         listed.filter(|&key| self.selection.contains(key)).collect()
     }
 
     /// The one address all of these mails came to, if it is one.
     pub(crate) fn account_of(&self, keys: &[MessageKey]) -> Option<AccountId> {
-        let mut accounts = keys.iter().filter_map(|&key| self.mail(key));
-        let first = accounts.next()?.account;
-        accounts.all(|mail| mail.account == first).then_some(first)
+        let mut mails = self.mails_of(keys);
+        let first = mails.next()?.account;
+        mails.all(|mail| mail.account == first).then_some(first)
     }
 }
 

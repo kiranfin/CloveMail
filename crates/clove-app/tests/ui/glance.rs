@@ -9,10 +9,7 @@ use clove_core::{
 };
 use clove_store::{ListedFolder, NewMessage};
 use clove_sync::SyncState;
-use gpui_kit::{
-    ElementId, KeyDownEvent, KeyUpEvent, Keystroke, TestAppContext, px, size,
-    test::TestWindowExt as _,
-};
+use gpui_kit::{ElementId, TestAppContext, px, size, test::TestWindowExt as _};
 use jiff::{Timestamp, tz::TimeZone};
 
 use crate::{
@@ -191,15 +188,7 @@ fn a_sentence_can_be_reached_and_pressed_with_the_keyboard(cx: &mut TestAppConte
     let before = app.top("reader-mail");
 
     focus_sentence(&mut app);
-    // A button is pressed when the key comes up again.
-    let keystroke = Keystroke::parse("enter").unwrap();
-    app.cx.simulate_event(KeyDownEvent {
-        keystroke: keystroke.clone(),
-        is_held: false,
-        prefer_character_input: false,
-    });
-    app.cx.simulate_event(KeyUpEvent { keystroke });
-    app.settle();
+    app.push_button();
 
     assert!(app.top("reader-mail") < before - 100.);
 }

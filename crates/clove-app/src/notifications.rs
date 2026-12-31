@@ -28,6 +28,8 @@ pub(crate) enum Told {
     Changed,
     /// What a button asked for could not be saved.
     NotSaved,
+    /// So many mails came, and Windows says nothing of them.
+    Arrived(usize),
 }
 
 /// The mails a message on screen is about.
@@ -168,7 +170,12 @@ impl Notifier {
             .collect();
         let time = Timestamp::from_second(now).unwrap_or_default();
         let time = time.to_zoned_datetime(TimeZone::system());
-        for notice in notices(&arrivals, &self.chosen, &time, self.woke) {
+        let due = notices(&arrivals, &self.chosen, &time, self.woke);
+        // A screen reader reads the messages of Windows; without one the app says it.
+        if due.is_empty() && !fresh.is_empty() {
+            cx.emit(Told::Arrived(fresh.len()));
+        }
+        for notice in due {
             let (message, about) = match notice {
                 Notice::One(place) => {
                     let mail = &fresh[place];

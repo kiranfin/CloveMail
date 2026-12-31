@@ -6,9 +6,6 @@ use super::Text;
 
 /// Toolbar button.
 pub const SEND: Text = Text::new("Senden", "Send");
-/// Keys of sending.
-pub const SEND_KEYS: Text = Text::new("Strg+Eingabe", "Ctrl+Enter");
-
 /// There is nobody to send to.
 pub const NEEDS_RECIPIENT: Text = Text::new(
     "Die Mail braucht mindestens einen Empfänger.",
@@ -45,6 +42,11 @@ pub const BACK: Text = Text::new("Zurück", "Back");
 
 /// Before the seconds left.
 pub const SENDS_IN: Text = Text::new("Wird gesendet in", "Sending in");
+/// What a screen reader says while the seconds count down.
+pub const SENDING_SOON: Text = Text::new(
+    "Wird gleich gesendet. Rückgängig ist möglich.",
+    "Sending shortly. It can be undone.",
+);
 /// The mail is on its way.
 pub const SENDING: Text = Text::new("Wird gesendet …", "Sending …");
 /// The server took it.

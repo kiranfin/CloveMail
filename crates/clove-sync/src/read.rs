@@ -13,6 +13,18 @@ use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
 /// The largest picture inside a mail that is kept, and all of one mail together.
 const PICTURE: usize = 8 * 1024 * 1024;
 const PICTURES: usize = 20 * 1024 * 1024;
+/// More recipients, references or files of one mail than this are left out, so that a mail
+/// made of millions of them stays small to keep and quick to draw.
+const RECIPIENTS: usize = 1000;
+const REFERENCES: usize = 100;
+const FILES: usize = 500;
+/// Longest `Message-ID` and media type that are kept, in bytes. Real ones are far shorter.
+const ID: usize = 1000;
+const MEDIA_TYPE: usize = 200;
+
+fn kept_id(id: &str) -> Option<String> {
+    (id.len() <= ID).then(|| id.to_owned())
+}
 
 /// The content of a mail as it is saved.
 #[derive(Default)]
@@ -24,13 +36,14 @@ pub(crate) struct Content {
 
 pub(crate) fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
     let all = list.into_iter().flat_map(|list| list.mailboxes());
-    all.map(|one| {
-        Mailbox::new(
-            one.name().unwrap_or_default(),
-            one.address().unwrap_or_default(),
-        )
-    })
-    .collect()
+    all.take(RECIPIENTS)
+        .map(|one| {
+            Mailbox::new(
+                one.name().unwrap_or_default(),
+                one.address().unwrap_or_default(),
+            )
+        })
+        .collect()
 }
 
 /// What the header of a mail says. A header that cannot be read gives an empty one, so that
@@ -46,8 +59,8 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
     };
     let replied = message.in_reply_to().and_then(|list| list.first());
     Envelope {
-        message_id: message.message_id().map(str::to_owned),
-        in_reply_to: replied.map(str::to_owned),
+        message_id: message.message_id().and_then(kept_id),
+        in_reply_to: replied.and_then(kept_id),
         from: mailboxes(message.from())
             .into_iter()
             .next()
@@ -104,9 +117,12 @@ fn list_address(message: &Message<'_>) -> Option<String> {
 
 fn reply_headers(message: &Message<'_>) -> ReplyHeaders {
     let references = message.references().into_iter().flat_map(|ids| ids.iter());
+    let mut references: Vec<String> = references.filter_map(kept_id).collect();
+    // The newest ones stand last, and an answer is threaded by them.
+    references.drain(..references.len().saturating_sub(REFERENCES));
     ReplyHeaders {
         reply_to: mailboxes(message.reply_to()),
-        references: references.map(str::to_owned).collect(),
+        references,
         list: list_address(message),
     }
 }
@@ -137,6 +153,7 @@ pub(crate) fn attachment(part: MessagePart<'_>) -> Attachment {
         let subtype = kind.subtype()?;
         Some(format!("{}/{subtype}", kind.ctype()).to_ascii_lowercase())
     });
+    let media_type = media_type.filter(|kind| kind.len() <= MEDIA_TYPE);
     Attachment {
         name: safe_file_name(part.attachment_name().unwrap_or_default()),
         media_type: media_type.unwrap_or_else(|| "application/octet-stream".to_owned()),
@@ -212,11 +229,14 @@ pub(crate) fn content(raw: &[u8]) -> Content {
     let files = message.attachments();
     let files = files.filter(|part| !shown_inside(part, body.html.as_deref()));
     Content {
-        attachments: files.map(attachment).collect(),
+        attachments: files.take(FILES).map(attachment).collect(),
         preview: words,
         body,
     }
 }
+
+#[cfg(test)]
+mod random;
 
 #[cfg(test)]
 mod tests {
@@ -340,5 +360,30 @@ mod tests {
 
         assert_eq!(content.body.html, None);
         assert_eq!(content.preview, "Nur Text");
+    }
+
+    #[test]
+    fn a_mail_made_of_endless_lists_is_kept_small() {
+        let many = |of: &dyn Fn(usize) -> String| (0..2000).map(of).collect::<Vec<_>>();
+        let to = many(&|at| format!("a{at}@example.org")).join(", ");
+        let references = many(&|at| format!("<{at}@x>")).join(" ");
+        let files =
+            many(&|_| "--x\r\nContent-Disposition: attachment; filename=a\r\n\r\n1\r\n".to_owned());
+        let raw = format!(
+            "To: {to}\r\nReferences: {references}\r\nMessage-ID: <{}@x>\r\n\
+             Content-Type: multipart/mixed; boundary=x\r\n\r\n{}--x--\r\n",
+            "i".repeat(5000),
+            files.concat()
+        );
+
+        let envelope = envelope(raw.as_bytes(), 0, 0);
+        let content = content(raw.as_bytes());
+
+        assert_eq!(envelope.to.len(), RECIPIENTS);
+        assert_eq!(envelope.message_id, None);
+        let references = content.body.headers.unwrap().references;
+        assert_eq!(references.len(), REFERENCES);
+        assert_eq!(references.last().map(String::as_str), Some("1999@x"));
+        assert_eq!(content.attachments.len(), FILES);
     }
 }

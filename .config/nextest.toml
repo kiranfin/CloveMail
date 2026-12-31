@@ -4,5 +4,5 @@
 credential-manager = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "package(clove-sync) & (test(/^oauth::/) | test(/^vault::/))"
+filter = "(package(clove-sync) & (test(/^oauth::/) | test(/^vault::/))) | (package(clove-app) & test(/^removal::/))"
 test-group = "credential-manager"

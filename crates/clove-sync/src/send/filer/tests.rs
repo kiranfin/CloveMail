@@ -67,11 +67,13 @@ impl Desk {
                 poll: PATIENCE,
                 idle: PATIENCE,
                 retry: PATIENCE,
+                settle: PATIENCE,
                 filed: FILED,
                 sweep: Duration::from_mins(15),
             },
             events: events().0,
             slots: Slots::default(),
+            disturbed: Arc::default(),
         }
     }
 
@@ -358,4 +360,31 @@ async fn the_sync_thread_files_and_uploads() {
         time::sleep(Duration::from_millis(20)).await;
     }
     assert_eq!(desk.server().in_folder(SENT).len(), 1);
+}
+
+#[tokio::test]
+async fn a_full_mailbox_keeps_the_copy_of_a_sent_mail_for_later() {
+    let desk = Desk::new().await;
+    desk.tried(Event::Accepted);
+    desk.server().full = true;
+    let mut given_up = HashSet::new();
+
+    desk.file(&mut given_up).await;
+    assert!(desk.server().in_folder(SENT).is_empty());
+    assert!(given_up.is_empty());
+    desk.server().full = false;
+    desk.file(&mut given_up).await;
+
+    assert_eq!(desk.server().in_folder(SENT).len(), 1);
+}
+
+#[tokio::test]
+async fn a_draft_that_finds_no_room_says_why() {
+    let desk = Desk::new().await;
+    let id = desk.save(&desk.draft());
+    desk.server().full = true;
+
+    let answer = desk.upload(id).await;
+
+    assert_eq!(answer, Err(ConnectError::Full.into()));
 }

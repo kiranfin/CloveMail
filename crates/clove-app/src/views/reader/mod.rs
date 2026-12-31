@@ -4,6 +4,8 @@
 mod files;
 mod find;
 mod glance;
+mod keys;
+mod links;
 mod original;
 mod page;
 mod read;
@@ -13,13 +15,15 @@ use std::{path::PathBuf, rc::Rc, sync::Arc};
 use clove_core::mail::{Account, MessageKey};
 use clove_sync::{ConnectError, SyncError};
 use files::Saving;
-use gpui_kit::{AppContext as _, AsyncApp, Context, EventEmitter, ScrollHandle, WeakEntity};
+use gpui_kit::{
+    AppContext as _, AsyncApp, Context, EventEmitter, FocusHandle, ScrollHandle, WeakEntity,
+};
 
 pub(crate) use original::forget_opened;
 use read::{Found, Letter, read};
 
 use crate::{
-    components::{Attached, Finding, picture_of},
+    components::{Attached, Finding, OpenMenu, picture_of},
     services::Servers,
     strings,
 };
@@ -109,6 +113,10 @@ pub(crate) struct Reader {
     jumps: u64,
     /// Moves the mail, so that a match can be brought into view.
     scroll: ScrollHandle,
+    /// Where the keyboard is while the mail is scrolled with it.
+    focus: FocusHandle,
+    /// The menu of where the mail leads, while it is open.
+    links: Option<OpenMenu>,
 }
 
 /// Why a mail could not be fetched, in words the user can act on.
@@ -116,7 +124,9 @@ pub(crate) fn reason(error: SyncError) -> strings::Text {
     match error {
         SyncError::Connect(ConnectError::Rejected) | SyncError::NoPassword => strings::MAIL_LOGIN,
         SyncError::Connect(ConnectError::Expired) => strings::LOGIN_EXPIRED,
+        SyncError::Connect(ConnectError::Full) => strings::MAILBOX_FULL,
         SyncError::Connect(_) => strings::MAIL_OFFLINE,
+        SyncError::DiskFull => strings::DISK_FULL,
         SyncError::Database | SyncError::Unwritable => strings::MAIL_UNREADABLE,
         SyncError::Gone => strings::MAIL_GONE,
     }
@@ -167,8 +177,14 @@ async fn open(
 }
 
 impl Reader {
-    pub(crate) fn new(database: PathBuf, servers: Arc<dyn Servers>) -> Self {
+    pub(crate) fn new(
+        database: PathBuf,
+        servers: Arc<dyn Servers>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
+            focus: cx.focus_handle(),
+            links: None,
             database,
             servers,
             shown: None,
@@ -211,6 +227,7 @@ impl Reader {
         self.saving = None;
         self.find = None;
         self.jump = None;
+        self.links = None;
         // A handle of its own for each mail, so that every one starts at its top.
         self.scroll = ScrollHandle::new();
         let Some((key, _)) = self.shown else {

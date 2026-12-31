@@ -44,7 +44,7 @@ async fn open_trash(
     }
     let opened = session.open(&folder.name, true).await?;
     store.set_uidvalidity(folder.id, opened.uidvalidity)?;
-    if push(session, store, folder).await? > 0 {
+    if push(session, store, folder).await?.refused > 0 {
         return Err(ConnectError::Refused.into());
     }
     Ok(())

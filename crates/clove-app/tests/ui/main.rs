@@ -4,6 +4,7 @@
 
 mod actions;
 mod common;
+mod releases;
 mod servers;
 
 mod addresses;
@@ -17,6 +18,7 @@ mod expired;
 mod folders;
 mod glance;
 mod inbox;
+mod keyboard;
 mod later;
 mod look;
 mod mail;
@@ -36,4 +38,5 @@ mod shell;
 mod spam;
 mod start;
 mod sync;
+mod updates;
 mod why;

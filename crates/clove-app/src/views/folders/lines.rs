@@ -210,7 +210,9 @@ impl Shell {
     fn note_line(&self, account: AccountId) -> Line {
         let label = match self.book.state(account) {
             Some(SyncState::Failed(_)) => strings::FOLDERS_FAILED,
-            Some(SyncState::UpToDate { .. } | SyncState::Refused(_)) => strings::NO_FOLDERS,
+            Some(SyncState::UpToDate { .. } | SyncState::Refused(_) | SyncState::Full) => {
+                strings::NO_FOLDERS
+            }
             _ => strings::FOLDERS_LOADING,
         };
         Line {

@@ -2,12 +2,12 @@
 
 use std::rc::Rc;
 
-use clove_core::{LanguageChoice, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
-use super::{FindInMail, SearchMails, Shell, ShowSettings, ToggleSidebar};
+use super::{Shell, ShowSettings};
 use crate::{
     components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
+    shortcuts::{self, Does},
     strings,
     views::settings::Section,
 };
@@ -98,12 +98,14 @@ impl Shell {
     }
 
     fn open_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
-        // The keyboard goes back to the window first, so that the new menu returns it there.
-        self.focus.focus(window, cx);
+        // With another menu open the keyboard is in that one, which is about to go.
+        if self.opened.menu.is_some() {
+            self.focus.focus(window, cx);
+        }
         let shell = cx.entity().downgrade();
         let lines = match which {
             Which::File => self.file_lines(&shell, cx),
-            Which::View => self.view_lines(&shell),
+            Which::View => self.view_lines(&shell, cx),
         };
         let menu = OpenMenu::new(
             lines,
@@ -125,7 +127,7 @@ impl Shell {
         let settings = MenuItem::new(strings::SETTINGS_MENU, |window, cx| {
             window.dispatch_action(Box::new(ShowSettings), cx);
         })
-        .shortcut(Some(strings::SETTINGS_KEYS.into()));
+        .shortcut(Some(shortcuts::hint(Does::Settings)));
         let settings = MenuLine::Item(settings);
         if self.book.broken().is_some() {
             return vec![settings, quit];
@@ -187,57 +189,5 @@ impl Shell {
             })
             .collect();
         MenuLine::Submenu(strings::RULES.into(), Rc::from(lines))
-    }
-
-    fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
-        let sidebar = MenuItem::new(strings::SIDEBAR_NARROW, |window, cx| {
-            window.dispatch_action(Box::new(ToggleSidebar), cx);
-        })
-        .shortcut(Some(strings::SIDEBAR_KEYS.into()))
-        .checked(self.settings.sidebar_narrow);
-        let motion = MenuItem::new(
-            strings::REDUCE_MOTION,
-            on_shell(shell, |this, _, cx| this.toggle_motion(cx)),
-        )
-        .checked(self.settings.motion == Motion::Reduced);
-        let languages = [
-            (strings::LANGUAGE_SYSTEM.get(), LanguageChoice::System),
-            (strings::LANGUAGE_GERMAN, LanguageChoice::German),
-            (strings::LANGUAGE_ENGLISH, LanguageChoice::English),
-        ]
-        .map(|(label, language)| {
-            let pick = on_shell(shell, move |this, _, cx| this.set_language(language, cx));
-            let item = MenuItem::new(label, pick).checked(self.settings.language == language);
-            MenuLine::Item(item)
-        });
-        let undo = UndoWindow::ALL.map(|undo| {
-            let label = match undo {
-                UndoWindow::Off => strings::UNDO_OFF,
-                UndoWindow::Five => strings::UNDO_FIVE,
-                UndoWindow::Ten => strings::UNDO_TEN,
-                UndoWindow::Thirty => strings::UNDO_THIRTY,
-            };
-            let pick = on_shell(shell, move |this, _, cx| this.set_undo(undo, cx));
-            let item = MenuItem::new(label.get(), pick).checked(self.settings.undo == undo);
-            MenuLine::Item(item)
-        });
-        let search = MenuItem::new(strings::SEARCH, |window, cx| {
-            window.dispatch_action(Box::new(SearchMails), cx);
-        })
-        .shortcut(Some(strings::SEARCH_KEYS.into()));
-        let find = MenuItem::new(strings::FIND_IN_MAIL, |window, cx| {
-            window.dispatch_action(Box::new(FindInMail), cx);
-        })
-        .shortcut(Some(strings::FIND_KEYS.into()));
-        vec![
-            MenuLine::Item(search),
-            MenuLine::Item(find),
-            MenuLine::Separator,
-            MenuLine::Item(sidebar),
-            MenuLine::Item(motion),
-            MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),
-            MenuLine::Separator,
-            MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
-        ]
     }
 }

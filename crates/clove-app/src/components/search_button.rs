@@ -1,7 +1,7 @@
 //! What opens the search: it looks like the field that then appears.
 
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement,
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window, base::Button, div,
     prelude::FluentBuilder as _, px,
 };
@@ -48,7 +48,11 @@ impl RenderOnce for SearchButton {
         let keys = self.keys.map(|keys| div().flex_shrink_0().child(keys));
         Button::new(self.id)
             .accessibility_label(self.label.clone())
-            .focusable(false)
+            // Tab comes to it, but a click leaves the keyboard where it is.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(c.accent))
             .w(px(WIDTH))
             .h(px(30.))
             .flex_shrink(1.)

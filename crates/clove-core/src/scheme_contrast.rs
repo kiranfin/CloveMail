@@ -153,3 +153,26 @@ fn accents_and_edges_can_be_seen_and_buttons_read() {
         }
     }
 }
+
+#[test]
+fn errors_and_the_band_behind_spam_can_be_read() {
+    for (name, scheme) in schemes() {
+        for ground in ["bg", "panel", "float"] {
+            let ground = scheme.get(ground);
+            let ratio = scheme.get("bad").contrast(ground);
+            assert!(
+                ratio >= READABLE,
+                "{name:?} bad on {}: {ratio}",
+                ground.text()
+            );
+            // Success is only a sign or a bar, never the words.
+            let ratio = scheme.get("ok").contrast(ground);
+            assert!(ratio >= SEEN, "{name:?} ok on {}: {ratio}", ground.text());
+        }
+        let band = color(scheme.0["spam-soft"].as_str().unwrap(), scheme.get("panel"));
+        for token in ["text", "muted", "spam"] {
+            let ratio = scheme.get(token).contrast(band);
+            assert!(ratio >= READABLE, "{name:?} {token} on spam-soft: {ratio}");
+        }
+    }
+}

@@ -30,7 +30,7 @@ fn writing<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 }
 
 /// A mail that has just been sent off and waits for its time.
-fn waiting<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+pub fn waiting<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     let mut app = writing(world, cx);
     app.click("tool-send");
     app
@@ -43,7 +43,7 @@ fn later(app: &mut App<'_>, seconds: u64) {
     app.settle();
 }
 
-fn state(world: &World) -> Option<State> {
+pub fn state(world: &World) -> Option<State> {
     let mail = world.mail_store().outbox_mail(ID).unwrap();
     mail.map(|mail| mail.state)
 }
@@ -62,13 +62,19 @@ fn sends(world: &World) -> usize {
 }
 
 /// A click that closes the window, so that nothing of it can be looked at afterwards.
-fn last_click(app: &mut App<'_>, id: &'static str) {
+pub fn last_click(app: &mut App<'_>, id: &'static str) {
     app.cx.update(|window, cx| window.click(id, cx));
 }
 
-fn closed(app: &mut App<'_>) -> bool {
+pub fn closed(app: &mut App<'_>) -> bool {
     app.cx.run_until_parked();
     app.cx.cx.windows().is_empty()
+}
+
+/// The seconds the card of a waiting mail shows.
+fn seconds(tree: &str) -> String {
+    let after = tree.split("Wird gesendet in ").nth(1).unwrap_or_default();
+    after.chars().take_while(char::is_ascii_digit).collect()
 }
 
 #[gpui_kit::test]
@@ -82,8 +88,15 @@ fn a_sent_mail_waits_with_a_countdown_and_leaves_the_drafts(cx: &mut TestAppCont
     assert_eq!(sends(&world), 1);
     assert!(app.shows("undo-send"));
     let before = app.label("leaving");
+    let counting = app.tree();
+    assert!(counting.contains("Wird gesendet in "), "{counting}");
     later(&mut app, 3);
-    assert_ne!(app.label("leaving"), before, "the seconds count down");
+    assert_ne!(
+        seconds(&app.tree()),
+        seconds(&counting),
+        "the seconds count down"
+    );
+    assert_eq!(app.label("leaving"), before, "and are said once");
 
     sync(&world, &mut app, &[Event::Start]);
     assert!(!app.shows("undo-send"));

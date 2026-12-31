@@ -16,7 +16,7 @@ use clove_store::FolderStatus;
 
 use tokio::time;
 
-use crate::{ConnectError, Session};
+use crate::{ConnectError, Session, connect::says_full};
 
 /// How long the upload of one mail may take.
 const UPLOAD: Duration = Duration::from_mins(5);
@@ -239,6 +239,7 @@ impl Session {
         answer
             .map_err(|_| ConnectError::Timeout)?
             .map_err(|error| match error {
+                ImapError::No(said) if says_full(&said) => ConnectError::Full,
                 ImapError::No(_) | ImapError::Bad(_) | ImapError::Append => ConnectError::Refused,
                 _ => ConnectError::Lost,
             })

@@ -1,6 +1,10 @@
 //! Reading the database away from the window thread, and looking at a folder that was opened.
 
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    time::Duration,
+};
 
 use clove_core::{
     mail::{AccountId, FolderId, MessageKey},
@@ -47,6 +51,7 @@ fn mails(store: &MailStore, wanted: &Wanted, now: i64) -> clove_store::Result<Ma
         Wanted::Folder(folder) => (store.folder_mails(*folder)?, None),
         Wanted::Chosen(keys) => {
             let mut mails = store.inbox(now)?;
+            let keys: HashSet<MessageKey> = keys.iter().copied().collect();
             mails.retain(|mail| keys.contains(&mail.key));
             (mails, None)
         }

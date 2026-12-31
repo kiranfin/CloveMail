@@ -6,7 +6,10 @@ use gpui_kit::{
     base::TestSupportExt as _, div, px,
 };
 
-use super::{icon::hint, shown::shown};
+use super::{
+    icon::{hint, icon},
+    shown::shown,
+};
 use crate::theme::{self, Palette};
 
 /// How much of its color a circle shows, so that the initials stay easy to read.
@@ -59,30 +62,35 @@ pub fn avatar(name: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// A dot in `color` at the lower right of the circle. `ring` is the color behind the circle, so
-/// that the dot stands apart from it.
-fn badge(color: Rgba, ring: Rgba) -> Div {
+/// A dot in `color` with the sign `glyph` at the lower right of the circle, so that the
+/// address is not told by its color alone. `ring` is the color behind the circle, so that the
+/// dot stands apart from it.
+fn badge((color, glyph): (Rgba, &'static str), ring: Rgba) -> Div {
     div()
         .absolute()
         .right(px(-3.))
         .bottom(px(-3.))
-        .size(px(14.))
-        .rounded(px(7.))
+        .size(px(16.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
         .border_2()
         .border_color(ring)
         .bg(color)
+        .child(icon(glyph, ring).size(px(9.)))
 }
 
 /// The circle of `name` with the color of the address a mail came to, which is named under the
 /// pointer. `behind` is the color the circle is drawn on.
 pub(super) fn avatar_of(
     name: &str,
-    address: Option<(SharedString, Rgba)>,
+    address: Option<(SharedString, (Rgba, &'static str))>,
     behind: Rgba,
     cx: &App,
 ) -> AnyElement {
     let circle = avatar(name, cx);
-    let Some((address, color)) = address else {
+    let Some((address, mark)) = address else {
         return circle;
     };
     div()
@@ -90,7 +98,7 @@ pub(super) fn avatar_of(
         .test_support()
         .relative()
         .child(circle)
-        .child(badge(color, behind))
+        .child(badge(mark, behind))
         .tooltip(hint(shown(address)))
         .into_any_element()
 }

@@ -12,8 +12,8 @@ use clove_app::{
 };
 use clove_core::mail_html;
 use gpui_kit::{
-    AnyElement, App, Context, FocusHandle, IntoElement as _, ParentElement as _, Styled as _, div,
-    px,
+    AnyElement, App, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, Styled as _, div, px,
 };
 
 use crate::{Showcase, block, columns, row, t};
@@ -231,9 +231,14 @@ fn read_mail(cx: &App) -> Vec<AnyElement> {
             |_, _, _| {},
         )
         .into_any_element(),
-        view(mail_html::parse(html)).into_any_element(),
-        view(mail_html::from_plain(plain))
-            .plain()
+        // Two mails on one page need ids around them, or their parts would share them.
+        div()
+            .id("html-mail")
+            .child(view(mail_html::parse(html)))
+            .into_any_element(),
+        div()
+            .id("plain-mail")
+            .child(view(mail_html::from_plain(plain)).plain())
             .into_any_element(),
     ]
 }

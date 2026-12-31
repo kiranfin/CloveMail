@@ -84,6 +84,29 @@ pub struct Today {
     pub synced: HashMap<AccountId, i64>,
 }
 
+/// The mails of the inboxes that may still be open. The start page asks for them every few
+/// seconds, so the recent and the returned ones are each looked up by their own index
+/// instead of going through all mails.
+///
+/// An answer of the user is either marked on the mail or lies in a sent folder.
+const OPEN: &str = "
+SELECT messages.*, folders.account
+FROM messages JOIN folders ON folders.id = messages.folder
+WHERE messages.id IN (
+        SELECT recent.id FROM folders AS box
+        CROSS JOIN messages AS recent ON recent.folder = box.id
+        WHERE box.role = ?1 AND recent.received >= ?2
+        UNION
+        SELECT back.id FROM folders AS box
+        CROSS JOIN messages AS back ON back.folder = box.id
+        WHERE box.role = ?1 AND back.snoozed_until >= ?2)
+    AND (snoozed_until IS NULL OR snoozed_until <= ?4)
+    AND NOT done AND NOT answered
+    AND NOT EXISTS (
+        SELECT 1 FROM messages AS reply JOIN folders AS sent ON sent.id = reply.folder
+        WHERE reply.in_reply_to = messages.message_id AND sent.role = ?3)
+ORDER BY received DESC, messages.id DESC";
+
 /// A mail of an inbox that may show on the start page.
 struct Candidate {
     task: Task,
@@ -176,18 +199,7 @@ impl MailStore {
             awaited: self.awaited()?,
             ..Today::default()
         };
-        // An answer of the user is either marked on the mail or lies in a sent folder.
-        let mut query = self.db.prepare_cached(
-            "SELECT messages.*, folders.account
-             FROM messages JOIN folders ON folders.id = messages.folder
-             WHERE folders.role = ?1 AND (received >= ?2 OR snoozed_until >= ?2)
-                 AND (snoozed_until IS NULL OR snoozed_until <= ?4)
-                 AND NOT done AND NOT answered
-                 AND NOT EXISTS (
-                     SELECT 1 FROM messages AS reply JOIN folders AS sent ON sent.id = reply.folder
-                     WHERE reply.in_reply_to = messages.message_id AND sent.role = ?3)
-             ORDER BY received DESC, messages.id DESC",
-        )?;
+        let mut query = self.db.prepare_cached(OPEN)?;
         let wanted = params![
             role_number(FolderRole::Inbox),
             now - OPEN_FOR,
