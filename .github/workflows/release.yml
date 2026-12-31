@@ -59,6 +59,9 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\clove-mail.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item target\release\clove-mail.exe "artifacts\release\CloveMail-$env:VERSION-portable.exe"
+          # The portable program carries no files, so they stand beside it.
+          Copy-Item LICENSE artifacts\release\LICENSE.txt
+          Copy-Item THIRD-PARTY-LICENSES.txt artifacts\release
 
       - name: Write the notes and checksums
         run: |
@@ -141,6 +144,6 @@ jobs:
           stage=()
           if [[ "$VERSION" == 0.* ]]; then stage=(--prerelease); fi
 
-          gh release create "$tag" release/*.exe release/SHA256SUMS.txt release/SHA256SUMS.txt.sig "${stage[@]}" \
+          gh release create "$tag" release/*.exe release/*LICENSE*.txt release/SHA256SUMS.txt release/SHA256SUMS.txt.sig "${stage[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Clove Mail ${tag#v}" --notes-file release/notes.md

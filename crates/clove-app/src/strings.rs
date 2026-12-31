@@ -1,5 +1,6 @@
 //! Every text the user can read, in one place.
 
+mod about;
 mod account;
 mod actions;
 mod compose;
@@ -25,6 +26,7 @@ mod text;
 mod updates;
 mod why;
 
+pub use about::*;
 pub use account::*;
 pub use actions::*;
 pub use compose::*;

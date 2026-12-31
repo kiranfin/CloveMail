@@ -97,8 +97,8 @@ fn tab_and_enter_reach_the_sections_and_their_controls(cx: &mut TestAppContext) 
     key(&mut app, "enter");
     assert!(app.shows(("settings-undo", 0_usize)));
 
-    // Past the six sections below it to the first choice.
-    for _ in 0..7 {
+    // Past the seven sections below it to the first choice.
+    for _ in 0..8 {
         app.press("tab");
     }
     key(&mut app, "enter");
@@ -142,4 +142,20 @@ fn senders_marked_alike_are_listed_together(cx: &mut TestAppContext) {
 
     assert!(app.shows(("forget-sender", 0_usize)));
     assert!(app.shows(("forget-sender", 1_usize)));
+}
+
+#[gpui_kit::test]
+fn the_about_section_names_the_version_the_licenses_and_what_changed(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+
+    open(&mut app, "section-about");
+
+    assert!(app.shows(("about-changes", 0_usize)));
+    app.click("about-licenses");
+    let opened = app.cx.cx.opened_url();
+    assert_eq!(
+        opened.as_deref(),
+        Some("https://github.com/kiranfin/CloveMail/blob/main/THIRD-PARTY-LICENSES.txt")
+    );
 }

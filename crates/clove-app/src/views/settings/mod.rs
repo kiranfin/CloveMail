@@ -1,6 +1,7 @@
 //! The settings: a modal with the sections at the left, the picked one beside them. The window
 //! keeps the settings and does what the page asks for.
 
+mod about;
 mod draw;
 mod general;
 mod notifications;
@@ -42,6 +43,7 @@ pub(crate) enum Section {
     Start,
     Language,
     Updates,
+    About,
 }
 
 /// What the page asks the window for.
@@ -171,7 +173,8 @@ impl SettingsPage {
             | Section::Writing
             | Section::Notifications
             | Section::Language
-            | Section::Updates => {}
+            | Section::Updates
+            | Section::About => {}
         }
         cx.notify();
     }

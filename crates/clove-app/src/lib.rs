@@ -10,6 +10,7 @@ pub mod data;
 mod glancing;
 mod instance;
 mod notifications;
+mod removal;
 pub mod services;
 mod shortcuts;
 pub mod strings;
@@ -18,3 +19,5 @@ pub mod theme;
 mod updates;
 pub mod views;
 mod window_place;
+
+pub use removal::remove_data;

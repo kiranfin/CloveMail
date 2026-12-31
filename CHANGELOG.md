@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Clove Mail is free software under the MIT license. "Einstellungen", "Über Clove Mail" shows the
+  version, what changed and the software it is built from.
+- Uninstalling asks whether mails, settings and passwords should be removed too. They stay unless
+  you say yes.
 - Fixed after a security review: the log no longer takes lines of libraries, which could name a link
   or a file of a mail. The original view in the browser is told not to look up linked hosts ahead,
   and loading pictures refuses further kinds of addresses of the own network.
