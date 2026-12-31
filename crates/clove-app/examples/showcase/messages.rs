@@ -5,7 +5,7 @@ use std::rc::Rc;
 use clove_app::{
     components::{
         ActionButton, Attached, ButtonKind, Dialog, GlanceCard, Link, MailView, MenuItem, MenuLine,
-        MessageKind, OpenMenu, TOASTS_LOW, avatar, banner, floating, message, notice, said,
+        MessageKind, Modal, OpenMenu, TOASTS_LOW, avatar, banner, floating, message, notice, said,
         state_screen, toast, toasts,
     },
     strings,
@@ -21,6 +21,8 @@ use crate::{Showcase, block, columns, row, t};
 pub struct State {
     dialog: FocusHandle,
     asking: bool,
+    large: FocusHandle,
+    enlarged: bool,
     menu: Option<OpenMenu>,
 }
 
@@ -29,6 +31,8 @@ impl State {
         Self {
             dialog: cx.focus_handle(),
             asking: false,
+            large: cx.focus_handle(),
+            enlarged: false,
             menu: None,
         }
     }
@@ -55,9 +59,12 @@ pub fn page(cx: &mut Context<Showcase>) -> AnyElement {
 }
 
 impl Showcase {
-    /// The dialog and the menu, while they are open.
+    /// The windows and the menu, while they are open.
     pub fn overlays(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut shown = Vec::new();
+        if self.messages.enlarged {
+            shown.push(self.large(cx));
+        }
         if let Some(menu) = &self.messages.menu {
             shown.push(menu.element());
         }
@@ -65,6 +72,24 @@ impl Showcase {
             shown.push(self.dialog(cx));
         }
         shown
+    }
+
+    fn large(&self, cx: &mut Context<Self>) -> AnyElement {
+        let view = cx.entity().downgrade();
+        let close = move |_: &mut gpui_kit::Window, cx: &mut App| {
+            // The showcase is closing if it is gone.
+            let _ = view.update(cx, |this, cx| {
+                this.messages.enlarged = false;
+                cx.notify();
+            });
+        };
+        let words = said(t(
+            "Für das, was eine eigene Seite ist, etwa die Einstellungen.",
+            "For what is a page of its own, such as the settings.",
+        ));
+        Modal::new(t("Einstellungen", "Settings"), &self.messages.large, close)
+            .child(div().p(px(16.)).child(words))
+            .into_any_element()
     }
 
     fn dialog(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -93,7 +118,7 @@ impl Showcase {
     }
 }
 
-/// The buttons that open the dialog and the menu.
+/// The buttons that open the windows and the menu.
 fn openers(cx: &mut Context<Showcase>) -> AnyElement {
     let ask = cx.listener(|this: &mut Showcase, _, window, cx| {
         this.messages.asking = true;
@@ -116,12 +141,20 @@ fn openers(cx: &mut Context<Showcase>) -> AnyElement {
             cx.notify();
         },
     );
+    let enlarge = cx.listener(|this: &mut Showcase, _, window, cx| {
+        this.messages.enlarged = true;
+        this.messages.large.focus(window, cx);
+        cx.notify();
+    });
     row(vec![
         ActionButton::new("ask", t("Fragen …", "Ask …"), ButtonKind::Secondary)
             .on_click(ask)
             .into_any_element(),
         ActionButton::new("menu", t("Menü …", "Menu …"), ButtonKind::Secondary)
             .on_click(open)
+            .into_any_element(),
+        ActionButton::new("large", t("Fenster …", "Window …"), ButtonKind::Secondary)
+            .on_click(enlarge)
             .into_any_element(),
     ])
 }

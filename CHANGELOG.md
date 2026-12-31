@@ -2,7 +2,8 @@
 
 ## 0.9.0
 
-Polish before 1.0.0.
+Polish before 1.0.0. A database of 0.8.0 is upgraded, with a copy of before kept beside it
+(database version 21).
 
 - Fixed: your own addresses are suggested as recipients without a name, instead of one such as
   "Microsoft Outlook" taken from a test mail.

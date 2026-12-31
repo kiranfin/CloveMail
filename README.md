@@ -6,7 +6,7 @@ A fast, calm mail client for Windows 11, written in Rust with
 [GPUI](https://www.gpui.rs/). No web view, no JavaScript, and no provider or cloud AI that reads
 your mails.
 
-**Early days.** Version 0.8.0 receives, reads, writes and sends mail for addresses that log in with
+**Early days.** Version 0.9.0 receives, reads, writes and sends mail for addresses that log in with
 a password or through Microsoft, keeps it in order with folders, rules, search and a spam
 filter, and shows what matters today and in a longer mail.
 
@@ -25,11 +25,14 @@ filter, and shows what matters today and in a longer mail.
 - A spam filter that learns only on this PC.
 - A reader for HTML and plain text mails. Pictures from the web stay blocked until you click.
 - Mark as read or unread, archive, delete into the server's trash.
+- Empty the trash by hand, or let each address empty it every one day to 52 weeks. A rule can also
+  delete the mails it fits for good, 1 to 365 days after it moved them there. Both happen only
+  while Clove Mail runs, and what is deleted this way is gone.
 - Write, reply and forward from any address, in Markdown with a preview, with sender names,
   signatures, aliases and recipient suggestions.
 - Attachments in both directions. Programs and scripts you receive are only saved, never opened.
-- Drafts that survive a crash and go to the server, a few seconds to take a sent mail back, and
-  an outbox that never sends a mail twice by itself.
+- Drafts that survive a crash and go to the server, listed with a preview like the inbox.
+- A few seconds to take a sent mail back, and an outbox that never sends a mail twice by itself.
 - Passwords and login tokens in the Windows Credential Manager.
 - A start page that shows what matters today, decided by rules on your PC: important mails to tick
   off, codes to sign in, and the rest counted by kind. What you tick off is only kept on this PC,
@@ -46,8 +49,9 @@ filter, and shows what matters today and in a longer mail.
 - Marking your own mails that need an answer. The start page lists them until one comes.
 - A page to change the look: six moods, or nine color schemes, any accent color, three typefaces,
   icon styles and corners and four pictures, each one by itself.
-- A page of settings (`Ctrl+,`): addresses, how long a sent mail can be taken back, rules and the
-  spam filter, notifications, "Auf einen Blick", the senders you decided about, language and motion.
+- Settings (`Ctrl+,`) as a window above the page: addresses, how long a sent mail can be taken
+  back, rules and the spam filter, the trash, notifications, "Auf einen Blick", the senders you
+  decided about, language and motion.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.

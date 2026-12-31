@@ -106,6 +106,7 @@ impl Showcase {
             (Page::Lists, t("Listen", "Lists")),
             (Page::Messages, t("Meldungen", "Messages")),
             (Page::Looks, t("Aussehen", "Look")),
+            (Page::Motion, t("Bewegung", "Motion")),
         ];
         let pick = change(view, |this, page| this.page = page);
         Segmented::new("page", &pages, self.page, pick)
