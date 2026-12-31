@@ -53,7 +53,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Entity<SettingsPage> {
         let database = self.database.clone();
-        let page = cx.new(|cx| SettingsPage::new(database, self.settings.clone(), &self.book, cx));
+        let settings = self.settings.clone();
+        let updates = self.updating.model.clone();
+        let page = cx.new(|cx| SettingsPage::new(database, settings, &self.book, updates, cx));
         let asked = cx.subscribe_in(&page, window, |this, _, ask, window, cx| {
             this.on_settings(ask, window, cx);
         });
@@ -73,12 +75,20 @@ impl Shell {
             SettingsAsk::Notify(ref chosen) => self.set_notifications(chosen.clone(), cx),
             SettingsAsk::SpamChanged => self.inform_inbox(cx),
             SettingsAsk::EmptyTrash(id) => self.empty_trash(id, window, cx),
-            SettingsAsk::Close => {
-                self.options.open = false;
-                self.give_back(window, cx);
-                cx.notify();
+            SettingsAsk::CheckAtStart => self.toggle_check_at_start(cx),
+            SettingsAsk::CheckNow => self.check_now(cx),
+            SettingsAsk::ShowUpdate => {
+                self.close_settings(window, cx);
+                self.show_update(cx);
             }
+            SettingsAsk::Close => self.close_settings(window, cx),
         }
+    }
+
+    fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.options.open = false;
+        self.give_back(window, cx);
+        cx.notify();
     }
 
     /// Hands the page the settings and addresses as they are now.

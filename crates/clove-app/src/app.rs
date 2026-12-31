@@ -14,7 +14,7 @@ use crate::{
     comfort::Comfort,
     data::{SETTINGS, data_folder, database_file, password_service},
     instance::{self, Start},
-    services::{Live, Services},
+    services::{Live, Services, UpdateServices},
     shortcuts, strings, theme,
     views::{SecondStart, Shell},
     window_place,
@@ -86,6 +86,8 @@ pub fn run() {
     // Kept until the app ends.
     let start = instance::claim(&database_file());
     let second = matches!(start, Start::Second);
+    let updates = UpdateServices::system();
+    let parts = updates.clone();
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(move |cx| {
@@ -93,11 +95,13 @@ pub fn run() {
             if second {
                 open_second_window(cx);
             } else {
-                open_main_window(Store::new(data_folder()), cx);
+                open_main_window(Store::new(data_folder()), parts, cx);
             }
             cx.activate(true);
         });
     drop(start);
+    // Only now is the program file free.
+    updates.start_pending();
 }
 
 /// Says that Clove Mail runs already, and nothing else: nothing of the data is touched.
@@ -129,7 +133,7 @@ pub fn init(cx: &mut App) {
     theme::apply(Appearance::default(), cx);
 }
 
-fn open_main_window(store: Store, cx: &mut App) {
+fn open_main_window(store: Store, updates: UpdateServices, cx: &mut App) {
     // A file that cannot be read is reported by the shell, which reads it again.
     let saved = store.load::<Settings>(SETTINGS).ok().and_then(|s| s.window);
     let fallback = Bounds::centered(None, size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)), cx);
@@ -169,6 +173,7 @@ fn open_main_window(store: Store, cx: &mut App) {
             ask_windows: Arc::new(Comfort::of_windows),
             servers: Arc::new(Live::new(password_service(), database.clone())),
             database,
+            updates,
         };
         cx.new(|cx| Shell::new(store, services, system_language(), window, cx))
     })

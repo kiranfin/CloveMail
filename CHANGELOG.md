@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Clove Mail updates itself. At the start it asks GitHub for a newer version and offers it with its
+  notes; the installer only runs if its signed checksum fits. A waiting mail is asked about first.
+  "Einstellungen", "Updates" searches by hand and can switch the search at the start off. The
+  portable program leads to the download page.
 - Fixed: a click on "Start" no longer draws a blue frame around the whole start page. It shows
   only when you get there with the keyboard.
 - Screen readers are told the links, lists, quotes and picture descriptions of a mail. New mails,

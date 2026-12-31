@@ -32,6 +32,7 @@ mod settings;
 mod start;
 mod tabs;
 mod toolbar;
+mod updating;
 mod view_menu;
 
 use std::{
@@ -112,6 +113,8 @@ pub struct Shell {
     /// The page that changes the look, once it was opened.
     design: Option<(Entity<DesignPage>, Subscription)>,
     options: settings::Options,
+    /// The search for a newer version and its dialog.
+    updating: updating::Updating,
     /// The calendar, while it is open.
     day_dialog: Option<(Entity<DayDialog>, Subscription)>,
     /// The page of all keys, while it is open.
@@ -169,6 +172,7 @@ impl Shell {
         let notifier = Self::make_notifier(database, &services.servers, window, cx);
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
+        let updating = Self::make_updating(services.updates, &services.database, window, cx);
         let mut this = Self {
             store,
             book,
@@ -189,6 +193,7 @@ impl Shell {
             rules: rules::Rules::default(),
             design: None,
             options: settings::Options::default(),
+            updating,
             settings,
             leaving: leaving::Leaving::default(),
             notifier,
@@ -205,15 +210,21 @@ impl Shell {
             quit: None,
             _quitting: Self::save_on_quit(cx),
         };
-        this.follow_settings(cx);
-        this.inform_inbox(cx);
-        this.reload_drafts(cx);
-        this.look_at_outbox(window, cx);
+        this.begin(news, window, cx);
+        this
+    }
+
+    /// What the window does once all of it is there.
+    fn begin(&mut self, news: Option<Events>, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_settings(cx);
+        self.inform_inbox(cx);
+        self.reload_drafts(cx);
+        self.look_at_outbox(window, cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
-        this.focus_start(window, cx);
-        this.check_database(cx);
-        this
+        self.focus_start(window, cx);
+        self.check_database(cx);
+        self.check_at_start(cx);
     }
 
     /// The keyboard for the window as a whole. What had it may be gone later, such as a
@@ -472,6 +483,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_updates(window, cx);
         let dialogs = self.dialogs(window, cx);
         let tabs = self.tabs(cx);
         let bar = title_bar(self.menu_titles(cx), tabs, cx);

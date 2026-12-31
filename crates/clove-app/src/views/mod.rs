@@ -21,6 +21,7 @@ mod shell;
 mod side_panel;
 mod start_page;
 mod sync_status;
+mod updates;
 
 pub(crate) use second_start::SecondStart;
 pub use shell::{

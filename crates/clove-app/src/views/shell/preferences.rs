@@ -43,7 +43,11 @@ pub(super) fn remember_window_on_close(window: &mut Window, cx: &mut Context<She
 
 impl Shell {
     /// Writes `change` into the settings and lets the whole app follow.
-    fn change_settings(&mut self, change: impl Fn(&mut Settings), cx: &mut Context<Self>) {
+    pub(super) fn change_settings(
+        &mut self,
+        change: impl Fn(&mut Settings),
+        cx: &mut Context<Self>,
+    ) {
         match self.store.update(SETTINGS, &change) {
             Ok(settings) => {
                 self.settings = settings;

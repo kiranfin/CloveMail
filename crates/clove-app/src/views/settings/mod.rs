@@ -7,6 +7,7 @@ mod notifications;
 mod senders;
 mod spam;
 mod trash;
+mod updates;
 
 use std::path::PathBuf;
 
@@ -26,6 +27,7 @@ use trash::{EmptyNow, TrashSettings};
 use crate::{
     accounts::{AccountBook, Broken},
     components::OpenMenu,
+    updates::Updates,
 };
 
 /// One part of the settings.
@@ -39,6 +41,7 @@ pub(crate) enum Section {
     Notifications,
     Start,
     Language,
+    Updates,
 }
 
 /// What the page asks the window for.
@@ -55,6 +58,12 @@ pub(crate) enum SettingsAsk {
     SpamChanged,
     /// Empty the trash of an address, after asking.
     EmptyTrash(AccountId),
+    /// Whether to look for a newer version at the start, the other way round.
+    CheckAtStart,
+    /// Look for a newer version now.
+    CheckNow,
+    /// Open the dialog about the version that was found.
+    ShowUpdate,
     Close,
 }
 
@@ -73,6 +82,7 @@ pub(crate) struct SettingsPage {
     _spam_changes: Subscription,
     trash: Entity<TrashSettings>,
     _empty_asks: Subscription,
+    updates: Entity<Updates>,
     /// The menu of hours of the quiet time, while it is open.
     menu: Option<OpenMenu>,
     /// Where the keyboard starts, so that Tab goes through the page.
@@ -86,6 +96,7 @@ impl SettingsPage {
         database: PathBuf,
         settings: Settings,
         book: &AccountBook,
+        updates: Entity<Updates>,
         cx: &mut Context<Self>,
     ) -> Self {
         let accounts = book.accounts().to_vec();
@@ -97,6 +108,7 @@ impl SettingsPage {
         let asks = cx.subscribe(&trash, |_, _, &EmptyNow(account), cx| {
             cx.emit(SettingsAsk::EmptyTrash(account));
         });
+        cx.observe(&updates, |_, _, cx| cx.notify()).detach();
         Self {
             database,
             settings,
@@ -109,6 +121,7 @@ impl SettingsPage {
             _spam_changes: changes,
             trash,
             _empty_asks: asks,
+            updates,
             menu: None,
             focus: cx.focus_handle(),
         }
@@ -157,7 +170,8 @@ impl SettingsPage {
             | Section::Reading
             | Section::Writing
             | Section::Notifications
-            | Section::Language => {}
+            | Section::Language
+            | Section::Updates => {}
         }
         cx.notify();
     }

@@ -30,7 +30,7 @@ fn writing<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 }
 
 /// A mail that has just been sent off and waits for its time.
-fn waiting<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+pub fn waiting<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     let mut app = writing(world, cx);
     app.click("tool-send");
     app
@@ -43,7 +43,7 @@ fn later(app: &mut App<'_>, seconds: u64) {
     app.settle();
 }
 
-fn state(world: &World) -> Option<State> {
+pub fn state(world: &World) -> Option<State> {
     let mail = world.mail_store().outbox_mail(ID).unwrap();
     mail.map(|mail| mail.state)
 }
@@ -62,11 +62,11 @@ fn sends(world: &World) -> usize {
 }
 
 /// A click that closes the window, so that nothing of it can be looked at afterwards.
-fn last_click(app: &mut App<'_>, id: &'static str) {
+pub fn last_click(app: &mut App<'_>, id: &'static str) {
     app.cx.update(|window, cx| window.click(id, cx));
 }
 
-fn closed(app: &mut App<'_>) -> bool {
+pub fn closed(app: &mut App<'_>) -> bool {
     app.cx.run_until_parked();
     app.cx.cx.windows().is_empty()
 }

@@ -15,5 +15,6 @@ mod shortcuts;
 pub mod strings;
 mod text_size;
 pub mod theme;
+mod updates;
 pub mod views;
 mod window_place;

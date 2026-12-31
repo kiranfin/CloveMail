@@ -61,3 +61,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Run]
 Filename: "{app}\CloveMail.exe"; Description: "{cm:LaunchProgram,Clove Mail}"; Flags: nowait postinstall skipifsilent
+; After an update that Clove Mail itself started, it opens again.
+Filename: "{app}\CloveMail.exe"; Flags: nowait; Check: StartedByCloveMail
+
+[Code]
+// Clove Mail calls Setup with /SILENT and /CLOVEUPDATE=1, nobody else does.
+function StartedByCloveMail: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:CLOVEUPDATE|0}') = '1');
+end;

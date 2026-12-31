@@ -54,6 +54,9 @@ filter, and shows what matters today and in a longer mail.
   decided about, language and motion.
 - Everything works with the keyboard (`F1` shows the keys) and is told to screen readers. The text
   of mails grows with `Ctrl` and `+`, and motion follows the setting of Windows.
+- Updates from GitHub, checked with a signature before anything runs. The app asks for the newest
+  version at each start and sends nothing about you; you can switch that off in the settings. The
+  portable program only shows where to download it.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.

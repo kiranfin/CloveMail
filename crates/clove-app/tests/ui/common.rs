@@ -22,7 +22,7 @@ use gpui_kit::{
     MouseButton, TestAppContext, VisualTestContext, base::Root, test::TestWindowExt as _,
 };
 
-use crate::servers::FakeServers;
+use crate::{releases::FakeReleases, servers::FakeServers};
 
 /// A folder below the system temp folder, removed when dropped, and what Windows speaks.
 pub struct World {
@@ -33,6 +33,7 @@ pub struct World {
     pub comfort: Arc<Mutex<Comfort>>,
     /// Outlives a restart of the app, as the real servers do.
     pub servers: Arc<FakeServers>,
+    pub releases: Arc<FakeReleases>,
 }
 
 impl World {
@@ -48,6 +49,7 @@ impl World {
             windows_speaks: UiLanguage::German,
             comfort: Arc::default(),
             servers: Arc::default(),
+            releases: Arc::default(),
         }
     }
 
@@ -117,6 +119,7 @@ impl World {
             ask_windows: Arc::new(move || *comfort.lock().unwrap()),
             database: self.folder.join("mail.db"),
             servers: self.servers.clone(),
+            updates: self.releases.services(),
         };
         cx.update(app::init);
         let mut shell = None;

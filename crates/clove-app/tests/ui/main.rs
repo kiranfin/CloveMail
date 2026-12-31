@@ -4,6 +4,7 @@
 
 mod actions;
 mod common;
+mod releases;
 mod servers;
 
 mod addresses;
@@ -37,4 +38,5 @@ mod shell;
 mod spam;
 mod start;
 mod sync;
+mod updates;
 mod why;

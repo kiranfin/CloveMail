@@ -55,6 +55,13 @@ impl Shell {
         }
     }
 
+    /// Closes for Setup, after asking if a mail would be cut off.
+    pub(super) fn close_for_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_quit(window, cx) {
+            self.close_window(window, cx);
+        }
+    }
+
     fn ids(&self, which: fn(&LeavingMail) -> bool) -> Vec<DraftId> {
         let mails = self.outbox.pending().filter(|mail| which(mail));
         mails.map(|mail| mail.id).collect()
@@ -69,6 +76,7 @@ impl Shell {
 
     fn stay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quit = None;
+        self.give_up_setup(cx);
         self.give_back(window, cx);
         cx.notify();
     }
@@ -77,6 +85,7 @@ impl Shell {
         self.quit = None;
         self.save_drafts(cx);
         self.remember_window(window, cx);
+        self.hand_over_setup(cx);
         window.remove_window();
     }
 

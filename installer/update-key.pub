@@ -1,0 +1,2 @@
+No key yet. Put the public half of the signing key here, see docs/hardening/key.md.
+Until then this build accepts no update, and release.yml publishes nothing.

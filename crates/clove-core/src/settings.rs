@@ -98,6 +98,10 @@ pub struct Settings {
     pub undo: UndoWindow,
     /// Which messages Windows shows.
     pub notifications: Notifications,
+    /// Keeps the app from asking for a newer version when it starts.
+    pub no_update_check: bool,
+    /// The newer version the user does not want to be asked about again.
+    pub skipped_update: Option<String>,
 }
 
 #[cfg(test)]
@@ -117,6 +121,8 @@ mod tests {
         assert_eq!(settings.window, None);
         assert_eq!(settings.undo.seconds(), 10);
         assert_eq!(settings.notifications, Notifications::default());
+        assert!(!settings.no_update_check);
+        assert_eq!(settings.skipped_update, None);
     }
 
     #[test]

@@ -57,6 +57,7 @@ impl Shell {
                     .as_ref()
                     .map(|taking| taking.focus.clone())
             })
+            .or_else(|| self.update_dialog(cx).map(|(_, keys)| keys))
             .or_else(|| keys_of(self.overview.as_ref(), cx))
             .or_else(|| keys_of(self.day_dialog.as_ref(), cx))
             .or_else(|| keys_of(self.folder_dialog.as_ref(), cx))

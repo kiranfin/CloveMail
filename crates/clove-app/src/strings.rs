@@ -22,6 +22,7 @@ mod spam;
 mod start;
 mod sync;
 mod text;
+mod updates;
 mod why;
 
 pub use account::*;
@@ -46,6 +47,7 @@ pub use spam::*;
 pub use start::*;
 pub use sync::*;
 pub use text::*;
+pub use updates::*;
 pub use why::*;
 
 /// Name of the app.

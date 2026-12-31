@@ -1,6 +1,10 @@
 //! What the app reaches outside its window: the mail servers, the sync and the Credential
 //! Manager. A test puts its own in their place, so that it never touches a real one.
 
+#[cfg(feature = "driver")]
+mod local_releases;
+mod updates;
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -19,6 +23,8 @@ use clove_sync::{
 };
 
 use crate::comfort::Comfort;
+
+pub use updates::{Installer, UpdateServices};
 
 /// How Microsoft knows the app. Put in at build time; a build without it offers no
 /// Microsoft login. GitHub hands an unset variable over as an empty one.
@@ -330,4 +336,6 @@ pub struct Services {
     pub database: PathBuf,
     /// Servers and passwords.
     pub servers: Arc<dyn Servers>,
+    /// Newer versions of the program and Setup.
+    pub updates: UpdateServices,
 }

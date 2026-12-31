@@ -2,9 +2,13 @@
 //! offering. Whatever GitHub answers is untrusted, so the addresses are built here from a tag
 //! that has to look exactly like ours, and are never taken from the answer.
 
+mod notes;
+
 use std::fmt;
 
 use serde::Deserialize;
+
+pub use notes::{NoteBlock, release_notes};
 
 /// The page of the project.
 pub const PROJECT_PAGE: &str = "https://github.com/kiranfin/CloveMail";

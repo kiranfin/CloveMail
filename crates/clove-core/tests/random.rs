@@ -9,7 +9,7 @@ use clove_core::{
         decoded_pixels, encode_folder_name, preview, safe_file_name,
     },
     mail_html::{self, Block},
-    release::{Release, checksum_of},
+    release::{Release, checksum_of, release_notes},
     search::SearchQuery,
     shown_line, shown_text,
 };
@@ -209,5 +209,16 @@ proptest! {
             prop_assert!(!address.contains("..") && !address.contains(['?', '#', ' ']), "{}", address);
         }
         let _ = (Release::from_answer(sums.as_bytes()), checksum_of(&sums, "x.exe"));
+    }
+
+    #[test]
+    fn release_notes_can_be_anything(
+        text in soup(&["- ", "`", "[", "](", ")", "]", "\n", "\n\n", " ", "ß", "\u{202e}", "word"]),
+    ) {
+        for block in release_notes(&text) {
+            for range in &block.code {
+                prop_assert!(block.text.get(range.clone()).is_some());
+            }
+        }
     }
 }

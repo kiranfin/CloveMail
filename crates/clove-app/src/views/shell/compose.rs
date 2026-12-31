@@ -95,6 +95,7 @@ impl Shell {
             || self.writing.taking.is_some()
             || self.sending.is_some()
             || self.quit.is_some()
+            || self.updating.open
     }
 
     /// Brings a saved draft to the front, opening it first if it has no tab.
