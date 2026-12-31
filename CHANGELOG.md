@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a screen reader reads the text of a mail. Before, it found only the buttons of a mail, not
+  its paragraphs and headings. Links, lists and picture descriptions are still to come.
+
 ## 0.9.0
 
 Polish before 1.0.0. A database of 0.8.0 is upgraded, with a copy of before kept beside it

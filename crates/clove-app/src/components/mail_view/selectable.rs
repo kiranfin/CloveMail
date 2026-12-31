@@ -6,8 +6,8 @@ use std::rc::Rc;
 use super::Reveal;
 use gpui_kit::{
     App, Bounds, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior, Hsla,
-    InspectorElementId, InteractiveText, LayoutId, Pixels, Point, SharedString, Subscription,
-    TextLayout, Window,
+    InspectorElementId, InteractiveText, LayoutId, Pixels, Point, Role, SharedString, Subscription,
+    TextLayout, Window, accesskit,
     base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun},
     fill, point,
 };
@@ -31,6 +31,8 @@ pub(super) struct Selectable {
     inner: InteractiveText,
     /// A place in the text to bring into view.
     reveal: Option<(usize, Reveal)>,
+    /// The level of a heading, 0 for running text.
+    heading: u8,
 }
 
 impl Selectable {
@@ -49,7 +51,14 @@ impl Selectable {
             color,
             inner,
             reveal: None,
+            heading: 0,
         }
+    }
+
+    /// Has a screen reader tell the text as a heading of `level`, 0 being none.
+    pub(super) fn heading(mut self, level: u8) -> Self {
+        self.heading = level;
+        self
     }
 
     /// Has `reveal` told where the byte `at` of the text stands.
@@ -108,6 +117,24 @@ impl Element for Selectable {
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
         None
+    }
+
+    // The text inside is drawn by hand, so nothing else tells a screen reader of it.
+    fn a11y_role(&self) -> Option<Role> {
+        Some(if self.heading > 0 {
+            Role::Heading
+        } else {
+            Role::Label
+        })
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        // Windows names a plain text by its value, a heading by its label.
+        node.set_label(self.text.to_string());
+        node.set_value(self.text.to_string());
+        if self.heading > 0 {
+            node.set_level(usize::from(self.heading));
+        }
     }
 
     fn request_layout(

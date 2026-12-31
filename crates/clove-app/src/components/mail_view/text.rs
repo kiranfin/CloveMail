@@ -98,7 +98,7 @@ impl Painter {
             .and_then(|at| HEADINGS.get(at).copied());
         let size = asked.map(f32::from).or(heading);
         let linked = paragraph.spans.iter().any(|s| s.marks.link.is_some());
-        let text = self.marked(self.runs(paragraph));
+        let text = self.marked(self.runs(paragraph)).heading(paragraph.heading);
         let mut element = div().w_full().min_w_0().line_height(relative(1.45));
         if let Some(size) = size {
             element = element.text_size(px(size));

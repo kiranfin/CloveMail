@@ -43,6 +43,25 @@ fn every_made_up_mail_is_drawn(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_text_of_a_mail_is_told_to_a_screen_reader(cx: &mut TestAppContext) {
+    let mail = mail_html::parse("<h2>Rechnung</h2><p>Bitte bis Freitag.</p>");
+    cx.update(app::init);
+    let (_, window) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|_| Page(Rc::new(mail)));
+        Root::new(page, window, cx)
+    });
+    window.simulate_accessibility_activation();
+    window.update(|window, _| window.refresh());
+    window.run_until_parked();
+
+    let tree = window.update(|window, _| window.debug_a11y_tree_json().unwrap());
+
+    assert!(tree.contains("Rechnung"));
+    assert!(tree.contains("Bitte bis Freitag."));
+    assert!(tree.to_lowercase().contains("heading"));
+}
+
+#[gpui_kit::test]
 fn words_are_marked_across_paragraphs_and_copied_without_opening_their_links(
     cx: &mut TestAppContext,
 ) {
