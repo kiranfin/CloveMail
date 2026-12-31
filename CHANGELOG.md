@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: a click on "Start" no longer draws a blue frame around the whole start page. It shows
+  only when you get there with the keyboard.
 - Screen readers are told the links, lists, quotes and picture descriptions of a mail. New mails,
   errors and "Gesendet" are announced once.
 - `Ctrl` and `+`, `-`, `0` make the text of mails larger, smaller or normal again, from 80 to 200 %.

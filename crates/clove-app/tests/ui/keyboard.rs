@@ -53,6 +53,19 @@ fn ctrl_and_a_number_go_to_the_start_page_and_the_inbox_of_an_address(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn an_empty_start_page_has_a_ring_only_for_the_keyboard(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+
+    app.click("nav-start");
+    assert!(!app.shows("start-ring"), "a click marks nothing");
+    app.press("ctrl-1");
+    assert!(app.shows("start-ring"), "the keys show where they are");
+    app.click("nav-start");
+    assert!(!app.shows("start-ring"));
+}
+
+#[gpui_kit::test]
 fn f6_goes_from_the_list_to_the_mail_and_back(cx: &mut TestAppContext) {
     let world = World::new();
     let (mut app, [_, newest]) = with_two(&world, cx);
