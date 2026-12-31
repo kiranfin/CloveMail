@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 use super::*;
 use crate::{
     NewMessage, Snooze,
-    testing::{Scratch, envelope, inbox, save},
+    testing::{Scratch, envelope, inbox, plan, save},
 };
 
 /// The second the tests take for now.
@@ -143,4 +143,14 @@ fn a_mail_brought_back_by_hand_is_not_told_of() {
         .unwrap();
 
     assert_eq!(taken(&mut store, now), []);
+}
+
+#[test]
+fn a_look_for_news_goes_only_through_what_waits() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    let steps = plan(&store, &format!("SELECT 1 FROM messages WHERE {READY}"));
+
+    assert!(steps.contains("messages_notify"), "{steps}");
 }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: large mailboxes stay quick. Picking all mails of a long list no longer freezes the window, scrolling
+  through picked mails stays smooth, and the app rests when nothing happens.
+- A mail over 50 MB is no longer fetched by itself, only when it is opened.
 - Fixed: a screen reader reads the text of a mail. Before, it found only the buttons of a mail, not
   its paragraphs and headings. Links, lists and picture descriptions are still to come.
 - Fixed: a mail made for it can no longer close or freeze the app. Very large, very slow or very

@@ -72,6 +72,25 @@ fn moving_a_mail_picks_the_next_one_and_waits_for_the_server(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn all_picked_mails_are_marked_and_moved_at_once(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, [oldest, middle, newest]) = with_three(&world, cx);
+    pick(&mut app, newest);
+
+    app.press("ctrl-a");
+    app.press("u");
+    let read = [(newest, true), (middle, true), (oldest, true)];
+    assert_eq!(listed(&world), read);
+    app.press("u");
+    let unread = [(newest, false), (middle, false), (oldest, false)];
+    assert_eq!(listed(&world), unread);
+
+    app.press("e");
+    assert_eq!(listed(&world), []);
+    assert!(app.shows("inbox-empty"));
+}
+
+#[gpui_kit::test]
 fn the_right_button_acts_on_its_row(cx: &mut TestAppContext) {
     let world = World::new();
     let (mut app, [oldest, middle, newest]) = with_three(&world, cx);

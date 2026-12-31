@@ -1,6 +1,6 @@
 //! The list of mails beside the place where the picked one is read.
 
-use std::ops::Range;
+use std::{cell::OnceCell, ops::Range};
 
 use clove_core::mail::{Account, FolderRole, Mailbox};
 use clove_store::ListedMail;
@@ -10,7 +10,10 @@ use gpui_kit::{
 };
 use jiff::ZonedDateTime;
 
-use super::{EmptyWanted, Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
+use super::{
+    DraggedMails, EmptyWanted, Inbox, Load, Place, date::date_label, drag::dragged_alone,
+    folder_glyph, folder_label,
+};
 use crate::{
     components::{
         ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
@@ -38,6 +41,7 @@ impl Inbox {
         mail: &ListedMail,
         account: &Account,
         now: &ZonedDateTime,
+        (dragged, words): (DraggedMails, SharedString),
         cursor: bool,
         cx: &mut Context<Self>,
     ) -> MailRow {
@@ -70,7 +74,6 @@ impl Inbox {
                 this.select(key, event.modifiers(), cx);
             },
         );
-        let (dragged, words) = self.dragged(key);
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
         let row = MailRow::new(("mail", number), lines, pick)
@@ -104,11 +107,18 @@ impl Inbox {
         let cursor = self.focus.is_focused(window);
         let places = self.listed.get(range).unwrap_or_default();
         let parts = Cascade::of("inbox-rows-in", self.shows, window, cx);
+        // Gathered for the first picked row, if one is on screen.
+        let picked = OnceCell::new();
         let mut rows = Vec::with_capacity(places.len());
         for mail in places.iter().map(|&i| &mails[i]) {
             let account = self.accounts.iter().find(|a| a.id == mail.account);
             if let Some(account) = account {
-                let row = self.row(mail, account, &now, cursor, cx);
+                let drag = if self.selection.contains(mail.key) {
+                    picked.get_or_init(|| self.dragged_picked()).clone()
+                } else {
+                    dragged_alone(mail)
+                };
+                let row = self.row(mail, account, &now, drag, cursor, cx);
                 rows.push(parts.part(rows.len(), row).into_any_element());
             }
         }

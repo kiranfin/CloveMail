@@ -1,7 +1,10 @@
 //! What is done with the picked mails: it shows at once, and the sync takes it to the server
 //! when it can.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use clove_core::mail::{AccountId, Action, FolderId, MessageKey};
 use clove_store::{Applied, ListedMail, MailStore};
@@ -36,10 +39,21 @@ impl Inbox {
         Some((mail.key, mail.seen))
     }
 
+    /// The listed mails among `keys`, in the order of the list. One walk through the list,
+    /// however many are picked: looking for each one by itself stops the window when all
+    /// mails of a large mailbox are picked.
+    pub(super) fn mails_of(&self, keys: &[MessageKey]) -> impl Iterator<Item = &ListedMail> {
+        let wanted: HashSet<MessageKey> = keys.iter().copied().collect();
+        let mails: &[ListedMail] = match &self.load {
+            Load::Ready(mails) => mails,
+            _ => &[],
+        };
+        mails.iter().filter(move |mail| wanted.contains(&mail.key))
+    }
+
     /// Whether every picked mail was read.
     pub(crate) fn picked_seen(&self) -> bool {
-        let mut picked = self.picked_keys().into_iter();
-        picked.all(|key| self.mail(key).is_some_and(|mail| mail.seen))
+        self.mails_of(&self.picked_keys()).all(|mail| mail.seen)
     }
 
     /// Does something with the picked mails.
@@ -68,8 +82,8 @@ impl Inbox {
         let mut outcome = Outcome::default();
         let store = MailStore::open(&self.database);
         let written = store.and_then(|mut store| {
-            for &key in keys {
-                let Some(mail) = self.mail(key) else { continue };
+            for mail in self.mails_of(keys) {
+                let key = mail.key;
                 let Some(applied) = change(&mut store, mail)? else {
                     continue;
                 };
@@ -129,9 +143,7 @@ impl Inbox {
             drop(self.servers.check_folder(account, folder));
         }
         self.changes += 1;
-        for (key, seen) in outcome.marked {
-            self.mark(key, seen);
-        }
+        self.mark(&outcome.marked);
         self.take_away(&outcome.left);
         self.offer_undo(said, outcome.left.len(), outcome.back, cx);
         self.narrow(cx);
@@ -145,28 +157,36 @@ impl Inbox {
         }
     }
 
-    fn mark(&mut self, key: MessageKey, seen: bool) {
+    /// Takes over which mails are read now, and counts them.
+    fn mark(&mut self, marked: &[(MessageKey, bool)]) {
         let Load::Ready(mails) = &mut self.load else {
             return;
         };
-        let mails = Arc::make_mut(mails);
-        let Some(mail) = mails.iter_mut().find(|mail| mail.key == key) else {
-            return;
-        };
-        mail.seen = seen;
-        // A result lies in any folder; the next read counts them.
-        if self.search.is_some() {
+        if marked.is_empty() {
             return;
         }
-        let count = match self.place.folder() {
-            Some(folder) => self.folder_unread.entry(folder.id).or_default(),
-            None => self.unread.entry(mail.account).or_default(),
-        };
-        *count = if seen {
-            count.saturating_sub(1)
-        } else {
-            *count + 1
-        };
+        let marked: HashMap<MessageKey, bool> = marked.iter().copied().collect();
+        // A result lies in any folder; the next read counts them.
+        let counted = self.search.is_none();
+        let folder = self.place.folder().map(|folder| folder.id);
+        for mail in Arc::make_mut(mails) {
+            let Some(&seen) = marked.get(&mail.key).filter(|&&seen| seen != mail.seen) else {
+                continue;
+            };
+            mail.seen = seen;
+            if !counted {
+                continue;
+            }
+            let count = match folder {
+                Some(folder) => self.folder_unread.entry(folder).or_default(),
+                None => self.unread.entry(mail.account).or_default(),
+            };
+            *count = if seen {
+                count.saturating_sub(1)
+            } else {
+                *count + 1
+            };
+        }
     }
 
     /// Takes moved mails off the list. If the one the keys are on goes, the next one that
@@ -176,11 +196,9 @@ impl Inbox {
         if keys.is_empty() || self.search.is_some() {
             return;
         }
-        for &key in keys {
-            if self.mail(key).is_some_and(|mail| !mail.seen) {
-                self.mark(key, true);
-            }
-        }
+        let unread = self.mails_of(keys).filter(|mail| !mail.seen);
+        let read: Vec<_> = unread.map(|mail| (mail.key, true)).collect();
+        self.mark(&read);
         let listed = self.listed_keys();
         let gone: HashSet<MessageKey> = keys.iter().copied().collect();
         if let Some(cursor) = self.selection.cursor.filter(|key| gone.contains(key))

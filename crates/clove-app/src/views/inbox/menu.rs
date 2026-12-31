@@ -37,9 +37,7 @@ impl Inbox {
             });
             MenuLine::Item(item.shortcut(Some(shortcut.to_owned().into())))
         };
-        let seen = keys
-            .iter()
-            .all(|&key| self.mail(key).is_some_and(|m| m.seen));
+        let seen = self.mails_of(keys).all(|mail| mail.seen);
         let mark = if seen {
             strings::MARK_UNREAD
         } else {

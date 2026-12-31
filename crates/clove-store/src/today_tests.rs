@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 use super::*;
 use crate::{
     NewMessage,
-    testing::{Scratch, envelope, inbox, save},
+    testing::{Scratch, envelope, inbox, plan, save},
 };
 
 /// The second the tests take for now.
@@ -150,4 +150,16 @@ fn the_time_of_the_last_fetch_is_kept() {
         store.today(NOW, &TimeZone::UTC).unwrap().synced[&account],
         NOW - 5
     );
+}
+
+#[test]
+fn the_start_page_does_not_go_through_all_mails() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    let steps = plan(&store, OPEN);
+
+    assert!(steps.contains("messages_arrived"), "{steps}");
+    assert!(steps.contains("messages_snoozed"), "{steps}");
+    assert!(!steps.contains("SCAN messages"), "{steps}");
 }

@@ -26,7 +26,9 @@ pub struct Fresh {
 
 /// What still waits to be looked at. A new mail waits until the rules and the importance are
 /// through with it, one that was put aside until its time.
-const READY: &str = "messages.notify AND NOT messages.rules_pending AND messages.judged > 0
+///
+/// The `+` keeps SQLite from going through every judged mail instead of the few that wait.
+const READY: &str = "messages.notify AND NOT messages.rules_pending AND +messages.judged > 0
     AND (messages.snoozed_until IS NULL OR messages.snoozed_until <= ?1)";
 
 /// Whether nothing was done with a mail yet and it still lies in an inbox.
