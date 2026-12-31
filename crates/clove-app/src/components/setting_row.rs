@@ -1,8 +1,8 @@
 //! One setting: what it is at the left, what changes it at the right.
 
 use gpui_kit::{
-    AnyElement, App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, div, px,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div, px,
 };
 
 use super::{said::said, shown::shown};
@@ -11,6 +11,7 @@ use crate::theme;
 /// A line above, a sign if it has one, the title with a note below it and the control.
 #[derive(IntoElement)]
 pub struct SettingRow {
+    id: ElementId,
     title: SharedString,
     note: Option<SharedString>,
     sign: Option<AnyElement>,
@@ -18,9 +19,11 @@ pub struct SettingRow {
 }
 
 impl SettingRow {
-    /// A row that says `title`, which may come from outside, such as a sender.
-    pub fn new(title: impl Into<SharedString>) -> Self {
+    /// A row that says `title`, which may come from outside, such as a sender. Its texts
+    /// stand below `id`, so that rows which say the same stay apart for a screen reader.
+    pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self {
+            id: id.into(),
             title: shown(title.into()),
             note: None,
             sign: None,
@@ -67,6 +70,7 @@ impl RenderOnce for SettingRow {
             .child(said(self.title).font_weight(FontWeight::MEDIUM))
             .children(note);
         div()
+            .id(self.id)
             .flex_shrink_0()
             .min_h(px(44.))
             .py(px(10.))

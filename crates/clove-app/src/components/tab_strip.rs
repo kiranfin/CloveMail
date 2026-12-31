@@ -11,6 +11,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
+use super::cut_line;
 use super::{
     icon::{hint, icon},
     shown::shown,
@@ -154,7 +155,7 @@ fn main_button(index: usize, item: &TabItem, actions: &Rc<TabActions>, cx: &App)
             item.mark
                 .map(|(name, color)| icon(name, color).size(px(14.))),
         )
-        .child(div().min_w_0().truncate().child(item.label.clone()))
+        .child(cut_line().child(item.label.clone()))
         .children(unsaved)
 }
 

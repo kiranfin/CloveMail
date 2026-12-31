@@ -6,6 +6,7 @@ use gpui_kit::{
     RenderOnce, SharedString, Styled as _, Window, base::Button, div, px,
 };
 
+use super::{cut_line, cut_small};
 use super::{shown::shown, spoken::spoken};
 use crate::theme;
 
@@ -61,10 +62,9 @@ impl RenderOnce for AwaitedRow {
                     .flex()
                     .flex_col()
                     .line_height(px(17.))
-                    .child(div().truncate().text_color(c.text).child(self.subject))
+                    .child(cut_line().text_color(c.text).child(self.subject))
                     .child(
-                        div()
-                            .truncate()
+                        cut_small()
                             .text_size(px(12.))
                             .text_color(c.muted)
                             .child(self.detail),

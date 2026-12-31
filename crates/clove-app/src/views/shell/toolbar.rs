@@ -37,20 +37,24 @@ impl Shell {
                 Self::discard_tool(cx),
             ];
         }
-        if self.page != Page::Inbox {
-            return Vec::new();
-        }
         self.picked_tools(cx)
     }
 
-    /// Answer, move, archive, delete and mark, for what is picked in the list.
+    /// Answer, move, archive, delete and mark, for what is picked in the list. Beside the
+    /// list they stand grey: a mail may still be picked there that nobody sees.
     fn picked_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let listed = self.page == Page::Inbox;
         let inbox = self.inbox.read(cx);
-        let keys = inbox.picked_keys();
+        let keys = if listed {
+            inbox.picked_keys()
+        } else {
+            Vec::new()
+        };
         let none = keys.is_empty();
         let seen = !none && inbox.picked_seen();
         // Answering takes one mail, the others as many as are picked.
-        let answer_why = inbox.picked().is_none().then(|| strings::PICK_FIRST.into());
+        let one = listed && inbox.picked().is_some();
+        let answer_why = (!one).then(|| strings::PICK_FIRST.into());
         let act = |id, glyph, label, action| self.act_tool(id, glyph, label, action, none, cx);
         let archive = act("tool-archive", "archive", strings::ARCHIVE, Action::Archive)
             .keys(Some(strings::ARCHIVE_KEY.into()));
@@ -86,7 +90,9 @@ impl Shell {
         cx: &Context<Self>,
     ) -> ToolButton {
         let inbox = self.inbox.clone();
-        let barred = self.inbox.read(cx).place().forbids(action);
+        let place = self.inbox.read(cx).place();
+        // What a folder forbids says nothing while its list is not on screen.
+        let barred = place.forbids(action).filter(|_| self.page == Page::Inbox);
         let why = barred
             .map(Into::into)
             .or_else(|| none.then(|| strings::PICK_FIRST.into()));

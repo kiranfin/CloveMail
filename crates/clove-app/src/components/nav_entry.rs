@@ -7,6 +7,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
+use super::{cut_line, cut_small};
 use super::{
     icon::{hint, icon},
     shown::shown,
@@ -233,15 +234,13 @@ fn arrow(id: ElementId, fold: Fold, c: &Palette) -> Button {
 /// The name, and below it what says more.
 fn words(label: SharedString, detail: Option<SharedString>, c: &Palette) -> Div {
     let detail = detail.map(|detail| {
-        div()
-            .truncate()
+        cut_small()
             .text_size(px(11.))
-            .line_height(px(15.))
             .font_weight(FontWeight::NORMAL)
             .text_color(c.muted)
             .child(detail)
     });
-    let label = div().truncate().child(label);
+    let label = cut_line().child(label);
     div().flex_1().min_w_0().child(label).children(detail)
 }
 

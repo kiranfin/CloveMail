@@ -8,8 +8,8 @@ use clove_core::{
 use clove_store::{LoginLine, Task, Today};
 use gpui_kit::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement as _, IntoElement as _,
-    ObjectFit, ParentElement as _, SharedString, Styled as _, StyledImage as _,
-    base::TestSupportExt as _, div, img, prelude::FluentBuilder as _, px,
+    ParentElement as _, SharedString, Styled as _, base::TestSupportExt as _, div, img,
+    prelude::FluentBuilder as _, px,
 };
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 
@@ -23,8 +23,9 @@ use crate::{
     glancing, strings, theme,
 };
 
-/// Height of the picture at the foot of the page.
-pub(super) const SCENE_HEIGHT: f32 = 170.;
+/// The size of the picture at the foot of the page, which is that of its drawing.
+const SCENE_HEIGHT: f32 = 170.;
+const SCENE_WIDTH: f32 = 3600.;
 /// The room at the sides.
 const SIDE: f32 = 24.;
 /// Codes that are listed at most.
@@ -36,16 +37,38 @@ pub(in crate::views) fn local(second: i64) -> ZonedDateTime {
     time.to_zoned_datetime(TimeZone::system())
 }
 
-/// The picture of the chosen scene, if there is one.
-pub(super) fn picture(cx: &App) -> Option<gpui_kit::Img> {
+/// The picture of the chosen scene, if there is one: its middle, cut at the sides only.
+fn picture(cx: &App) -> Option<Div> {
     let theme = theme::current(cx);
     let path = scene_path(theme.appearance.scene, &theme.colors)?;
-    let picture = img(path)
+    let drawing = img(path)
+        .w(px(SCENE_WIDTH))
+        .h(px(SCENE_HEIGHT))
+        .flex_shrink_0();
+    let window = div()
         .w_full()
         .h(px(SCENE_HEIGHT))
         .flex_shrink_0()
-        .object_fit(ObjectFit::Cover);
-    Some(picture)
+        .flex()
+        .justify_center()
+        .overflow_hidden()
+        .child(drawing);
+    Some(window)
+}
+
+/// The rest of the page: `above`, and the picture below it. Where the two do not fit, the
+/// picture is left out instead of cut: the column wraps it beside the page, where nothing
+/// shows.
+pub(super) fn with_picture(above: Div, cx: &App) -> Div {
+    div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .flex_wrap()
+        .overflow_hidden()
+        .child(above.w_full().flex_grow(1.))
+        .children(picture(cx))
 }
 
 /// The greeting with the date and, while something matters, how much.
@@ -88,8 +111,10 @@ impl StartPage {
                 .flex_col()
                 .child(header)
                 .children(notes)
-                .child(self.empty(today, cx))
-                .children(picture(cx))
+                .child(with_picture(
+                    div().flex().flex_col().child(self.empty(today, cx)),
+                    cx,
+                ))
                 .into_any_element();
         }
         let codes = today.codes.iter().take(CODES);
@@ -104,15 +129,8 @@ impl StartPage {
                 .gap(px(6.))
                 .children(codes)
         });
-        // The picture takes what is left, and gives way when there is nothing.
-        let foot = div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .justify_end()
-            .overflow_hidden()
-            .children(picture(cx));
+        // The picture takes what is left, and gives way when that is not enough.
+        let foot = with_picture(div(), cx);
         div()
             .id("start-list")
             .test_support()
@@ -277,7 +295,9 @@ impl StartPage {
             return None;
         }
         let c = &theme::current(cx).colors;
-        let lines = lines.into_iter().map(said);
+        let lines = lines.into_iter().enumerate();
+        // Two addresses of one name can have the same to say.
+        let lines = lines.map(|(at, line)| div().id(("start-line", at)).child(said(line)));
         let failed = failed.map(|text| said(text.get()).text_color(c.bad));
         let notes = div()
             .id("start-sync")

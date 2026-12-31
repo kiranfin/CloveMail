@@ -137,21 +137,26 @@ impl RenderOnce for Dialog {
             .track_focus(&held)
             .px(px(20.))
             .pt(px(4.))
-            .pb(px(10.))
+            // Without buttons the body has the card's own padding below it.
+            .pb(px(if self.buttons.is_empty() { 20. } else { 10. }))
             .flex()
             .flex_col()
             .gap(px(12.))
             .children(self.body);
         let body = Scrolled::column("dialog-body", column).min_h_0();
-        let footer = div()
-            .flex_shrink_0()
-            .flex()
-            .justify_end()
-            .gap(px(8.))
-            .px(px(20.))
-            .pt(px(12.))
-            .pb(px(18.))
-            .children(self.buttons);
+        let footer = (!self.buttons.is_empty()).then(|| {
+            div()
+                .id("dialog-footer")
+                .test_support()
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .gap(px(8.))
+                .px(px(20.))
+                .pt(px(12.))
+                .pb(px(18.))
+                .children(self.buttons)
+        });
         // To a screen reader the card is a dialog of this name, which holds the rest back.
         let key = ElementId::NamedChild(Arc::new(ElementId::from(&self.focus)), "card".into());
         let card = floating(cx)
@@ -166,7 +171,7 @@ impl RenderOnce for Dialog {
             .overflow_hidden()
             .child(heading(self.title, Rc::clone(&self.on_cancel)))
             .child(body)
-            .child(footer);
+            .children(footer);
         let on_cancel = self.on_cancel;
         div()
             .absolute()

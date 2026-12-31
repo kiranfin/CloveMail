@@ -5,6 +5,7 @@ use gpui_kit::{
     ParentElement as _, RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, div, px,
 };
 
+use super::cut_line;
 use super::shown::shown;
 use crate::theme;
 
@@ -60,12 +61,11 @@ impl RenderOnce for DraftRow {
             .flex_1()
             .min_w_0()
             .child(
-                div()
-                    .truncate()
+                cut_line()
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.recipient),
             )
-            .child(div().truncate().text_color(c.muted).child(self.subject));
+            .child(cut_line().text_color(c.muted).child(self.subject));
         let open = Button::new(self.id)
             .accessibility_label(said)
             .flex_1()

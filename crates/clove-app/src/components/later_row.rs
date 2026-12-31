@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::{ActionButton, shown::shown, spoken::spoken};
+use super::{cut_line, cut_small};
 use crate::theme;
 
 /// One line of the page of the mails put aside.
@@ -48,14 +49,12 @@ impl RenderOnce for LaterRow {
             .flex_1()
             .min_w_0()
             .child(
-                div()
-                    .truncate()
+                cut_line()
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.sender),
             )
             .child(
-                div()
-                    .truncate()
+                cut_small()
                     .text_size(px(12.))
                     .text_color(c.muted)
                     .child(self.subject),

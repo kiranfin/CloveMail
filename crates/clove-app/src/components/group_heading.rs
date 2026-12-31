@@ -7,6 +7,7 @@ use gpui_kit::{
     div, px,
 };
 
+use super::cut_line;
 use super::icon::icon;
 use crate::theme;
 
@@ -62,7 +63,7 @@ impl RenderOnce for GroupHeading {
             .hover(move |style| style.bg(c.control))
             .on_click(self.on_click)
             .child(icon(chevron, c.muted).size(px(13.)))
-            .child(div().flex_1().min_w_0().truncate().child(self.label))
+            .child(cut_line().flex_1().child(self.label))
     }
 }
 

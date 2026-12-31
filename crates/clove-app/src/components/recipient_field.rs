@@ -10,6 +10,7 @@ use gpui_kit::{
     div, prelude::FluentBuilder as _, px,
 };
 
+use super::cut_line;
 use super::{
     FieldState, floating,
     icon::{hint, icon},
@@ -139,7 +140,7 @@ impl RecipientField {
             .border_color(if chip.wrong { c.bad } else { c.line })
             .bg(c.control_hover)
             .tooltip(hint(shown(chip.address.clone())))
-            .child(div().min_w_0().truncate().child(shown(chip.label.clone())))
+            .child(cut_line().child(shown(chip.label.clone())))
             .child(cross)
     }
 
@@ -149,10 +150,9 @@ impl RecipientField {
         let (pick, forget) = (Rc::clone(&self.on_pick), Rc::clone(&self.on_forget));
         let marked = index == self.highlighted;
         let name = (!offered.name.is_empty()).then(|| {
-            div()
+            cut_line()
                 .flex_shrink_0()
                 .max_w(px(180.))
-                .truncate()
                 .font_weight(FontWeight::MEDIUM)
                 .child(shown(offered.name.clone()))
         });
@@ -186,10 +186,8 @@ impl RecipientField {
             })
             .children(name)
             .child(
-                div()
+                cut_line()
                     .flex_1()
-                    .min_w_0()
-                    .truncate()
                     .text_color(c.muted)
                     .child(shown(offered.address.clone())),
             )

@@ -53,7 +53,7 @@ fn design(cx: &App) -> Vec<AnyElement> {
 
 fn setting() -> SettingRow {
     let name = strings::REDUCE_MOTION;
-    SettingRow::new(name)
+    SettingRow::new("showcase-row", name)
         .note(strings::MOTION_NOTE)
         .control(Switch::new("setting-switch", name, true, |_, _, _| {}))
 }

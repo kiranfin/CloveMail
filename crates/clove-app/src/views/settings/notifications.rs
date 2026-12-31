@@ -59,7 +59,7 @@ impl SettingsPage {
             |chosen| chosen.hide_content ^= true,
             cx,
         );
-        let hide = SettingRow::new(strings::HIDE_CONTENT)
+        let hide = SettingRow::new("row-notify-hide", strings::HIDE_CONTENT)
             .note(strings::HIDE_CONTENT_NOTE)
             .control(hide);
         rows.push(hide.into_any_element());
@@ -86,7 +86,7 @@ impl SettingsPage {
             });
         };
         let chosen = self.settings.notifications.for_mails;
-        SettingRow::new(strings::NOTIFY_FOR)
+        SettingRow::new("row-notify-for", strings::NOTIFY_FOR)
             .note(strings::NOTIFY_FOR_NOTE)
             .control(Segmented::new("notify-for", &options, chosen, pick))
             .into_any_element()
@@ -106,7 +106,7 @@ impl SettingsPage {
         };
         let label = settings.name.clone();
         let switch = Self::notify_switch(id, label, on, toggle, cx);
-        SettingRow::new(settings.name.clone())
+        SettingRow::new(("row-notify-address", id.1), settings.name.clone())
             .sign(address_mark(settings.symbol, settings.color, cx))
             .note(strings::NOTIFY_ADDRESS_NOTE)
             .control(switch)
@@ -122,19 +122,16 @@ impl SettingsPage {
             |chosen| chosen.quiet.on ^= true,
             cx,
         );
-        let head = SettingRow::new(strings::QUIET_TIMES)
+        let head = SettingRow::new("row-quiet", strings::QUIET_TIMES)
             .note(strings::QUIET_NOTE)
             .control(switch);
         let mut rows = vec![head.into_any_element()];
         if quiet.on {
-            let days = SettingRow::new(strings::QUIET_DAYS).control(self.day_boxes(cx));
-            let from = SettingRow::new(strings::QUIET_FROM).control(Self::hour_button(
-                "notify-from",
-                End::From,
-                quiet.from,
-                cx,
-            ));
-            let to = SettingRow::new(strings::QUIET_TO)
+            let days =
+                SettingRow::new("row-quiet-days", strings::QUIET_DAYS).control(self.day_boxes(cx));
+            let from = SettingRow::new("row-quiet-from", strings::QUIET_FROM)
+                .control(Self::hour_button("notify-from", End::From, quiet.from, cx));
+            let to = SettingRow::new("row-quiet-to", strings::QUIET_TO)
                 .note(strings::QUIET_TO_NOTE)
                 .control(Self::hour_button("notify-to", End::To, quiet.to, cx));
             rows.extend([days, from, to].map(gpui_kit::IntoElement::into_any_element));

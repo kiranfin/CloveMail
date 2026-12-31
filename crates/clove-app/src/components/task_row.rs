@@ -15,6 +15,7 @@ use super::{
     spoken::spoken,
     tick_box,
 };
+use super::{cut_line, cut_small};
 use crate::theme::{self, Palette};
 
 /// Height of a closed line.
@@ -109,10 +110,8 @@ fn head(box_: Button, sign: Svg, title: SharedString, date: SharedString, c: &Pa
         .child(box_)
         .child(sign.size(px(15.)))
         .child(
-            div()
+            cut_line()
                 .flex_1()
-                .min_w_0()
-                .truncate()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c.text)
                 .child(title),
@@ -138,8 +137,7 @@ fn below(more: TaskMore, c: &Palette) -> Div {
             .child(shown_lines(more.opening))
     });
     let reason = more.reason.map(|reason| {
-        div()
-            .truncate()
+        cut_small()
             .text_size(px(12.))
             .text_color(c.important)
             .child(shown(reason))

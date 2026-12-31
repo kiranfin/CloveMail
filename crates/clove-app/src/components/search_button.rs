@@ -6,6 +6,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
+use super::cut_line;
 use super::icon::icon;
 use crate::theme;
 
@@ -61,7 +62,7 @@ impl RenderOnce for SearchButton {
             .hover(move |style| style.bg(c.control_hover))
             .on_click(self.on_click)
             .child(icon("search", c.muted))
-            .child(div().flex_1().min_w_0().truncate().child(self.label))
+            .child(cut_line().flex_1().child(self.label))
             .when_some(keys, gpui_kit::ParentElement::child)
     }
 }

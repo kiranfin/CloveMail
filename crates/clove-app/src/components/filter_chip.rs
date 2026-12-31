@@ -2,10 +2,10 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Window, base::Button, div, prelude::FluentBuilder as _,
-    px,
+    RenderOnce, SharedString, Styled as _, Window, base::Button, prelude::FluentBuilder as _, px,
 };
 
+use super::cut_line;
 use super::{icon::icon, shown::shown};
 use crate::theme;
 
@@ -77,7 +77,7 @@ impl RenderOnce for FilterChip {
             .focus_visible(move |style| style.border_color(accent))
             .hover(move |style| style.bg(hover))
             .on_click(self.on_click)
-            .child(div().min_w_0().truncate().child(label))
+            .child(cut_line().child(label))
             .children(sign.map(|sign| icon(sign, c.muted)))
     }
 }

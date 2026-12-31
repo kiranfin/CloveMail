@@ -2,10 +2,11 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, div,
-    prelude::FluentBuilder as _, px,
+    RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, prelude::FluentBuilder as _,
+    px,
 };
 
+use super::cut_line;
 use super::shown::shown;
 use crate::theme;
 
@@ -66,6 +67,6 @@ impl RenderOnce for SenderChip {
             .hover(move |style| style.bg(if chosen { c.control_hover } else { c.control }))
             .on_click(self.on_click)
             .child(self.mark)
-            .child(div().min_w_0().truncate().child(self.address))
+            .child(cut_line().child(self.address))
     }
 }

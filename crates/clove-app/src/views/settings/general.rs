@@ -28,7 +28,7 @@ fn address_row(
     let button = ActionButton::new((id, number), label, ButtonKind::Secondary)
         .small()
         .on_click(act);
-    SettingRow::new(settings.name.clone())
+    SettingRow::new(("address-row", number), settings.name.clone())
         .sign(address_mark(settings.symbol, settings.color, cx))
         .control(button)
 }
@@ -64,7 +64,7 @@ impl SettingsPage {
         let toggle = cx.listener(|_, _, _, cx| cx.emit(SettingsAsk::Glance));
         let shown = self.settings.glance == Glance::Shown;
         let switch = Switch::new("settings-glance", strings::GLANCE, shown, toggle);
-        SettingRow::new(strings::GLANCE)
+        SettingRow::new("row-glance", strings::GLANCE)
             .note(strings::GLANCE_NOTE)
             .control(switch)
             .into_any_element()
@@ -86,7 +86,7 @@ impl SettingsPage {
             let _ = page.update(cx, |_, cx| cx.emit(SettingsAsk::Undo(undo)));
         };
         let control = Segmented::new("settings-undo", &options, self.settings.undo, pick);
-        SettingRow::new(strings::UNDO_MENU)
+        SettingRow::new("row-undo", strings::UNDO_MENU)
             .note(strings::UNDO_NOTE)
             .control(control)
             .into_any_element()
@@ -120,10 +120,10 @@ impl SettingsPage {
         let reduced = self.settings.motion == Motion::Reduced;
         let motion = Switch::new("settings-motion", strings::REDUCE_MOTION, reduced, toggle);
         vec![
-            SettingRow::new(strings::LANGUAGE)
+            SettingRow::new("row-language", strings::LANGUAGE)
                 .control(language)
                 .into_any_element(),
-            SettingRow::new(strings::REDUCE_MOTION)
+            SettingRow::new("row-motion", strings::REDUCE_MOTION)
                 .note(strings::MOTION_NOTE)
                 .control(motion)
                 .into_any_element(),

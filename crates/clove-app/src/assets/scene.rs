@@ -12,9 +12,18 @@ use crate::theme::{Palette, opaque};
 enum Fill {
     /// So much of the accent in the panel.
     Accent(f32),
-    /// The light of a moon or a window.
+    /// The light of a window.
     Glow,
+    /// The light of the moon, of which there is only one: not mirrored.
+    Moon,
 }
+
+/// The landscape as it is, mirrored to its left and mirrored to its right.
+const MIRRORED: [&str; 3] = [
+    "",
+    r#" transform="scale(-1 1)""#,
+    r#" transform="translate(2400 0) scale(-1 1)""#,
+];
 
 /// The share of the glow color in the panel.
 const GLOW: f32 = 0.78;
@@ -48,17 +57,27 @@ pub(super) fn draw(path: &str) -> Option<String> {
     let mut color = || AccentColor::parse(&format!("#{}", colors.next()?));
     let (accent, panel, glow) = (color()?, color()?, color()?);
 
+    // Three times as wide as the landscape, which is mirrored at both sides, so that a wide
+    // window never has to scale the picture up.
     let mut svg = String::from(concat!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="170" "#,
-        r#"viewBox="0 50 1200 170">"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="170" "#,
+        r#"viewBox="-1200 50 3600 170">"#,
     ));
     for (shape, fill) in layers(scene) {
         let color = match fill {
             Fill::Accent(share) => mix(accent, panel, share),
-            Fill::Glow => mix(glow, panel, GLOW),
+            Fill::Glow | Fill::Moon => mix(glow, panel, GLOW),
         };
-        // Writing into a string cannot fail.
-        let _ = write!(svg, r#"<path d="{shape}" fill="{}"/>"#, color.text());
+        let once = matches!(fill, Fill::Moon);
+        let mirrors: &[&str] = if once { &[""] } else { &MIRRORED };
+        for mirror in mirrors {
+            // Writing into a string cannot fail.
+            let _ = write!(
+                svg,
+                r#"<path d="{shape}" fill="{}"{mirror}/>"#,
+                color.text()
+            );
+        }
     }
     svg.push_str("</svg>");
     Some(svg)
@@ -133,12 +152,12 @@ fn lights() -> String {
 }
 
 fn layers(scene: Scene) -> Vec<(String, Fill)> {
-    use Fill::{Accent, Glow};
+    use Fill::{Accent, Glow, Moon};
     let text = str::to_owned;
     match scene {
         Scene::Off => Vec::new(),
         Scene::See => vec![
-            (disc(850, 104, 40), Glow),
+            (disc(850, 104, 40), Moon),
             (
                 text(
                     "M0 146L110 118 220 142 380 122 540 146 680 126 800 146 970 84 1090 138 \
@@ -149,7 +168,7 @@ fn layers(scene: Scene) -> Vec<(String, Fill)> {
             (text("M0 158H1200V270H0z"), Accent(0.36)),
             (
                 block(812, 170, 76, 4) + &block(826, 182, 48, 4) + &block(838, 194, 24, 4),
-                Glow,
+                Moon,
             ),
             (
                 text("M0 208C180 186 380 226 620 214S1000 190 1200 206V270H0z"),
@@ -157,7 +176,7 @@ fn layers(scene: Scene) -> Vec<(String, Fill)> {
             ),
         ],
         Scene::Wald => vec![
-            (disc(820, 92, 36), Glow),
+            (disc(820, 92, 36), Moon),
             (
                 text("M0 142C200 124 420 146 640 126S1040 82 1200 120V270H0z"),
                 Accent(0.22),
@@ -167,7 +186,7 @@ fn layers(scene: Scene) -> Vec<(String, Fill)> {
             (text("M0 228C300 208 700 236 1200 220V270H0z"), Accent(0.54)),
         ],
         Scene::Huegel => vec![
-            (disc(790, 96, 38), Glow),
+            (disc(790, 96, 38), Moon),
             (
                 text("M0 150C160 122 330 126 520 146S900 74 1200 128V270H0z"),
                 Accent(0.22),
@@ -187,7 +206,7 @@ fn layers(scene: Scene) -> Vec<(String, Fill)> {
             ),
         ],
         Scene::Stadt => vec![
-            (text("M832 58a36 36 0 1 0 34 52a30 30 0 0 1-34-52z"), Glow),
+            (text("M832 58a36 36 0 1 0 34 52a30 30 0 0 1-34-52z"), Moon),
             (town(26, 80, 31), Accent(0.26)),
             (town(17, 58, 43), Accent(0.44)),
             (lights(), Glow),
@@ -215,6 +234,17 @@ mod tests {
             assert!(svg.contains("<path"), "{scene:?}");
             assert!(svg.contains("fill="), "{scene:?}");
         }
+    }
+
+    #[test]
+    fn a_picture_is_mirrored_at_both_sides_and_has_one_moon() {
+        let path = scene_path(Scene::Wald, &colors()).unwrap();
+
+        let svg = draw(&path).unwrap();
+
+        assert!(svg.contains(r#"width="3600" height="170""#));
+        assert_eq!(svg.matches(&disc(820, 92, 36)).count(), 1);
+        assert_eq!(svg.matches(&block(0, 194, 1200, 76)).count(), 3);
     }
 
     #[test]

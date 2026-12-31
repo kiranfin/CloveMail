@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::{
     Anchor, AnyElement, App, Div, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Point, RenderOnce, SharedString, Styled as _, Window, anchored,
-    base::TestSupportExt as _, deferred, div, point, px,
+    ParentElement as _, Pixels, Point, RenderOnce, SharedString, Stateful, Styled as _, Window,
+    anchored, base::TestSupportExt as _, deferred, div, point, px,
 };
 
 use super::{ActionButton, floating, said, shown::shown};
@@ -72,8 +72,10 @@ impl WhyCard {
 }
 
 /// One sign or the sum: the words at the left, the points at the right.
-fn row(text: SharedString, points: Option<String>, c: &Palette) -> Div {
+fn row(at: usize, text: SharedString, points: Option<String>, c: &Palette) -> Stateful<Div> {
     div()
+        // Two signs can weigh the same.
+        .id(("why-row", at))
         .flex()
         .items_center()
         .justify_between()
@@ -91,12 +93,14 @@ fn row(text: SharedString, points: Option<String>, c: &Palette) -> Div {
 impl RenderOnce for WhyCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
-        let lines = self.lines.into_iter().map(|(text, points)| {
+        let sum_at = self.lines.len();
+        let lines = self.lines.into_iter().enumerate();
+        let lines = lines.map(|(at, (text, points))| {
             let points = points.map(|points| format!("{points:+}"));
-            row(text, points, &c)
+            row(at, text, points, &c)
         });
         let total = self.total.map(|(label, points)| {
-            row(label, Some(points.to_string()), &c)
+            row(sum_at, label, Some(points.to_string()), &c)
                 .mt(px(4.))
                 .pt(px(9.))
                 .border_t_1()

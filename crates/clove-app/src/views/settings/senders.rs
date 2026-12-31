@@ -59,7 +59,7 @@ impl SettingsPage {
                 )
                 .small()
                 .on_click(forget);
-                SettingRow::new(address.clone())
+                SettingRow::new(("row-sender", index), address.clone())
                     .note(said.get())
                     .control(button)
                     .into_any_element()

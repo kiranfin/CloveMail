@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+Polish before 1.0.0.
+
+- Fixed: the app no longer closes when "Benachrichtigungen" or "Startseite" in the settings, or
+  "Warum hier?", say the same thing twice.
+- Fixed: cut off text in buttons keeps the lower part of letters such as "g".
+- The picture of the start page is no longer scaled up in wide windows, so the moon stays whole.
+  Where it does not fit in full height, it is left out.
+- A dialog without buttons has no empty room below it.
+- The tools for mails stay on every page. Beside the list of mails they are grey.
+
 ## 0.8.0
 
 Better sentences at a glance.

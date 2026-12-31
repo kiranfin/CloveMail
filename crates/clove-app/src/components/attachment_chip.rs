@@ -7,6 +7,7 @@ use gpui_kit::{
     Window, base::Button, base::TestSupportExt as _, div, px,
 };
 
+use super::cut_line;
 use super::{
     icon::{hint, icon},
     shown::shown,
@@ -69,9 +70,7 @@ impl RenderOnce for AttachmentChip {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = theme::current(cx);
         let (c, radius) = (theme.colors.clone(), theme.radii.control);
-        let name = div()
-            .min_w_0()
-            .truncate()
+        let name = cut_line()
             .font_weight(FontWeight::MEDIUM)
             .child(self.name.clone());
         let size = div()

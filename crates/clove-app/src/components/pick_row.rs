@@ -2,10 +2,11 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, div,
-    prelude::FluentBuilder as _, px,
+    RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, prelude::FluentBuilder as _,
+    px,
 };
 
+use super::{cut_line, cut_small};
 use super::{shown::shown, spoken::spoken};
 use crate::theme;
 
@@ -74,11 +75,10 @@ impl RenderOnce for PickRow {
             .when(chosen, |this| this.bg(c.selection))
             .on_click(self.on_click)
             .child(self.icon)
-            .child(div().flex_1().min_w_0().truncate().child(self.label))
+            .child(cut_line().flex_1().child(self.label))
             .child(
-                div()
+                cut_small()
                     .max_w(px(170.))
-                    .truncate()
                     .text_size(px(12.))
                     .text_color(c.muted)
                     .child(self.place),

@@ -104,3 +104,42 @@ fn tab_and_enter_reach_the_sections_and_their_controls(cx: &mut TestAppContext) 
     key(&mut app, "enter");
     assert_eq!(world.saved_settings().undo, UndoWindow::Off);
 }
+
+fn add(app: &mut App<'_>, address: &str) {
+    app.press("ctrl-,");
+    app.click("settings-add");
+    app.type_into("account-address", address);
+    app.type_into("account-password", "secret");
+    app.click("account-save");
+}
+
+#[gpui_kit::test]
+fn notifications_open_with_two_addresses_that_say_the_same(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app, "jo@gmx.de");
+    add(&mut app, "jo@web.de");
+    // Only a tree for screen readers, as Windows asks for one, holds each id to one node.
+    app.cx.simulate_accessibility_activation();
+
+    open(&mut app, "section-notify");
+
+    assert!(app.shows(("notify-address", 1_u64)));
+    assert!(app.shows(("notify-address", 2_u64)));
+}
+
+#[gpui_kit::test]
+fn senders_marked_alike_are_listed_together(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = started(&world, cx);
+    let mut store = world.mail_store();
+    for sender in ["max@example.org", "eva@example.org"] {
+        store.set_sender(sender, Some(Choice::Never)).unwrap();
+    }
+
+    app.cx.simulate_accessibility_activation();
+    open(&mut app, "section-start");
+
+    assert!(app.shows(("forget-sender", 0_usize)));
+    assert!(app.shows(("forget-sender", 1_usize)));
+}

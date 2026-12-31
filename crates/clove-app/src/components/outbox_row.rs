@@ -7,6 +7,7 @@ use gpui_kit::{
     div, px,
 };
 
+use super::cut_line;
 use super::{ActionButton, said, shown::shown};
 use crate::theme;
 
@@ -66,19 +67,11 @@ impl RenderOnce for OutboxRow {
             .flex()
             .gap(px(8.))
             .child(
-                div()
-                    .min_w_0()
-                    .truncate()
+                cut_line()
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.recipients),
             )
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(c.muted)
-                    .child(self.subject),
-            );
+            .child(cut_line().text_color(c.muted).child(self.subject));
         let words = div()
             .flex_1()
             .min_w_0()

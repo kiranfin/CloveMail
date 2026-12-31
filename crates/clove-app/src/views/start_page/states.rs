@@ -36,13 +36,13 @@ pub(crate) fn broken_screen(id: &'static str, broken: Broken, cx: &App) -> AnyEl
 
 /// A whole page with a word in it, above the picture.
 fn alone(screen: AnyElement, cx: &App) -> AnyElement {
+    let above = div().flex().flex_col().child(screen);
     div()
         .flex_1()
         .min_h_0()
         .flex()
         .flex_col()
-        .child(screen)
-        .children(draw::picture(cx))
+        .child(draw::with_picture(above, cx))
         .into_any_element()
 }
 
