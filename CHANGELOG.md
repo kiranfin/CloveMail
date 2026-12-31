@@ -4,6 +4,8 @@
 
 Polish before 1.0.0.
 
+- Fixed: your own addresses are suggested as recipients without a name, instead of one such as
+  "Microsoft Outlook" taken from a test mail.
 - Fixed: the app no longer closes when "Benachrichtigungen" or "Startseite" in the settings, or
   "Warum hier?", say the same thing twice.
 - Fixed: cut off text in buttons keeps the lower part of letters such as "g".

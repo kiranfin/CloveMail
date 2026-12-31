@@ -61,15 +61,19 @@ pub(crate) fn note(db: &Connection, folder: FolderId, mail: &Envelope) -> Result
 }
 
 impl MailStore {
-    /// Everyone known from the mails of all accounts, without the forgotten ones.
+    /// Everyone known from the mails of all accounts, without the forgotten ones. The user's
+    /// own addresses come without a name: what mails from oneself carry is often the name of a
+    /// program, such as the test mail of another mail client.
     ///
     /// # Errors
     ///
     /// If the database fails.
     pub fn contacts(&self) -> Result<Vec<Contact>> {
         let mut query = self.db.prepare(
-            "SELECT address, coalesce(max(nullif(name, '')), ''), sum(written),
-                 sum(received), max(last_seen)
+            "SELECT address,
+                 iif(address IN (SELECT address FROM accounts), '',
+                     coalesce(max(nullif(name, '')), '')),
+                 sum(written), sum(received), max(last_seen)
              FROM contacts GROUP BY address HAVING max(hidden) = 0",
         )?;
         let found = query.query_map([], |row| {
@@ -139,6 +143,20 @@ mod tests {
         assert_eq!((known[1].name.as_str(), known[1].last_seen), ("Max", 2));
         assert!(store.written_to("kim@Example.org").unwrap());
         assert!(!store.written_to("nobody@example.org").unwrap());
+    }
+
+    #[test]
+    fn an_own_address_takes_no_name_from_a_mail() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (_, folder) = inbox(&mut store);
+        let mut test_mail = envelope(1, "a");
+        test_mail.envelope.from = Mailbox::new("Microsoft Outlook", "Jo@Example.org");
+        save(&mut store, folder, &test_mail);
+
+        let known = store.contacts().unwrap();
+
+        assert_eq!((known[0].name.as_str(), known[0].received), ("", 1));
     }
 
     #[test]
