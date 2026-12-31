@@ -1,11 +1,15 @@
 //! Reading and changing the settings, and what follows from a change.
 
-use clove_core::{Appearance, LanguageChoice, Motion, Settings, Store};
+use clove_core::{
+    Appearance, Glance, LanguageChoice, Motion, Settings, Store, UndoWindow, mail::AccountId,
+    notify::Notifications,
+};
 use gpui_kit::{Context, Window};
 
 use super::{Shell, ToggleSidebar};
 use crate::{
     data::SETTINGS,
+    glancing,
     strings::{self, Spoken, Text},
     theme, window_place,
 };
@@ -26,8 +30,14 @@ pub(super) fn remember_window_on_close(window: &mut Window, cx: &mut Context<She
     let view = cx.entity().downgrade();
     window.on_window_should_close(cx, move |window, cx| {
         // The shell is gone when the window closes; then nothing is left to save.
-        let _ = view.update(cx, |this, cx| this.remember_window(window, cx));
-        true
+        view.update(cx, |this, cx| {
+            let may = this.may_quit(window, cx);
+            if may {
+                this.remember_window(window, cx);
+            }
+            may
+        })
+        .unwrap_or(true)
     });
 }
 
@@ -53,8 +63,13 @@ impl Shell {
     pub(super) fn follow_settings(&mut self, cx: &mut Context<Self>) {
         strings::speak(self.settings.language.language(self.system));
         cx.set_global(Spoken);
+        glancing::set(self.settings.glance, cx);
         theme::apply(self.settings.appearance, cx);
         cx.set_reduce_motion(self.settings.motion == Motion::Reduced);
+        self.inform_settings(cx);
+        let chosen = self.settings.notifications.clone();
+        self.notifier
+            .update(cx, |notifier, _| notifier.choose(chosen));
         cx.notify();
     }
 
@@ -71,8 +86,24 @@ impl Shell {
         self.change_settings(move |settings| settings.appearance = appearance, cx);
     }
 
+    pub(super) fn set_own_mood(&mut self, look: Appearance, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.own_mood = Some(look), cx);
+    }
+
     pub(super) fn set_language(&mut self, language: LanguageChoice, cx: &mut Context<Self>) {
         self.change_settings(move |settings| settings.language = language, cx);
+    }
+
+    pub(super) fn set_undo(&mut self, undo: UndoWindow, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.undo = undo, cx);
+    }
+
+    pub(super) fn set_notifications(&mut self, chosen: Notifications, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.notifications = chosen.clone(), cx);
+    }
+
+    pub(super) fn set_last_sender(&mut self, account: AccountId, cx: &mut Context<Self>) {
+        self.change_settings(move |settings| settings.last_sender = Some(account.0), cx);
     }
 
     pub(super) fn toggle_motion(&mut self, cx: &mut Context<Self>) {
@@ -87,7 +118,19 @@ impl Shell {
         );
     }
 
-    fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_glance(&mut self, cx: &mut Context<Self>) {
+        self.change_settings(
+            |settings| {
+                settings.glance = match settings.glance {
+                    Glance::Shown => Glance::Hidden,
+                    Glance::Hidden => Glance::Shown,
+                };
+            },
+            cx,
+        );
+    }
+
+    pub(super) fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         let place = window_place::of(window, cx);
         self.change_settings(move |settings| settings.window = Some(place), cx);
     }

@@ -1,13 +1,13 @@
 //! The main window: what it starts with, its side panel, its look and its language.
 
 use clove_app::theme::{self, Palette};
-use clove_core::{Accent, ColorScheme, Mood, UiLanguage};
+use clove_core::{Accent, ColorScheme, UiLanguage};
 use gpui_kit::TestAppContext;
 
 use crate::common::{App, World};
 
 /// Widths of the side panel, with names and folded to icons.
-const PANEL: f32 = 196.;
+const PANEL: f32 = 216.;
 const RAIL: f32 = 42.;
 
 fn background_of(app: &mut App<'_>) -> gpui_kit::Rgba {
@@ -48,28 +48,6 @@ fn the_side_panel_folds_by_button_and_key_and_stays_so(cx: &mut TestAppContext) 
 
     let mut next = world.start(cx);
     assert_eq!(next.width("sidebar"), RAIL, "the next start keeps it");
-}
-
-#[gpui_kit::test]
-fn a_mood_from_the_menu_is_applied_and_survives_a_restart(cx: &mut TestAppContext) {
-    let world = World::new();
-    let mut app = world.start(cx);
-
-    app.click("design");
-    // To the submenu of the moods, into it and to the second one. The menu sits at the right
-    // edge of the window, so its submenu opens to the left.
-    app.press("down");
-    app.press("left");
-    app.press("down");
-    app.press("enter");
-
-    let lakeside = Mood::Seeufer.appearance();
-    assert_eq!(app.settings().appearance, lakeside);
-    assert_eq!(world.saved_settings().appearance, lakeside);
-
-    let mut next = world.start(cx);
-    let expected = Palette::load(ColorScheme::Nebel, Accent::Petrol).bg;
-    assert_eq!(background_of(&mut next), expected);
 }
 
 #[gpui_kit::test]

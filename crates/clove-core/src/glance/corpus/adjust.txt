@@ -1,0 +1,501 @@
+Made up mails for 0.7.0, to adjust the rules with. Every person, company and address is invented.
+All were sent on Wednesday, 30 December 2026.
+
+MUSS:   words of a sentence that has to be shown, letter by letter as in the mail. One line for each.
+NICHT:  words of a sentence that must not be shown.
+NICHTS: no box at all, with the reason.
+LAGE:   what the app knows besides the text: newsletter, spam, forged, code, short.
+
+=== 31 Absage auf eine Bewerbung
+MUSS: für andere Bewerber entschieden
+Betreff: Ihre Bewerbung als Mediengestalterin
+Sehr geehrte Frau Lorenz,
+
+vielen Dank für das angenehme Gespräch am 14. Dezember und für die Zeit, die Sie sich genommen haben. Ihre Arbeitsproben haben im Team viel Zustimmung gefunden, besonders die Plakate für das Stadtfest.
+
+Nach reiflicher Überlegung haben wir uns dennoch für andere Bewerber entschieden, deren Schwerpunkt stärker im Bereich Film liegt. Bitte sehen Sie darin keine Wertung Ihrer Fähigkeiten.
+
+Ihre Unterlagen löschen wir nach sechs Monaten. Gern dürfen Sie sich wieder melden, sobald wir neue Stellen ausschreiben, das wird voraussichtlich im Sommer der Fall sein. Für Ihren weiteren Weg wünschen wir Ihnen alles Gute.
+
+Mit freundlichen Grüßen
+Studio Kranich
+
+=== 32 Interview invitation
+MUSS: on Tuesday, 12 January at 10:30
+MUSS: confirm by 6 January
+Betreff: Your application at Bluefern
+Dear Sam,
+
+thank you for applying for the position of support engineer. We read your cover letter with great interest, and the team liked your example of the printer that only failed on Mondays.
+
+We would like to invite you to an interview on Tuesday, 12 January at 10:30. It takes place by video and lasts about 45 minutes. You will meet Hanna, who leads the team, and one of your future colleagues.
+
+Please confirm by 6 January whether this time suits you. There is no need to prepare a presentation, we simply want to get to know you.
+
+Kind regards,
+Bluefern People Team
+
+=== 33 Abholbereit ohne Datum
+MUSS: Ihr Rezept liegt ab sofort
+MUSS: Bringen Sie dafür bitte Ihre Versichertenkarte mit
+Betreff: Nachricht aus der Praxis
+Guten Tag Herr Demir,
+
+wir haben Ihre Anfrage erhalten und mit Frau Dr. Voss besprochen. Die Werte der letzten Untersuchung sind in Ordnung, an der Dosierung ändert sich daher nichts.
+
+Ihr Rezept liegt ab sofort an der Anmeldung für Sie bereit. Bringen Sie dafür bitte Ihre Versichertenkarte mit, denn für das neue Quartal wurde sie noch nicht eingelesen. Wenn jemand anderes das Rezept holt, geben Sie der Person die Karte einfach mit.
+
+Unsere Praxis erreichen Sie werktags am besten am frühen Nachmittag, vormittags ist das Telefon meist besetzt. Wir danken für Ihr Verständnis.
+
+Freundliche Grüße
+Praxis am Markt
+
+=== 34 Zug fällt aus
+MUSS: fällt wegen Bauarbeiten aus
+MUSS: bis zum 17. Januar kostenlos stornieren
+Betreff: Änderung Ihrer Reise nach Leipzig
+Guten Tag,
+
+wir informieren Sie über eine Änderung an Ihrer gebuchten Reise. Der Zug 1847 von Hannover nach Leipzig am Freitag, den 15.01. um 9:36 Uhr fällt wegen Bauarbeiten aus.
+
+Ihre Fahrkarte gilt an diesem Tag für jeden anderen Zug auf derselben Strecke, eine neue Buchung ist nicht nötig. Die reservierten Plätze verfallen, das Geld dafür erhalten Sie von allein zurück. Möchten Sie gar nicht mehr fahren, können Sie die Fahrkarte bis zum 17. Januar kostenlos stornieren.
+
+Bitte beachten Sie, dass die anderen Züge an diesem Tag voraussichtlich stärker besetzt sind als sonst.
+
+Gute Reise wünscht
+Nordlinie Kundendienst
+
+=== 35 Mahnung
+MUSS: 62,40 EUR
+MUSS: bis spätestens 11.01.2027
+Betreff: Zahlungserinnerung zu Rechnung 88120
+Sehr geehrter Herr Falk,
+
+im Alltag geht manches unter, und vermutlich ist auch unsere Rechnung 88120 vom 24.11.2026 einfach liegen geblieben. Bis heute konnten wir jedenfalls keinen Eingang feststellen.
+
+Offen sind 57,40 EUR zuzüglich 5,00 EUR Mahnkosten, zusammen also 62,40 EUR. Bitte überweisen Sie den Betrag bis spätestens 11.01.2027 auf das unten genannte Konto. Danach müssten wir die Forderung an ein Inkassobüro abgeben, was für beide Seiten unerfreulich wäre.
+
+Falls sich Ihre Zahlung mit diesem Schreiben überschnitten hat, betrachten Sie es bitte als gegenstandslos.
+
+Mit freundlichen Grüßen
+Buchhaltung, Papierhaus Senn
+
+=== 36 Refund
+MUSS: We have refunded 74.90 GBP
+Betreff: Your return has arrived
+Hello Priyanka,
+
+good news from our warehouse: the walking boots you sent back arrived yesterday and passed the check. They were in perfect condition, thank you for packing them so carefully.
+
+We have refunded 74.90 GBP to the card you used for the order. Depending on your bank it can take three to five working days until the money shows up in your account. The delivery fee of the original order is not part of the refund, as described in our terms.
+
+Should you still be looking for a pair that fits, our fitting guide explains how to measure your feet at home in two minutes.
+
+All the best,
+Fellside Outdoor
+
+=== 37 Mieterhöhung
+MUSS: von 640 Euro auf 688 Euro
+MUSS: Ihre Zustimmung bis zum 28. Februar
+Betreff: Anpassung der Miete, Wohnung 3. OG links
+Sehr geehrte Frau Okafor,
+
+Sie wohnen nun seit über vier Jahren bei uns, und wir schätzen das ruhige und freundliche Miteinander im Haus sehr. Seit Ihrem Einzug ist die Miete unverändert geblieben.
+
+Zum 1. April 2027 möchten wir die Kaltmiete von 640 Euro auf 688 Euro anpassen. Sie liegt damit weiterhin unter dem Durchschnitt des örtlichen Mietspiegels, dessen Berechnung wir beigefügt haben. Die Vorauszahlung für die Nebenkosten bleibt gleich.
+
+Für die Änderung brauchen wir Ihre Zustimmung bis zum 28. Februar, gern auf dem beiliegenden Formular. Bei Fragen rufen Sie einfach an.
+
+Freundliche Grüße
+Hausverwaltung Petersen
+
+=== 38 Nebenkosten
+MUSS: Nachzahlung von 213,77 Euro
+MUSS: innerhalb von zwölf Monaten Einwände
+Betreff: Abrechnung der Nebenkosten 2025
+Guten Tag,
+
+anbei erhalten Sie die Abrechnung der Nebenkosten für das Jahr 2025. Die gesamten Kosten des Hauses betrugen 18.402,10 Euro, davon entfallen nach Fläche und Verbrauch 2.013,77 Euro auf Ihre Wohnung. Vorausgezahlt haben Sie 1.800,00 Euro.
+
+Daraus ergibt sich eine Nachzahlung von 213,77 Euro, die wir zusammen mit der Februarmiete einziehen. Der Anstieg geht vor allem auf die Heizkosten zurück, der Wasserverbrauch ist sogar gesunken.
+
+Die Belege können Sie nach Absprache in unserem Büro einsehen. Sie können innerhalb von zwölf Monaten Einwände gegen die Abrechnung erheben.
+
+Mit freundlichen Grüßen
+Hausverwaltung Petersen
+
+=== 39 Subscription gets more expensive
+LAGE: newsletter
+MUSS: from 9.99 to 12.99 euros per month
+MUSS: cancel at any time before 1 February
+Betreff: What is new at Tidestream in 2027
+Hi Jordan,
+
+what a year! You listened to 214 hours of music, and your favourite month was August. In January we are launching shared playlists, a sleep timer and more than forty new podcasts from all over the world.
+
+To keep paying artists fairly, the price of your plan changes on 1 February from 9.99 to 12.99 euros per month. You do not have to do anything to keep listening. If you would rather not continue, you can cancel at any time before 1 February in your account.
+
+Until then, why not try one of our winter playlists? Our editors have picked their favourites for long evenings.
+
+Yours,
+Tidestream
+
+=== 40 Newsletter ohne Vertragsänderung
+LAGE: newsletter
+NICHTS: advertising with days and prices
+Betreff: Jetzt wird es gemütlich: Winterdeals bis 70 %
+Liebe Leseratten,
+
+wenn es draußen früh dunkel wird, gibt es nichts Schöneres als ein gutes Buch. Nur bis Sonntag, den 03.01., sparen Sie bis zu 70 % auf ausgewählte Romane. Der Bestseller "Das stille Ufer" kostet statt 24 Euro nur noch 9,99 Euro.
+
+Bitte beachten Sie, dass der Vorrat begrenzt ist. Und für alle, die lieber hören: Am 9. Januar um 18 Uhr liest die Autorin live bei uns im Laden, der Eintritt kostet 8 Euro.
+
+Welches Buch hat Sie in diesem Jahr am meisten bewegt? Schreiben Sie uns, unter allen Einsendungen verlosen wir drei Gutscheine.
+
+Ihre Buchhandlung Wellenreiter
+
+=== 41 Neue Bedingungen, Schweigen gilt
+MUSS: ab dem 1. März 2027 2,50 Euro im Monat
+MUSS: können Sie bis zum 28. Februar widersprechen
+Betreff: Wir ändern unsere Bedingungen
+Guten Tag,
+
+wir überarbeiten unsere Allgemeinen Geschäftsbedingungen, damit sie kürzer und besser zu verstehen sind. Viele Stellen klingen jetzt einfacher, bedeuten aber dasselbe wie bisher. Eine Übersicht aller Änderungen liegt dieser Mail bei.
+
+Eine Änderung betrifft Ihr Girokonto direkt: Die Kontoführung war bislang kostenlos und kostet ab dem 1. März 2027 2,50 Euro im Monat, wenn weniger als 700 Euro eingehen.
+
+Sind Sie damit nicht einverstanden, können Sie bis zum 28. Februar widersprechen oder das Konto ohne Kosten kündigen. Hören wir nichts von Ihnen, gehen wir von Ihrer Zustimmung aus.
+
+Freundliche Grüße
+Ihre Hafenbank
+
+=== 42 Kurs fällt aus, Ersatz im nächsten Satz
+MUSS: kann der Töpferkurs am 9. Januar leider nicht stattfinden
+MUSS: Der Ersatztermin ist am Samstag, den 23. Januar
+Betreff: Töpferkurs für Anfänger
+Liebe Teilnehmerinnen und Teilnehmer,
+
+ich hoffe, ihr hattet ruhige Feiertage und habt euch schon auf den Ton gefreut. Leider habe ich keine gute Nachricht, denn unser Brennofen ist kurz vor Weihnachten ausgefallen und das Ersatzteil lässt auf sich warten.
+
+Darum kann der Töpferkurs am 9. Januar leider nicht stattfinden. Der Ersatztermin ist am Samstag, den 23. Januar, wie geplant von 10 bis 15 Uhr. Schürzen und Material sind da, etwas zu essen bringt sich jeder selbst mit.
+
+Wer dann nicht kann, bekommt die Gebühr zurück, eine kurze Mail reicht.
+
+Herzlich
+Wiebke
+
+=== 43 Prüfungsanmeldung
+MUSS: Die Anmeldung zu den Prüfungen ist vom 4. bis 18. Januar möglich
+MUSS: Eine spätere Anmeldung ist ausgeschlossen
+Betreff: Prüfungen im Wintersemester
+Liebe Studierende,
+
+das Semester biegt auf die Zielgerade ein, und wie jedes Jahr erreichen uns viele Fragen zu den Prüfungen. Die wichtigsten beantworten wir hier gesammelt, alles Weitere steht auf den Seiten des Prüfungsamts.
+
+Die Anmeldung zu den Prüfungen ist vom 4. bis 18. Januar möglich, und zwar nur über das Portal. Eine spätere Anmeldung ist ausgeschlossen, auch bei technischen Problemen am letzten Tag. Abmelden können Sie sich ohne Angabe von Gründen noch eine Woche vor der jeweiligen Prüfung.
+
+Die Räume werden Ende Januar bekannt gegeben. Wir wünschen Ihnen viel Erfolg beim Lernen.
+
+Ihr Prüfungsamt
+
+=== 44 Bestellung als Tabelle
+MUSS: Gesamtbetrag 131,85 EUR
+MUSS: Lieferung am Donnerstag, 07.01.2027
+NICHT: Menge
+Betreff: Bestellbestätigung 40-7719
+Hallo Frau Wirth,
+
+wir haben Ihre Bestellung erhalten und beginnen gleich mit dem Einpacken. Hier noch einmal alles auf einen Blick, bitte prüfen Sie kurz, ob es stimmt.
+
+Artikel
+
+Menge
+
+Preis
+
+Schreibtischlampe Nora, messing
+
+1
+
+89,00 EUR
+
+Leuchtmittel warmweiß, Doppelpack
+
+2
+
+37,90 EUR
+
+Versand
+
+4,95 EUR
+
+Gesamtbetrag 131,85 EUR
+
+Lieferung am Donnerstag, 07.01.2027
+
+Lieferadresse
+
+Annette Wirth, Am Sonnenhang 12, 34999 Musterhausen
+
+Bezahlt haben Sie bereits, zu tun ist also nichts mehr. Eine Rechnung liegt dem Paket bei. Sollte etwas nicht stimmen, melden Sie sich einfach mit Ihrer Bestellnummer bei uns, solange das Paket noch nicht unterwegs ist.
+
+Viele Grüße
+Lichtwerk Versand
+
+=== 45 Harte Zeilenumbrüche
+MUSS: bis zum 31.01.
+MUSS: Ohne die Bescheinigung müssen wir den vollen Beitrag
+Betreff: Bescheinigung fehlt noch
+Hallo Herr Nowak,
+
+bei der Durchsicht unserer Unterlagen ist uns aufgefallen, dass für
+das laufende Semester noch keine Bescheinigung über Ihr Studium
+vorliegt. Im letzten Jahr hatten Sie sie im Oktober geschickt, daher
+fragen wir lieber einmal nach.
+
+Bitte reichen Sie die Bescheinigung bis zum 31.01.
+bei uns ein, ein Foto oder Scan genügt vollkommen. Ohne die
+Bescheinigung müssen wir den vollen Beitrag von 34,50 Euro im
+Monat berechnen, und zwar rückwirkend ab Oktober.
+
+Falls Sie Ihr Studium inzwischen beendet haben, freuen wir uns über
+einen kurzen Hinweis, dann stellen wir alles Nötige um.
+
+Beste Grüße
+Mitgliederbetreuung, Kletterhalle Süd
+
+=== 46 Viele Abkürzungen
+MUSS: Hr. Dr. med. Brandt hat Sie für den 21.01. um 7:45 Uhr
+MUSS: ab 22 Uhr nichts mehr essen
+Betreff: Ihre Untersuchung am MVZ
+Guten Tag Fr. Peters,
+
+vielen Dank für Ihren Anruf vom 28.12. bzw. die Überweisung, die uns inzwischen vorliegt. Wie bei uns üblich, bekommen Sie alle Angaben noch einmal schriftlich, z. B. für Ihren Arbeitgeber.
+
+Hr. Dr. med. Brandt hat Sie für den 21.01. um 7:45 Uhr zur Magenspiegelung eingetragen, 2. OG, Zi. 214. Bitte am Abend vorher ab 22 Uhr nichts mehr essen, Wasser ist bis ca. 5 Uhr erlaubt. Medikamente, u. a. Blutverdünner, sprechen Sie bitte vorher mit Ihrer Hausärztin ab.
+
+Nach dem Eingriff dürfen Sie nicht selbst fahren. Der Aufenthalt dauert insg. etwa zwei Std., danach können Sie wieder nach Hause.
+
+Mit freundl. Grüßen
+Ihr MVZ-Team
+
+=== 47 Conversation, the old day is in the quote
+MUSS: Let us make it Friday, 22 January at 7 pm
+NICHT: Saturday the 16th
+Betreff: Re: Re: Dinner
+Hi both,
+
+sorry for the slow reply, the week between the years is always stranger than I expect, and half of my family has a cold by now. I finally had a look at the calendar together with Mia.
+
+The weekend you suggested does not work for us, we are at her parents' place until Sunday evening. Let us make it Friday, 22 January at 7 pm, at ours as usual. I will cook something with lentils, so if anyone has gone off them since last time, now is the moment to speak up.
+
+Could one of you bring a dessert? Something small is enough.
+
+See you soon,
+Theo
+
+On 28 Dec 2026, Karim wrote:
+> How about Saturday the 16th at our place?
+> Please tell me by tomorrow so I can plan.
+
+=== 48 Kleingedrucktes und Signatur
+MUSS: schicken Sie mir bitte bis Dienstag die unterschriebene Seite 4
+NICHT: Diese E-Mail enthält vertrauliche
+NICHT: Stammkapital
+Betreff: Vertrag Webseite
+Hallo Herr Akman,
+
+danke für das nette Telefonat, ich habe die drei Punkte gleich eingearbeitet. Die Bilder liefern Sie, den Text schreiben wir, und die Schulung machen wir nach dem Start in Ihrem Laden.
+
+Damit wir pünktlich anfangen, schicken Sie mir bitte bis Dienstag die unterschriebene Seite 4 zurück. Der Rest des Vertrags bleibt bei Ihnen. Ich habe das Team schon für die Woche danach eingeplant.
+
+Viele Grüße
+Svenja Pohl
+
+--
+Pohl und Partner GmbH, Stammkapital 25.000 Euro
+Geschäftsführung: S. Pohl, Amtsgericht Musterstadt HRB 0000
+
+Diese E-Mail enthält vertrauliche Informationen. Wenn Sie nicht der richtige Empfänger sind, informieren Sie bitte sofort den Absender und löschen Sie die Mail. Bitte denken Sie an die Umwelt, bevor Sie diese Mail drucken.
+
+=== 49 Nur geplaudert
+NICHTS: a personal letter without a request, a day to keep or a question that needs an answer
+Betreff: Grüße aus dem Schnee
+Hallo meine Liebe,
+
+wir sind gut angekommen, und du glaubst nicht, wie viel Schnee hier liegt. Die Hütte ist winzig, aber warm, und morgens kommt ein sehr dicker Kater vorbei und tut so, als gehöre ihm alles.
+
+Gestern sind wir den ganzen Tag gelaufen, erst durch den Wald und dann über die Hochebene. Paul ist zweimal bis zur Hüfte eingesunken und hat trotzdem weitererzählt, als wäre nichts. Abends gab es Kartoffelsuppe und ein Spiel, das keiner von uns verstanden hat.
+
+Ich denke oft an unsere Tour vor fünf Jahren zurück. Das war auch so ein Winter, nur mit schlechteren Schuhen.
+
+Fühl dich gedrückt
+Lotte
+
+=== 50 Automatic confirmation
+NICHTS: only polite requests, nothing to do
+Betreff: We have received your message
+Hello,
+
+thank you for getting in touch with Marlow Library Services. This is an automatic reply to let you know that your message has reached us. A member of our team will read it and get back to you as soon as possible.
+
+Please do not reply to this email, as this mailbox is not monitored. Please note that we receive many messages around the holidays, so an answer may take a little longer than usual. We appreciate your patience.
+
+In the meantime you may find an answer in our help section, where we have collected the most common questions about cards, loans and reading rooms.
+
+Kind regards,
+Marlow Library Services
+
+=== 51 Phishing mit gefälschtem Absender
+LAGE: forged
+NICHTS: a forged sender must not get this place
+Betreff: Ihr Konto wird eingeschränkt
+Sehr geehrter Kunde,
+
+bei einer Überprüfung haben wir ungewöhnliche Vorgänge auf Ihrem Konto festgestellt. Aus Gründen der Sicherheit wird Ihr Konto am 31.12. gesperrt, sofern Sie Ihre Daten nicht bestätigen.
+
+Bitte melden Sie sich bis heute 20 Uhr über den folgenden Knopf an und geben Sie Ihre Zugangsdaten vollständig ein. Andernfalls berechnen wir eine Gebühr von 49,99 Euro für die erneute Freischaltung. Dieser Vorgang dauert nur zwei Minuten und dient ausschließlich Ihrem Schutz.
+
+Jetzt bestätigen
+
+Wir bedauern die Unannehmlichkeiten und danken Ihnen für Ihre Mitarbeit bei der Bekämpfung von Betrug im Internet.
+
+Mit freundlichen Grüßen
+Ihre Sicherheitsabteilung
+
+=== 52 Code zum Anmelden
+LAGE: code
+NICHTS: it has its own line on the start page
+Betreff: Dein Code: 604 218
+Hallo,
+
+jemand möchte sich gerade in deinem Konto bei Fotokiste anmelden, vermutlich du selbst. Gib dafür den folgenden Code ein:
+
+604 218
+
+Der Code gilt bis 18:40 Uhr und kann nur einmal benutzt werden. Bitte gib ihn an niemanden weiter, auch nicht an Personen, die sich als Mitarbeiter von Fotokiste ausgeben. Wir fragen dich niemals am Telefon oder im Chat danach.
+
+Warst du das nicht? Dann hat jemand dein Passwort eingegeben. Ändere es in diesem Fall in den Einstellungen und melde dort alle anderen Geräte ab. Deine Bilder sind weiterhin sicher.
+
+Dein Team von Fotokiste
+
+=== 53 Customs
+MUSS: a customs charge of 23.18 EUR has to be paid
+MUSS: until 13 January, after that it goes back to the sender
+Betreff: Your parcel is waiting at customs
+Dear customer,
+
+a parcel from Japan is on its way to you and has reached our international hub. The contents were declared as "ceramic bowls", with a value of 96 EUR.
+
+Before we can deliver it, a customs charge of 23.18 EUR has to be paid. You can pay the driver in cash or by card, or do it beforehand at any of our branches. We keep the parcel until 13 January, after that it goes back to the sender. We never ask for payment by a link in a message.
+
+If the value is wrong, bring the invoice to the branch and our staff will correct it with you.
+
+Kind regards,
+Parcelway
+
+=== 54 Neue Karte
+MUSS: Ihre bisherige Karte funktioniert ab dem 1. Februar nicht mehr
+MUSS: Teilen Sie die neue Nummer
+Betreff: Ihre neue Karte kommt
+Guten Tag Frau Marin,
+
+Ihre Bankkarte läuft bald ab. Darum haben wir Ihnen eine neue bestellt, sie kommt in den nächsten zwei Wochen mit der Post. Die Geheimzahl bleibt dieselbe, Sie müssen sich also nichts Neues merken.
+
+Ihre bisherige Karte funktioniert ab dem 1. Februar nicht mehr, auch nicht im Ausland. Zerschneiden Sie sie dann am besten durch den Chip. Teilen Sie die neue Nummer allen Anbietern mit, bei denen Sie mit der Karte bezahlen, sonst schlagen die Abbuchungen fehl.
+
+Kommt bis zum 20. Januar nichts bei Ihnen an, rufen Sie uns an, dann sperren wir die Karte vorsorglich.
+
+Herzliche Grüße
+Ihre Hafenbank
+
+=== 55 Not cancelled after all
+MUSS: the workshop is not cancelled
+MUSS: moves from room 2 to the canteen
+Betreff: Workshop on Thursday week
+Hello everyone,
+
+there seems to be a rumour going round, so let me clear it up before the new year starts with confusion. Contrary to what the calendar said for about an hour this morning, the workshop is not cancelled. I pressed the wrong button and I am sorry for the extra mail you got.
+
+It still takes place on 14 January at 9:00. The only thing that changes is the place: it moves from room 2 to the canteen, because we are now more than thirty people. Lunch is included, and laptops are not needed.
+
+I am looking forward to seeing you all.
+
+Best,
+Ruth
+
+=== 56 Viele Beträge, einer zählt
+MUSS: Zu zahlen sind 418,20 Euro
+MUSS: am 15. Januar von Ihrem Konto ab
+Betreff: Ihre Autoversicherung 2027
+Guten Tag Herr Weidmann,
+
+hier kommt Ihre Beitragsrechnung für das neue Jahr. Weil Sie unfallfrei gefahren sind, steigen Sie in Klasse 14 auf und sparen gegenüber dem Vorjahr 31,60 Euro.
+
+Der Beitrag für die Haftpflicht beträgt 262,10 Euro, für die Teilkasko 119,30 Euro und für den Schutzbrief 9,90 Euro. Dazu kommen 26,90 Euro, weil Sie einen weiteren Fahrer eingetragen haben. Zu zahlen sind 418,20 Euro für das ganze Jahr.
+
+Wir buchen den Betrag am 15. Januar von Ihrem Konto ab. Die grüne Karte finden Sie im Anhang, eine gedruckte Fassung ist nicht mehr nötig.
+
+Gute Fahrt wünscht
+Ihre Elbtal Versicherung
+
+=== 57 Deutsch und Englisch gemischt
+MUSS: Der Go-live verschiebt sich vom 11. auf den 25. Januar
+MUSS: Kannst du bis Freitag das Update für die Stakeholder
+Betreff: Kurzes Update Projekt Falcon
+Hi Ayse,
+
+quick heads-up vor dem langen Wochenende, damit du nicht erst im Meeting davon hörst. Das Team hat super Arbeit gemacht, aber die Performance-Tests sind noch nicht da, wo sie sein sollten, und der Kunde hat noch zwei Change Requests nachgeschoben.
+
+Der Go-live verschiebt sich vom 11. auf den 25. Januar, das ist mit dem Management schon aligned. Das Budget bleibt, wie es ist. Kannst du bis Freitag das Update für die Stakeholder vorbereiten? Two or three slides are enough, bitte ohne Details zu den Tests.
+
+Danke dir und guten Rutsch
+Ben
+
+=== 58 Aufgaben als Liste
+MUSS: Du: Verstärker und zwei Mikrofone mitbringen
+MUSS: Treffpunkt ist um 16:30 Uhr am Hintereingang
+Betreff: Aufteilung für den Auftritt am 16. Januar
+Hallo ihr drei,
+
+damit am Samstag nicht wieder alle Notenständer haben und keiner ein Kabel, hier die Aufteilung. Ich habe versucht, es gerecht zu machen, Beschwerden bitte direkt an den Schlagzeuger.
+
+- Rico: Schlagzeug, Teppich, Werkzeug
+- Du: Verstärker und zwei Mikrofone mitbringen
+- Samira: Noten für alle ausdrucken
+- Ich: Auto, Verlängerungskabel, Plakate
+
+Treffpunkt ist um 16:30 Uhr am Hintereingang, der Schlüssel liegt beim Hausmeister. Gespielt wird ab 20 Uhr, zwei Blöcke von je vierzig Minuten. Danach gibt es etwas zu essen, und wer mag, bleibt noch zum Tanzen.
+
+Bis dann
+Hauke
+
+=== 59 Kita geschlossen
+MUSS: bleibt die Kita am 7. und 8. Januar geschlossen
+MUSS: Bitte tragen Sie sich bis Montag in die Liste ein
+Betreff: Informationen für Januar
+Liebe Eltern,
+
+wir wünschen Ihnen und Ihren Kindern ein gesundes neues Jahr. Die Sternsinger haben sich angekündigt, und im Garten steht jetzt endlich das neue Klettergerüst, das wir im Januar gemeinsam einweihen.
+
+Wegen einer Fortbildung des gesamten Teams bleibt die Kita am 7. und 8. Januar geschlossen. Für Eltern, die keine andere Lösung finden, gibt es eine kleine Notgruppe in der Kita Regenbogen. Bitte tragen Sie sich bis Montag in die Liste ein, wenn Sie einen Platz brauchen.
+
+Denken Sie bei dem Wetter auch an Matschhosen und Wechselsachen, am besten mit Namen.
+
+Herzliche Grüße
+Ihr Team der Kita Spatzennest
+
+=== 60 Product recall
+MUSS: Please stop using the kettle immediately
+MUSS: full refund of 39.95 EUR
+Betreff: Important safety notice about your kettle
+Dear customer,
+
+our records show that you bought the kettle "Cove 1.7" from us in October or November. During a routine test we found that the handle can come loose in units from two production weeks. So far nobody has been hurt, and we want to keep it that way.
+
+Please stop using the kettle immediately, even if it looks fine. You can return it to any of our shops without a receipt and get a full refund of 39.95 EUR, or a different model of the same value.
+
+Our service team is happy to help if you are not sure which model you own. The name is printed on the bottom.
+
+We apologise for the trouble.
+Homestead Kitchen

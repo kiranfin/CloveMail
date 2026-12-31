@@ -2,8 +2,6 @@
 
 use super::Text;
 
-/// Heading of the start page once there is an address.
-pub const INBOXES: Text = Text::new("Posteingänge", "Inboxes");
 /// State of an address.
 pub const WAITING: Text = Text::new("wartet", "waiting");
 /// State of an address.

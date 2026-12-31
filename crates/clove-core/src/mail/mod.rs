@@ -4,25 +4,43 @@
 
 mod account;
 mod address;
+mod checks;
 mod clean;
 mod draft;
+mod emptying;
+mod file_kind;
 mod file_name;
 mod file_size;
+mod folder_edit;
+mod folder_name;
+mod folder_tree;
 mod folders;
 mod message;
 mod preset;
+mod send_settings;
 
 pub use account::{
-    Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, Tls,
+    Account, AccountError, AccountId, AccountSettings, AddressColor, AddressSymbol, Server, SignIn,
+    Tls,
 };
 pub use address::{AddressError, EmailAddress, Mailbox};
+pub use checks::Checks;
 pub use clean::{clean_name, clean_subject, preview};
 pub use draft::{AccountDraft, DraftError};
+pub use emptying::{EmptyEvery, EveryUnit};
+pub use file_kind::{media_type_of, opens_safely};
 pub use file_name::safe_file_name;
 pub use file_size::file_size;
-pub use folders::{ServerFolder, SpecialUse, folder_for, new_folder_name};
+pub use folder_edit::{
+    FolderNameError, KnownFolder, matching_folders, new_folder_path, renamed_folder_path,
+};
+pub use folder_name::{decode_folder_name, encode_folder_name};
+pub use folder_tree::{FolderRow, TreeFolder, folder_rows};
+pub(crate) use folders::usual_folder_names;
+pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
-    MessageKey, inbox_order,
+    MessageKey, ReplyHeaders, inbox_order,
 };
-pub use preset::{Preset, Provider, preset_for};
+pub use preset::{Preset, Provider, microsoft_servers, preset_for, sending_server};
+pub use send_settings::{SendSettings, SendWay, parse_aliases};

@@ -3,10 +3,10 @@
 use gpui_kit::{
     App, ClickEvent, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    Styled as _, Window, base::Button, base::TestSupportExt as _, prelude::FluentBuilder as _, px,
 };
 
-use super::{icon, icon::hint};
+use super::{cut_line, icon, icon::hint};
 use crate::theme::{self, Palette};
 
 /// How much a button draws the eye.
@@ -67,6 +67,11 @@ impl ActionButton {
             focus: None,
             on_click: None,
         }
+    }
+
+    /// What it says.
+    pub(super) fn label(&self) -> SharedString {
+        self.label.clone()
     }
 
     /// For an action whose sign says something that its words should not have to.
@@ -181,7 +186,8 @@ impl RenderOnce for ActionButton {
             })
             .map(|this| {
                 if self.shrinking {
-                    this.child(div().min_w_0().truncate().child(self.label))
+                    let label = cut_line().id("cut-line").test_support();
+                    this.child(label.child(self.label))
                 } else {
                     this.child(self.label)
                 }

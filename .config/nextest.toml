@@ -1,0 +1,8 @@
+# The Windows Credential Manager loses writes that happen at the same time. The app takes a lock
+# for that (`vault.rs`), but every test here is a process of its own.
+[test-groups]
+credential-manager = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "package(clove-sync) & (test(/^oauth::/) | test(/^vault::/))"
+test-group = "credential-manager"

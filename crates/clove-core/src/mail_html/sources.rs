@@ -2,27 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Block, Document, PictureSource};
-
-fn collect(blocks: &[Block], found: &mut BTreeSet<String>) {
-    for block in blocks {
-        match block {
-            Block::List { items, .. } => items.iter().for_each(|item| collect(item, found)),
-            Block::Quote(blocks) => collect(blocks, found),
-            Block::Table(rows) => {
-                let cells = rows.iter().flatten();
-                cells.for_each(|cell| collect(&cell.blocks, found));
-            }
-            Block::Frame(cell) => collect(&cell.blocks, found),
-            Block::Picture(picture) => {
-                if let PictureSource::Remote(address) = &picture.source {
-                    found.insert(address.clone());
-                }
-            }
-            Block::Text(_) | Block::Button(_) | Block::Rule => {}
-        }
-    }
-}
+use super::{Block, Document, PictureSource, visit};
 
 impl Document {
     /// The addresses of the pictures on servers, each once. Asking for one of them is for
@@ -30,7 +10,13 @@ impl Document {
     #[must_use]
     pub fn remote_sources(&self) -> Vec<String> {
         let mut found = BTreeSet::new();
-        collect(&self.blocks, &mut found);
+        visit::each(&self.blocks, &mut |block| {
+            if let Block::Picture(picture) = block
+                && let PictureSource::Remote(address) = &picture.source
+            {
+                found.insert(address.clone());
+            }
+        });
         found.into_iter().collect()
     }
 }

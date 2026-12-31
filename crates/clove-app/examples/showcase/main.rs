@@ -6,7 +6,9 @@ mod forms;
 mod lists;
 mod looks;
 mod messages;
+mod motion;
 mod switches;
+mod writing;
 
 use clove_app::{
     app, assets,
@@ -28,6 +30,7 @@ enum Page {
     Lists,
     Messages,
     Looks,
+    Motion,
 }
 
 struct Showcase {
@@ -37,6 +40,9 @@ struct Showcase {
     forms: forms::State,
     lists: lists::State,
     messages: messages::State,
+    writing: writing::State,
+    /// How often the motion was played.
+    round: u64,
 }
 
 /// A text of the showcase itself, in the spoken language.
@@ -96,6 +102,8 @@ impl Showcase {
             forms: forms::State::new(window, cx),
             lists: lists::State::new(cx),
             messages: messages::State::new(cx),
+            writing: writing::State::new(window, cx),
+            round: 0,
             settings,
         }
     }
@@ -114,6 +122,7 @@ impl Showcase {
             Page::Lists => self.lists_page(cx),
             Page::Messages => messages::page(cx),
             Page::Looks => looks::page(cx),
+            Page::Motion => self.motion_page(window, cx),
         }
     }
 }

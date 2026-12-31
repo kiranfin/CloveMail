@@ -34,9 +34,21 @@ pub enum ConnectError {
     /// Wrong user name or password, or IMAP is switched off for the account.
     #[error("the login was rejected")]
     Rejected,
+    /// The login through the browser is not valid any more. Only a new one helps.
+    #[error("the login through the browser has expired")]
+    Expired,
     /// The line broke off.
     #[error("the connection was lost")]
     Lost,
+}
+
+impl ConnectError {
+    /// Trying again cannot help, the user has to do something about the login first. A wrong
+    /// proof that is tried again and again can lock the account.
+    #[must_use]
+    pub fn needs_user(self) -> bool {
+        matches!(self, Self::Rejected | Self::Expired)
+    }
 }
 
 /// Why the inbox of an account is not up to date.
@@ -54,6 +66,9 @@ pub enum SyncError {
     /// What was asked for is not on the server any more.
     #[error("the mail is not on the server")]
     Gone,
+    /// The draft cannot be written as a mail, for example because of the sender address.
+    #[error("the draft cannot be written as a mail")]
+    Unwritable,
 }
 
 impl From<StoreError> for SyncError {

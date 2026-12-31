@@ -4,7 +4,10 @@
 use gpui_kit::{
     App, Entity, Window,
     base::input::{Copy, Cut, InputContextMenuCapabilities, Paste, SelectAll},
-    component::{input::InputState, native_menu::NativeMenu},
+    component::{
+        input::{InputState, TextareaState},
+        native_menu::NativeMenu,
+    },
 };
 
 use crate::strings;
@@ -12,6 +15,14 @@ use crate::strings;
 /// The menu of a single line field.
 pub(super) fn field_menu(
     state: &Entity<InputState>,
+) -> impl Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu + 'static {
+    let state = state.clone();
+    move |menu, _, cx| entries(menu, state.read(cx).context_menu_capabilities())
+}
+
+/// The same menu for a field of many lines.
+pub(super) fn area_menu(
+    state: &Entity<TextareaState>,
 ) -> impl Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu + 'static {
     let state = state.clone();
     move |menu, _, cx| entries(menu, state.read(cx).context_menu_capabilities())

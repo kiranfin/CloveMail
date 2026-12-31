@@ -6,6 +6,7 @@ use gpui_kit::{
     div, prelude::FluentBuilder as _, px,
 };
 
+use super::cut_line;
 use super::{
     shown::shown,
     tick_box::{Tick, tick_box},
@@ -102,7 +103,7 @@ impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let mark = tick_box(Tick::of(self.checked), false, cx);
-        let title = div().truncate().child(self.title.clone());
+        let title = cut_line().child(self.title.clone());
         let columns = self.shape == Shape::Columns;
         let title = if columns {
             title.w(px(TITLE_COLUMN)).flex_shrink_0()
@@ -110,7 +111,7 @@ impl RenderOnce for CheckRow {
             title
         };
         let detail = self.detail.map(|detail| {
-            let detail = div().truncate().text_color(c.muted).child(detail);
+            let detail = cut_line().text_color(c.muted).child(detail);
             detail.min_w_0()
         });
         let text = div().flex_1().min_w_0().flex().gap(px(8.));

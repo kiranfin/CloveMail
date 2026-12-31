@@ -1,0 +1,368 @@
+Made up mails for 0.8.0, with other wording than the sets before, to adjust the rules with.
+Every person, company and address is invented. All were sent on Wednesday, 30 December 2026.
+The marks are those of adjust.txt.
+
+=== 61 Unterricht entfällt
+MUSS: entfällt am Freitag, den 8. Januar
+MUSS: Geben Sie Ihrem Kind bitte bis Donnerstag
+Liebe Eltern der Klasse 4b,
+
+zum Start ins neue Jahr gibt es eine kurze Information aus der Schule. Wegen einer Fortbildung des Kollegiums entfällt am Freitag, den 8. Januar der gesamte Unterricht. Eine Betreuung bieten wir von acht bis zwölf Uhr an.
+
+Geben Sie Ihrem Kind bitte bis Donnerstag den Zettel mit, falls es die Betreuung braucht. Die Turnsachen können bis zur nächsten Woche in der Schule bleiben, die Halle wird gerade gestrichen.
+
+Mit besten Grüßen
+Frau Ahrens
+
+=== 62 Wasser wird abgestellt
+MUSS: wird das Wasser abgestellt
+Sehr geehrte Mieterinnen und Mieter,
+
+im Keller unseres Hauses muss ein altes Ventil ersetzt werden, das in den letzten Wochen mehrfach getropft hat. Die Firma Hollmann hat uns dafür kurzfristig einen Termin gegeben.
+
+Am Dienstag, den 5. Januar wird das Wasser abgestellt, und zwar von 8 bis etwa 13 Uhr. Füllen Sie sich vorher am besten eine Kanne ab. Die Heizung läuft in dieser Zeit ganz normal weiter, nur das warme Wasser braucht danach eine Weile.
+
+Freundliche Grüße
+Hausverwaltung Brehm
+
+=== 63 Paket verspätet
+MUSS: dauert leider länger
+MUSS: voraussichtlich erst am 14. Januar
+NICHT: Vielen Dank für Ihre Bestellung
+Guten Tag Frau Yilmaz,
+
+Vielen Dank für Ihre Bestellung bei uns, wir haben uns sehr darüber gefreut und packen jedes Teil mit Sorgfalt ein. Bei dem Schreibtisch dauert leider länger, was wir angekündigt hatten.
+
+Der Hersteller hat Lieferschwierigkeiten, sodass er voraussichtlich erst am 14. Januar bei Ihnen ankommt. Die Schubladen und der Stuhl sind bereits unterwegs. Sie müssen nichts weiter tun, wir melden uns, sobald die Spedition den Tisch übernommen hat.
+
+Herzliche Grüße
+Möbelhaus Ostwind
+
+=== 64 Domain läuft ab
+MUSS: läuft am 19. Januar 2027 ab
+MUSS: verlängern Sie
+Guten Tag,
+
+diese Nachricht betrifft Ihre Adresse im Netz, die Sie vor zwei Jahren bei uns eingerichtet haben. Die Domain garten-lenz.example läuft am 19. Januar 2027 ab.
+
+Damit Ihre Seite und Ihre Postfächer erreichbar bleiben, verlängern Sie den Vertrag in Ihrem Kundenkonto. Ohne Verlängerung schalten wir die Domain ab, und nach dreißig Tagen kann sie von anderen registriert werden. Ihre gespeicherten Dateien bleiben davon zunächst unberührt und lassen sich weiterhin herunterladen.
+
+Ihr Team von Nordnetz
+
+=== 65 Rechnung fällig
+MUSS: 89,00 Euro ist am 10. Januar fällig
+Hallo Herr Weidner,
+
+im Anhang finden Sie die Rechnung für die Wartung Ihrer Therme, die unser Monteur im Dezember durchgeführt hat. Alle Werte lagen im grünen Bereich, die Dichtung am Zulauf haben wir gleich mit erneuert.
+
+Der Betrag von 89,00 Euro ist am 10. Januar fällig. Als Verwendungszweck reicht die Rechnungsnummer. Die nächste Wartung wäre in etwa einem Jahr sinnvoll, wir erinnern Sie rechtzeitig daran, sodass Sie selbst nichts im Kopf behalten müssen.
+
+Viele Grüße
+Heiztechnik Sommer
+
+=== 66 Unterlagen einreichen
+MUSS: reichen Sie die Nachweise bis zum 31. Januar ein
+Sehr geehrte Frau Peters,
+
+Ihr Antrag auf den Zuschuss ist bei uns eingegangen und wurde unter dem Zeichen Z 4471 angelegt. Eine erste Durchsicht hat ergeben, dass die Angaben zum Einkommen noch nicht belegt sind.
+
+Bitte reichen Sie die Nachweise bis zum 31. Januar ein, am besten die letzten drei Abrechnungen. Liegen sie uns bis dahin nicht vor, müssen wir den Antrag ablehnen. Eine Zusendung per Post genügt, persönlich vorbeikommen brauchen Sie nicht.
+
+Mit freundlichen Grüßen
+Amt für Wohnen
+
+=== 67 Einladung eines Freundes
+MUSS: Hast du Lust
+MUSS: Sag mir bis Montag
+Hey Mira,
+
+ich hoffe, du hast die Feiertage gut überstanden und nicht allzu viele Plätzchen allein essen müssen. Bei uns war es laut und schön, mein Neffe hat ununterbrochen Trompete geübt.
+
+Hast du Lust, am 16. Januar mit uns zum Eislaufen an den See zu fahren? Wir wollen gegen zwei los. Sag mir bis Montag, ob du dabei bist, dann reserviere ich die Schlittschuhe. Meine Schwester kommt wahrscheinlich auch mit.
+
+Liebe Grüße
+Tom
+
+=== 68 Delivery delayed
+MUSS: has been delayed
+MUSS: now expect it on 12 January
+Dear Alex,
+
+thank you for your patience with your order of the two bookshelves and the reading lamp. We know you were hoping to have everything in place before the new year started.
+
+Unfortunately the shipment has been delayed at the port. We now expect it on 12 January between nine and five. The lamp was sent separately and should already be with you. There is nothing you need to do, the driver will ring the bell and carry the boxes to your door.
+
+Kind regards,
+Harbour Home
+
+=== 69 Password expires
+MUSS: will expire on 4 January
+MUSS: change it before then
+Hello,
+
+this is a message from the IT team about your university account. As part of our yearly routine, every password has to be renewed after twelve months, and yours was last set in January of this year.
+
+Your password will expire on 4 January. Please change it before then in the account portal, otherwise you lose access to mail and the course platform until the help desk has reset it. We will never ask you to send your password by mail.
+
+Regards,
+IT Service Desk
+
+=== 70 Meeting moved
+MUSS: pushed back to Thursday
+MUSS: send me your slides by Tuesday
+Hi team,
+
+I hope everyone had a restful break and is slowly getting back into the swing of things. The quarterly numbers look better than we feared, so thank you all for the push in December.
+
+One thing for next week: the planning meeting has been pushed back to Thursday at 11, because the big room is being repainted. Could you send me your slides by Tuesday so I can put them into one deck? Coffee is on me.
+
+Cheers,
+Noor
+
+=== 71 Library overdue
+MUSS: are due on 7 January
+Dear reader,
+
+our records show that you still have three items from the city library at home: a travel guide to Portugal, a cookery book and one audio play for children.
+
+All three are due on 7 January. You can renew them once online, unless somebody else has reserved them in the meantime. After the due date we charge 50 cents per item and week. The return box next to the entrance is open around the clock, also on public holidays.
+
+Your City Library
+
+=== 72 Flight cancelled
+MUSS: has been cancelled
+MUSS: rebooked you on
+Dear passenger,
+
+we are writing about your journey to Dublin on 9 January. We are sorry to tell you that your morning flight SK 214 has been cancelled because of a strike announced by ground staff.
+
+We have rebooked you on the flight at 17:45 on the same day. If that does not work for you, you may choose another date free of charge or ask for a full refund. Your seat and baggage options move with you automatically, so there is no need to book them again.
+
+With apologies,
+Skerry Air
+
+=== 73 Praxis verlegt Termin
+MUSS: nicht wie geplant
+MUSS: am 20. Januar um 9 Uhr
+Guten Tag Frau Novak,
+
+wir melden uns wegen Ihres Kontrolltermins am 13. Januar. Leider ist Dr. Amsel in dieser Woche erkrankt und wird nach aktuellem Stand länger ausfallen.
+
+Ihr Termin kann deshalb nicht wie geplant stattfinden. Wir haben Ihnen ersatzweise am 20. Januar um 9 Uhr einen Platz freigehalten. Passt Ihnen das nicht, rufen Sie uns bitte an. Ihre Unterlagen liegen vollständig vor, Sie brauchen diesmal nichts mitzubringen.
+
+Freundliche Grüße
+Praxis Dr. Amsel
+
+=== 74 Bank ändert Entgelte
+LAGE: newsletter
+MUSS: 4,90 Euro im Monat
+MUSS: widersprechen
+Guten Tag,
+
+mit diesem Schreiben informieren wir alle Kundinnen und Kunden über Neuerungen ab dem Frühjahr. Unsere App hat eine neue Übersicht bekommen, und Überweisungen lassen sich jetzt auch per Foto ausfüllen.
+
+Ab dem 1. April 2027 kostet Ihr Konto 4,90 Euro im Monat statt wie bisher 2,90 Euro. Sind Sie damit nicht einverstanden, können Sie bis zum 31. März widersprechen oder das Konto kostenfrei auflösen. Melden Sie sich nicht, gilt Ihre Zustimmung als erteilt.
+
+Ihre Stadtbank
+
+=== 75 Newsletter ohne Vertrag
+LAGE: newsletter
+NICHTS: advertising only
+Hallo Gartenfreunde,
+
+auch im Winter gibt es im Beet einiges zu entdecken. In dieser Ausgabe zeigen wir, welche Stauden jetzt Schutz brauchen und wie Vögel gut durch den Frost kommen.
+
+Bis 6. Januar gibt es auf Futterhäuser 20 Prozent Rabatt, das große Modell kostet dann nur 23,99 Euro. Kommen Sie vorbei und bringen Sie Ihre Fragen mit. Am Samstag, den 9. Januar, zeigt unser Gärtner, wie man Obstbäume schneidet. Wir freuen uns auf Sie!
+
+Ihre Gärtnerei Flor
+
+=== 76 Plauderei ohne Anliegen
+NICHTS: only news, nothing to do
+Lieber Onkel Ben,
+
+die Fotos vom Schnee bei euch sind wunderschön, hier hat es nur geregnet. Wir haben die Tage sehr ruhig verbracht, viel gelesen und abends das alte Puzzle mit dem Leuchtturm fertig gemacht, bei dem seit Jahren angeblich ein Teil fehlte.
+
+Es war doch da, es lag in der Schublade mit den Kerzen. Die Kleine läuft inzwischen ganz sicher und räumt mit großer Freude alle Schränke aus. Der Hund findet das weniger lustig.
+
+Alles Liebe
+Jule
+
+=== 77 Verein Beitrag
+MUSS: Jahresbeitrag von 72 Euro
+MUSS: am 15. Januar von Ihrem Konto
+Liebes Mitglied,
+
+ein ereignisreiches Jahr liegt hinter unserem Ruderverein: zwei neue Boote, ein saniertes Steggeländer und so viele Anfängerkurse wie noch nie. Allen, die mit angepackt haben, gilt unser Respekt.
+
+Den Jahresbeitrag von 72 Euro ziehen wir am 15. Januar von Ihrem Konto ein. Hat sich Ihre Bankverbindung geändert, teilen Sie uns das bitte vorher mit. Die Mitgliederversammlung findet im März statt, die Einladung folgt gesondert.
+
+Sportliche Grüße
+Der Vorstand
+
+=== 78 Kita schließt früher
+MUSS: schließt die Kita bereits um 14 Uhr
+MUSS: holen Sie Ihr Kind
+Liebe Familien,
+
+der Winter hat auch bei uns Einzug gehalten, und die Kinder haben den ersten Schneemann im Garten gebaut. Bitte denkt weiterhin an Matschhosen und eine zweite Garnitur Handschuhe.
+
+Am Freitag, den 15. Januar, schließt die Kita bereits um 14 Uhr, weil die Heizung gewartet wird. Bitte holen Sie Ihr Kind an diesem Tag rechtzeitig ab. Eine Notgruppe können wir diesmal nicht einrichten.
+
+Herzlich
+das Team der Kita Sonnenhof
+
+=== 79 Versicherung Zählerstand
+MUSS: Teilen Sie uns Ihren Kilometerstand
+Sehr geehrter Herr Aydin,
+
+zum Jahreswechsel prüfen wir bei allen Verträgen, ob die Angaben noch zu Ihrer Situation passen. So zahlen Sie weder zu viel noch fehlt Ihnen im Ernstfall der Schutz.
+
+Teilen Sie uns Ihren Kilometerstand bis zum 22. Januar mit, das geht über den Link in Ihrem Kundenkonto in einer Minute. Ohne Angabe schätzen wir die Fahrleistung, was Ihren Beitrag erhöhen kann. An Ihrem Versicherungsschutz selbst ändert sich nichts.
+
+Freundliche Grüße
+Falkenberg Versicherung
+
+=== 80 Job offer
+MUSS: pleased to offer you
+MUSS: return the signed contract by 15 January
+Dear Ms Hart,
+
+it was a pleasure to meet you last week, and everyone who spoke with you came away impressed by your calm way of explaining difficult things.
+
+We are pleased to offer you the position of project coordinator, starting on 1 March. You will find the contract attached. Please return the signed contract by 15 January. If anything in it is unclear, give me a ring and we will go through it together.
+
+Warm regards,
+Ines Calder
+
+=== 81 Stromabschlag
+MUSS: Ihr neuer Abschlag beträgt 96 Euro
+Guten Tag Frau Berger,
+
+wir haben Ihren Verbrauch für das vergangene Jahr abgerechnet. Sie haben etwas weniger Strom genutzt als im Jahr davor, was sich auch auf der Rechnung bemerkbar macht.
+
+Ihr neuer Abschlag beträgt 96 Euro und gilt ab Februar. Das Guthaben von 41,20 Euro überweisen wir Ihnen in den nächsten Tagen. Die ausführliche Aufstellung finden Sie in Ihrem Kundenportal unter dem Punkt Rechnungen, dort liegt auch der Vergleich mit anderen Haushalten.
+
+Viele Grüße
+Stadtwerke Auental
+
+=== 82 Sperrung
+MUSS: ist die Brückenstraße voll gesperrt
+Liebe Anwohnerinnen und Anwohner,
+
+die Gemeinde erneuert in diesem Winter die Leitungen im nördlichen Ortsteil. Die Arbeiten liegen bisher gut im Plan, wofür wir auch Ihrer Geduld viel verdanken.
+
+Vom 11. bis zum 22. Januar ist die Brückenstraße voll gesperrt. Parken Sie in dieser Zeit bitte am Festplatz. Die Müllabfuhr holt die Tonnen wie gewohnt ab, wenn Sie diese an die Ecke zur Schulgasse stellen.
+
+Fragen zum Ablauf beantworten wir gern am Telefon.
+
+Ihr Bauamt
+
+=== 83 Frage der Chefin
+MUSS: Schaffst du die Übersicht bis Freitag
+Hallo Jonas,
+
+ich sitze gerade an der Planung für das erste Quartal und merke, dass mir noch ein Stück fehlt. Die Zahlen aus dem Vertrieb habe ich inzwischen, sie sehen ordentlich aus.
+
+Schaffst du die Übersicht bis Freitag? Eine Seite reicht völlig, mir geht es nur darum, welche Projekte wie viele Tage brauchen. Wenn etwas unklar ist, komm einfach kurz vorbei, ich bin fast die ganze Woche im Büro.
+
+Gruß
+Kerstin
+
+=== 84 Appointment reminder
+MUSS: on Monday, 11 January at 8:15
+MUSS: do not eat
+Dear Mr Okoro,
+
+this is a friendly reminder about your visit to our clinic. We look forward to seeing you and have set aside enough time to talk through any questions.
+
+Your blood test is on Monday, 11 January at 8:15. Please do not eat or drink anything except water for ten hours beforehand. Bring your insurance card and a list of the medicines you take. The car park behind the building is free for patients.
+
+Kind regards,
+Riverside Clinic
+
+=== 85 Kontosperre Verein
+MUSS: konnten wir nicht einziehen
+MUSS: überweisen Sie
+Hallo Herr Sommer,
+
+schön, dass Sie seit nunmehr drei Jahren in unserem Chor mitsingen, die Proben im Dezember waren ein besonderes Erlebnis und das Konzert war bis auf den letzten Platz besetzt.
+
+Leider konnten wir nicht einziehen, was an Beitrag offen war, denn Ihre Bank hat die Lastschrift zurückgegeben. Bitte überweisen Sie die 45 Euro bis Ende Januar selbst. Die nächste Probe beginnt wie immer um sieben.
+
+Herzliche Grüße
+Monika
+
+=== 86 Order ready
+MUSS: ready for collection
+MUSS: until 18 January
+Hi Sara,
+
+thanks for ordering from our shop. We checked your new glasses this morning and the lenses fit the frame exactly as planned, so there is nothing left for us to adjust.
+
+Your glasses are ready for collection. We will keep them for you until 18 January. You can drop in any weekday without an appointment, and the fitting only takes about five minutes. Please bring your old pair if you would like us to clean them.
+
+Best wishes,
+Lumen Opticians
+
+=== 87 Wohnung Besichtigung
+MUSS: am Samstag um 11 Uhr
+Guten Abend Herr Lange,
+
+vielen Dank für Ihre Nachricht zur Wohnung in der Gartenstraße. Es haben sich sehr viele Menschen gemeldet, deshalb hat die Antwort etwas gedauert.
+
+Sie können die Wohnung am Samstag um 11 Uhr besichtigen. Klingeln Sie bei Familie Roth im Erdgeschoss. Bringen Sie nach Möglichkeit einen Nachweis über Ihr Einkommen mit, dann geht danach alles schneller. Haustiere sind nach Absprache erlaubt, ein Stellplatz gehört nicht dazu.
+
+Mit freundlichem Gruß
+P. Winter
+
+=== 88 Storage almost full
+MUSS: will stop receiving
+Hello,
+
+you have been using our mail service for a long time and we are glad to have you. Over the years quite a lot of photos and attachments have piled up in your account.
+
+Your storage is 96 percent full. Once it reaches the limit, you will stop receiving new messages. You can delete large attachments, empty the bin or move to a bigger plan for 1.99 euros per month. Nothing is removed by us without your action.
+
+Your Postbox team
+
+=== 89 Paket Abholung
+MUSS: nur noch bis zum 8. Januar
+Hallo,
+
+wir haben gestern versucht, Ihnen ein Paket zuzustellen, leider war niemand zu Hause und auch in der Nachbarschaft konnte es niemand annehmen.
+
+Ihre Sendung liegt jetzt in der Filiale am Bahnhofsplatz, dort aber nur noch bis zum 8. Januar. Danach geht sie zurück an den Absender. Zur Abholung brauchen Sie einen Ausweis und diese Nachricht. Die Filiale hat montags bis samstags geöffnet, der Eingang ist neben der Apotheke.
+
+Ihr Paketdienst
+
+=== 90 Danke ohne Anliegen
+NICHTS: only thanks
+Liebe Petra,
+
+ich wollte dir noch einmal in Ruhe schreiben, wie schön der Abend bei euch war. So gut gegessen habe ich lange nicht, und über die Geschichte mit dem Ruderboot lache ich immer noch.
+
+Besonders hat mich gefreut, dass dein Vater dabei war. Er erzählt so lebendig, man sieht alles vor sich. Grüß ihn herzlich von mir und sag ihm, dass ich das Rezept für seine Suppe ausprobiert habe. Sie ist mir beinahe gelungen.
+
+Bis bald
+Anna
+
+=== 91 Exam registration
+MUSS: closes on 15 January
+Dear students,
+
+we hope you had a good break. The library has extended its opening hours for the coming weeks, and the new study rooms on the second floor are open.
+
+Registration for the winter exams closes on 15 January. Anyone who is not registered by then cannot sit the paper, and there are no exceptions. You can check your entries in the student portal at any time. Good luck with your preparation.
+
+The Exams Office
+
+=== 92 Werbung mit Fristen
+LAGE: newsletter
+NICHTS: advertising only
+Hallo Sportfans,
+
+das neue Jahr ist fast da und mit ihm die guten Vorsätze. Wir haben die passende Ausrüstung, damit sie diesmal länger halten als bis Februar.
+
+Nur bis 10. Januar trainieren Neukunden für 19,90 Euro im Monat. Sichern Sie sich jetzt Ihren Platz, die Kurse sind erfahrungsgemäß schnell voll. Am 16. Januar findet unser Schnuppertag statt, bringt gern Freunde mit. Eine Anmeldung ist nicht erforderlich.
+
+Euer Studio Puls

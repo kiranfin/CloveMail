@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use clove_core::{Accent, AccentColor, ColorScheme};
+use clove_core::{Accent, AccentColor, ColorScheme, READABLE};
 use gpui_kit::Rgba;
 use serde::Deserialize;
 
@@ -34,8 +34,8 @@ const fn accent_name(accent: Accent) -> Option<&'static str> {
     }
 }
 
-/// Share of the accent in the selection of a custom color, in dark and light schemes.
-const SELECTION_MIX: (f32, f32) = (0.24, 0.16);
+/// Percent of a custom color in the selection at most, in dark and light schemes.
+const SELECTION_MIX: (u8, u8) = (24, 16);
 
 macro_rules! palette {
     ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {
@@ -145,6 +145,16 @@ impl Palette {
         }
     }
 
+    /// Behind a found word: the color of what stands out, thin enough to read through. The
+    /// one that is stepped to is stronger.
+    #[must_use]
+    pub fn found(&self, stepped_to: bool) -> Rgba {
+        Rgba {
+            a: if stepped_to { 0.6 } else { 0.28 },
+            ..self.important
+        }
+    }
+
     /// The colors an address can have.
     #[must_use]
     pub fn addresses(&self) -> [Rgba; 7] {
@@ -186,21 +196,45 @@ impl Palette {
         self.selection = colors.selection;
     }
 
-    /// Main buttons take the chosen color as it is. Focus rings and unread marks stand on
-    /// the panel, so there its lightness is moved until it can be seen.
+    /// Main buttons take the chosen color as it is. Focus rings, links and unread marks stand
+    /// on the grounds, so there its lightness is moved until it can be seen on all of them.
     fn own_accent(&self, color: AccentColor) -> AccentColors {
-        let share = if self.is_light() {
+        let fill = rgba(color);
+        let grounds = [self.bg, self.panel, self.float];
+        let seen = grounds
+            .into_iter()
+            .fold(color, |seen, ground| seen.readable_on(opaque(ground)));
+        AccentColors {
+            primary: fill,
+            primary_ink: rgba(color.ink()),
+            accent: rgba(seen),
+            selection: self.own_selection(fill),
+        }
+    }
+
+    /// The panel with as much of `fill` as leaves every text of a selected row readable.
+    fn own_selection(&self, fill: Rgba) -> Rgba {
+        let most = if self.is_light() {
             SELECTION_MIX.1
         } else {
             SELECTION_MIX.0
         };
-        let fill = rgba(color);
-        AccentColors {
-            primary: fill,
-            primary_ink: rgba(color.ink()),
-            accent: rgba(color.readable_on(opaque(self.panel))),
-            selection: self.panel.blend(Rgba { a: share, ..fill }),
-        }
+        (0..=most)
+            .rev()
+            .map(|percent| {
+                let a = f32::from(percent) / 100.;
+                self.panel.blend(Rgba { a, ..fill })
+            })
+            .find(|&ground| self.reads_on(ground))
+            .unwrap_or(self.panel)
+    }
+
+    fn reads_on(&self, ground: Rgba) -> bool {
+        let ground = opaque(ground);
+        [self.text, self.muted, self.important, self.spam]
+            .into_iter()
+            .chain(self.addresses())
+            .all(|ink| opaque(ink).contrast(ground) >= READABLE)
     }
 
     /// The color of the main buttons, to start the color wheel with.
@@ -234,6 +268,8 @@ pub(crate) fn opaque(color: Rgba) -> AccentColor {
 
 #[cfg(test)]
 mod tests {
+    use clove_core::Hsv;
+
     use super::*;
 
     #[test]
@@ -255,6 +291,37 @@ mod tests {
 
         assert_eq!(palette.main_color(), own);
         let seen = opaque(palette.accent).contrast(opaque(palette.panel));
-        assert!(seen >= clove_core::READABLE, "{seen}");
+        assert!(seen >= READABLE, "{seen}");
+    }
+
+    #[test]
+    fn any_color_of_ones_own_can_be_read_in_every_scheme() {
+        let mut colors = vec![AccentColor::BLACK, AccentColor::WHITE];
+        for hue in (0_u16..360).step_by(30) {
+            for (saturation, value) in [(0.5, 1.), (1., 1.), (1., 0.5), (0.3, 0.3)] {
+                let hue = f32::from(hue);
+                colors.push(
+                    Hsv {
+                        hue,
+                        saturation,
+                        value,
+                    }
+                    .color(),
+                );
+            }
+        }
+        for scheme in ColorScheme::ALL {
+            for &color in &colors {
+                let palette = Palette::load(scheme, Accent::Custom(color));
+                let name = color.text();
+                for ground in [palette.bg, palette.panel, palette.float] {
+                    let ratio = opaque(palette.accent).contrast(opaque(ground));
+                    assert!(ratio >= READABLE, "{scheme:?} {name} accent: {ratio}");
+                }
+                assert!(palette.reads_on(palette.selection), "{scheme:?} {name}");
+                let ink = opaque(palette.primary_ink).contrast(opaque(palette.primary));
+                assert!(ink >= READABLE, "{scheme:?} {name} button: {ink}");
+            }
+        }
     }
 }

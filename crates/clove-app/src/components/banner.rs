@@ -1,8 +1,8 @@
 //! A line above a text that says something about it, with what can be done.
 
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 
 use super::{icon::icon, said::said};
@@ -11,7 +11,7 @@ use crate::theme;
 /// `text` behind the sign `glyph`, and `action` at the right.
 #[must_use]
 pub fn banner(
-    id: &'static str,
+    id: impl Into<ElementId>,
     glyph: &'static str,
     text: impl Into<SharedString>,
     action: Option<AnyElement>,

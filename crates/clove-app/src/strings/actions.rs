@@ -40,5 +40,18 @@ pub const FILE_NOT_WRITTEN: Text = Text::new(
 );
 /// Said for a file of a mail, before its name.
 pub const SAVE_FILE: Text = Text::new("Anhang speichern", "Save attachment");
+/// Said for a file of a mail that may be opened.
+pub const OPEN_FILE: Text = Text::new("Anhang öffnen", "Open attachment");
+/// A file of a kind that is never opened from here.
+pub const FILE_BLOCKED: Text = Text::new(
+    "Diese Art Datei wird nicht direkt geöffnet, weil sie etwas ausführen kann. Du kannst sie \
+     speichern.",
+    "This kind of file is not opened directly, as it may run something. You can save it.",
+);
+/// The file could not be opened.
+pub const FILE_NOT_OPENED: Text = Text::new(
+    "Der Anhang konnte nicht geöffnet werden.",
+    "The file could not be opened.",
+);
 /// Between the whole and the tenths of a number.
 pub const DECIMAL_SIGN: Text = Text::new(",", ".");

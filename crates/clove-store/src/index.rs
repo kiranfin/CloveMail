@@ -1,4 +1,4 @@
-//! The full text index, kept up to date as mails arrive. Searching in it comes later.
+//! The full text index, kept up to date as mails arrive. Searching in it is in `search`.
 
 use clove_core::{mail::MessageKey, mail_html};
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -11,11 +11,8 @@ fn body_words(db: &Connection, key: MessageKey) -> Result<String> {
     let body: Option<(Option<String>, Option<String>)> = query
         .query_row([key.0], |row| Ok((row.get(0)?, row.get(1)?)))
         .optional()?;
-    Ok(match body {
-        Some((Some(text), _)) => text,
-        Some((None, Some(html))) => mail_html::parse(&html).text(),
-        _ => String::new(),
-    })
+    let (text, html) = body.unwrap_or_default();
+    Ok(mail_html::readable(text.as_deref(), html.as_deref()))
 }
 
 /// Writes the entry of one mail anew.

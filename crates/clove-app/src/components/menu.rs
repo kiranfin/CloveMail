@@ -12,7 +12,7 @@ use gpui_kit::{
     px,
 };
 
-use super::{rem_scope::RemScope, shown::shown};
+use super::{Appear, rem_scope::RemScope, shown::shown};
 use crate::theme;
 
 pub(super) type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -21,6 +21,8 @@ pub(super) type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 const MARGIN: f32 = 48.;
 /// Size of an entry's text.
 const TEXT: f32 = 13.;
+/// How far a menu drops into its place.
+const DROP: f32 = 4.;
 /// Space of its own beside an entry's text, on top of what the toolkit leaves.
 const INSET: f32 = 4.;
 /// The toolkit draws the entry of a submenu itself, with its text at this many `rem`.
@@ -234,7 +236,11 @@ impl OpenMenu {
             Some(position) => place.position(position),
             None => place,
         };
-        deferred(RemScope::new(self.rem, place.child(self.menu.clone())))
+        let id = ("menu-in", self.menu.entity_id());
+        let menu = Appear::new(id, div().child(self.menu.clone()))
+            .quick()
+            .rising(-DROP);
+        deferred(RemScope::new(self.rem, place.child(menu)))
             .with_priority(1)
             .into_any_element()
     }

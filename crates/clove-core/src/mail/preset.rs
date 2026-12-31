@@ -25,7 +25,7 @@ pub enum Preset {
         /// Its IMAP server.
         server: Server,
     },
-    /// Outlook and Hotmail take no passwords, only Microsoft login, which comes later.
+    /// Outlook and Hotmail take no passwords, only the Microsoft login.
     NeedsMicrosoftLogin,
 }
 
@@ -62,6 +62,44 @@ pub fn preset_for(address: &EmailAddress) -> Preset {
     Preset::Password { provider, server }
 }
 
+/// The servers of a mailbox at Microsoft, for receiving and for sending. Private addresses
+/// send through another one than those of universities and companies.
+#[must_use]
+pub fn microsoft_servers(address: &EmailAddress) -> (Server, Server) {
+    let server = |host: &str, port, tls| Server {
+        host: host.to_owned(),
+        port,
+        tls,
+    };
+    let sending = if MICROSOFT.contains(&address.domain()) {
+        "smtp-mail.outlook.com"
+    } else {
+        "smtp.office365.com"
+    };
+    (
+        server("outlook.office365.com", 993, Tls::Direct),
+        server(sending, 587, Tls::StartTls),
+    )
+}
+
+/// Where the known providers take mail for sending, as their help pages say it. `None`
+/// elsewhere: a guessed server must never be handed a password.
+#[must_use]
+pub fn sending_server(address: &EmailAddress) -> Option<Server> {
+    let domain = address.domain();
+    let (host, port, tls) = match domain {
+        _ if GMX.contains(&domain) => ("mail.gmx.net", 587, Tls::StartTls),
+        "web.de" => ("smtp.web.de", 587, Tls::StartTls),
+        _ if GMAIL.contains(&domain) => ("smtp.gmail.com", 465, Tls::Direct),
+        _ => return None,
+    };
+    Some(Server {
+        host: host.to_owned(),
+        port,
+        tls,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +128,36 @@ mod tests {
             assert_eq!((provider, server.host.as_str()), (expected, host));
             assert_eq!((server.port, server.tls), (993, Tls::Direct));
         }
+    }
+
+    #[test]
+    fn only_known_providers_have_a_server_for_sending() {
+        let sending = |address: &str| {
+            let server = sending_server(&EmailAddress::parse(address).unwrap())?;
+            Some((server.host, server.port, server.tls))
+        };
+        let gmx = ("mail.gmx.net".to_owned(), 587, Tls::StartTls);
+        assert_eq!(sending("a@gmx.de"), Some(gmx));
+        let web = ("smtp.web.de".to_owned(), 587, Tls::StartTls);
+        assert_eq!(sending("a@web.de"), Some(web));
+        let gmail = ("smtp.gmail.com".to_owned(), 465, Tls::Direct);
+        assert_eq!(sending("a@gmail.com"), Some(gmail));
+        assert_eq!(sending("a@my-domain.example"), None);
+    }
+
+    #[test]
+    fn microsoft_mailboxes_send_through_the_server_of_their_kind() {
+        let of = |address: &str| {
+            let (receiving, sending) = microsoft_servers(&EmailAddress::parse(address).unwrap());
+            assert_eq!(
+                (receiving.host.as_str(), receiving.port),
+                ("outlook.office365.com", 993)
+            );
+            assert_eq!((sending.port, sending.tls), (587, Tls::StartTls));
+            sending.host
+        };
+        assert_eq!(of("a@hotmail.de"), "smtp-mail.outlook.com");
+        assert_eq!(of("a@uni.example"), "smtp.office365.com");
     }
 
     #[test]

@@ -9,8 +9,9 @@ use gpui_kit::{
 use super::{AccountDialog, AccountEvent, Field};
 use crate::{
     components::{
-        ActionButton, ButtonKind, Dialog, GroupHeading, MessageKind, Segmented, TextField, Tile,
-        Tiles, address_color, address_mark, form_block, form_row, message, said, swatch,
+        ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, MessageKind, Segmented,
+        TextField, Tile, Tiles, address_color, address_mark, form_block, form_row, message, said,
+        swatch,
     },
     strings,
 };
@@ -44,7 +45,7 @@ fn button(
 fn remove_link(cx: &mut Context<AccountDialog>) -> AnyElement {
     let this = cx.entity().downgrade();
     let ask = on_dialog(&this, |this, _, cx| {
-        this.removing = true;
+        this.removing = Some(false);
         this.running = None;
         cx.notify();
     });
@@ -59,10 +60,9 @@ fn remove_link(cx: &mut Context<AccountDialog>) -> AnyElement {
 
 impl Render for AccountDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.removing {
-            self.removal(cx)
-        } else {
-            self.form(cx)
+        match self.removing {
+            Some(forget) => self.removal(forget, cx),
+            None => self.form(cx),
         }
     }
 }
@@ -76,14 +76,20 @@ impl AccountDialog {
         } else {
             strings::ADD_ADDRESS_HINT
         };
-        let label = match (self.checking(), self.needs_check(cx)) {
-            (true, _) => strings::CHECKING,
-            (false, true) => strings::CHECK_AND_SAVE,
-            (false, false) => strings::SAVE,
+        let label = if self.checking() {
+            strings::CHECKING
+        } else if self.waiting_for_browser() {
+            strings::WAITING_FOR_BROWSER
+        } else if self.must_sign_in(cx) && !self.cannot_sign_in(cx) {
+            strings::SIGN_IN
+        } else if self.needs_check(cx) {
+            strings::CHECK_AND_SAVE
+        } else {
+            strings::SAVE
         };
         let save = on_dialog(&this, |this, _, cx| this.submit(cx));
         let save = button("account-save", label, ButtonKind::Primary, save)
-            .enabled(!self.checking() && !self.needs_microsoft(cx));
+            .enabled(!self.checking() && !self.waiting_for_browser() && !self.cannot_sign_in(cx));
         let leave = on_dialog(&this, |_, _, cx| cx.emit(AccountEvent::Cancel));
         let leave = button(
             "account-cancel",
@@ -93,30 +99,39 @@ impl AccountDialog {
         );
         let mut dialog = Dialog::new(title, &self.focus, cancel)
             .width(WIDTH)
-            .child(self.login_fields());
+            .child(self.login_fields(cx));
         // Right below the login, where it is seen without scrolling.
         if let Some((_, text)) = self.trouble {
-            let detail = said(text).into_any_element();
+            let mut detail: Vec<AnyElement> = self
+                .trouble_place
+                .into_iter()
+                .chain([text])
+                .map(|line| said(line).into_any_element())
+                .collect();
+            detail.extend(self.trouble_help(cx));
             let heading = strings::NOT_SAVED;
-            dialog = dialog.child(message(MessageKind::Warning, heading, vec![detail], cx));
+            dialog = dialog.child(message(MessageKind::Warning, heading, detail, cx));
         }
         if let Some(help) = self.help(cx) {
             dialog = dialog.child(help);
         }
         dialog = dialog
             .child(self.mark_fields(cx))
-            .child(self.server_fields(cx));
+            .child(self.sender_fields(cx));
+        if !self.uses_microsoft(cx) {
+            dialog = dialog.child(self.server_fields(cx));
+        }
         if self.editing.is_some() {
             dialog = dialog.child(remove_link(cx));
         }
         dialog.buttons([save, leave]).into_any_element()
     }
 
-    fn wrong(&self, field: Field) -> bool {
+    pub(super) fn wrong(&self, field: Field) -> bool {
         matches!(self.trouble, Some((Some(at), _)) if at == field)
     }
 
-    fn login_fields(&self) -> AnyElement {
+    fn login_fields(&self, cx: &mut Context<Self>) -> AnyElement {
         let fields = &self.fields;
         let address = TextField::new("account-address", strings::ADDRESS, &fields.address)
             .wrong(self.wrong(Field::Address))
@@ -130,37 +145,35 @@ impl AccountDialog {
             password
         };
         let name = TextField::new("account-name", strings::NAME, &fields.name).in_row();
+        let password = (!self.uses_microsoft(cx)).then_some(password);
         div()
             .flex()
             .flex_col()
             .flex_shrink_0()
             .gap(px(10.))
             .child(address)
-            .child(password)
+            .children(password)
             .child(name)
+            .children(self.login_link(cx))
             .into_any_element()
     }
 
     /// What the provider of the typed address needs, if anything.
     fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (kind, heading, detail) = match self.preset(cx)? {
-            Preset::NeedsMicrosoftLogin => (
-                MessageKind::Warning,
-                strings::MICROSOFT_HELP,
-                strings::MICROSOFT_DETAIL,
-            ),
-            Preset::Password { provider, .. } => {
-                let (heading, detail) = match provider {
-                    Provider::Gmx => (strings::GMX_HELP, strings::IMAP_HELP),
-                    Provider::WebDe => (strings::WEBDE_HELP, strings::IMAP_HELP),
-                    Provider::Gmail => (strings::GMAIL_HELP, strings::APP_PASSWORD_HELP),
-                    Provider::Other => return None,
-                };
-                (MessageKind::Question, heading, detail)
-            }
+        if self.uses_microsoft(cx) {
+            return Some(self.microsoft_help(cx));
+        }
+        let Preset::Password { provider, .. } = self.preset(cx)? else {
+            return None;
+        };
+        let (heading, detail) = match provider {
+            Provider::Gmx => (strings::GMX_HELP, strings::IMAP_HELP),
+            Provider::WebDe => (strings::WEBDE_HELP, strings::IMAP_HELP),
+            Provider::Gmail => (strings::GMAIL_HELP, strings::APP_PASSWORD_HELP),
+            Provider::Other => return None,
         };
         let detail = said(detail).into_any_element();
-        Some(message(kind, heading, vec![detail], cx))
+        Some(message(MessageKind::Question, heading, vec![detail], cx))
     }
 
     fn mark_fields(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -254,20 +267,29 @@ impl AccountDialog {
                 &fields.user,
                 Field::User,
             ))
+            .children(self.sending_server_fields(cx))
             .into_any_element()
     }
 
     /// The question before an address and its mails go.
-    fn removal(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn removal(&self, forget: bool, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
         let back = || {
             on_dialog(&this, |this, window, cx| {
-                this.removing = false;
+                this.removing = None;
                 this.focus.focus(window, cx);
                 cx.notify();
             })
         };
-        let remove = on_dialog(&this, |_, _, cx| cx.emit(AccountEvent::Remove));
+        let remove = on_dialog(&this, move |_, _, cx| {
+            cx.emit(AccountEvent::Remove { forget });
+        });
+        let toggle = cx.listener(move |this: &mut Self, _, _, cx| {
+            this.removing = Some(!forget);
+            cx.notify();
+        });
+        let label = strings::FORGET_ADDRESS.get();
+        let forget = CheckRow::new("remove-learned", label, forget, toggle);
         let remove = button(
             "remove-confirm",
             strings::REMOVE,
@@ -280,10 +302,11 @@ impl AccountDialog {
             ButtonKind::Secondary,
             back(),
         );
-        let name = self.editing.as_ref().map(|a| a.settings.name.clone());
+        let name = self.editing.as_ref().map(|(a, _)| a.settings.name.clone());
         Dialog::new(strings::REMOVE_TITLE, &self.focus, back())
             .child(said(name.unwrap_or_default()))
             .child(said(strings::REMOVE_DETAIL))
+            .child(forget)
             .buttons([remove, keep])
             .into_any_element()
     }

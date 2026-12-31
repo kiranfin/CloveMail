@@ -5,18 +5,20 @@
 use std::{future::poll_fn, pin::pin, task::Poll, time::Duration};
 
 use async_imap::imap_proto::{
-    AttributeValue, Capability, MailboxDatum, Response, ResponseCode, Status,
+    AttributeValue, Capability, MailboxDatum, RequestId, Response, ResponseCode, Status,
 };
 use clove_core::mail::Flags;
 use tokio::time::{self, Instant};
 
-use crate::{ConnectError, Session, connect::failure};
+use crate::{ConnectError, Session, change::quoted, connect::failure};
 
 /// How long the content of one mail may take.
 const LARGE: Duration = Duration::from_mins(5);
 
 /// What a server can do beyond the basics.
 #[derive(Debug, Clone, Copy, Default)]
+// What a server can do is a set of independent yes or no.
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Abilities {
     /// It tells of new mails by itself.
     pub(crate) idle: bool,
@@ -24,6 +26,17 @@ pub(crate) struct Abilities {
     pub(crate) moves: bool,
     /// It can expunge single mails.
     pub(crate) uid_expunge: bool,
+    /// It numbers changes, so that only changed flags have to be asked for.
+    pub(crate) condstore: bool,
+}
+
+/// What a server says when a folder is opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Opened {
+    /// The mark of its numbering.
+    pub(crate) uidvalidity: u32,
+    /// The mark of its last change, zero where the server keeps none.
+    pub(crate) modseq: u64,
 }
 
 /// What a `FETCH` said about one mail.
@@ -87,17 +100,35 @@ impl Session {
         &mut self,
         command: &str,
         patience: Duration,
+        heard: impl FnMut(&Response<'_>),
+    ) -> Result<(), ConnectError> {
+        let tag = self.sent(command, patience).await?;
+        self.answer(&tag, patience, heard).await
+    }
+
+    /// Sends a command and returns the mark its answer will end with.
+    async fn sent(&mut self, command: &str, patience: Duration) -> Result<RequestId, ConnectError> {
+        let sent = time::timeout(patience, self.imap.run_command(command)).await;
+        sent.map_err(|_| ConnectError::Timeout)?
+            .map_err(|error| failure(&error))
+    }
+
+    /// Hands every line of an answer to `heard`, up to the one that says how it went.
+    async fn answer(
+        &mut self,
+        tag: &RequestId,
+        patience: Duration,
         mut heard: impl FnMut(&Response<'_>),
     ) -> Result<(), ConnectError> {
-        let sent = time::timeout(patience, self.imap.run_command(command)).await;
-        let tag = sent
-            .map_err(|_| ConnectError::Timeout)?
-            .map_err(|error| failure(&error))?;
         loop {
             let end = self.line(patience, |line| match line {
                 Response::Done {
                     tag: done, status, ..
-                } if *done == tag => Some(*status == Status::Ok),
+                } if done == tag => {
+                    // The last line may name numbers too.
+                    heard(line);
+                    Some(*status == Status::Ok)
+                }
                 other => {
                     heard(other);
                     None
@@ -137,6 +168,7 @@ impl Session {
                         can.idle |= name.eq_ignore_ascii_case("IDLE");
                         can.moves |= name.eq_ignore_ascii_case("MOVE");
                         can.uid_expunge |= name.eq_ignore_ascii_case("UIDPLUS");
+                        can.condstore |= name.eq_ignore_ascii_case("CONDSTORE");
                     }
                 }
             }
@@ -146,24 +178,38 @@ impl Session {
         Ok(can)
     }
 
-    /// Opens the inbox and returns the mark of its numbering. Only to change something is it
-    /// opened for writing.
-    pub(crate) async fn open_inbox(&mut self, to_change: bool) -> Result<u32, ConnectError> {
-        let mut mark = None;
-        let command = if to_change {
-            "SELECT INBOX"
+    /// Opens a folder. Only to change something is it opened for writing.
+    pub(crate) async fn open(
+        &mut self,
+        name: &str,
+        to_change: bool,
+    ) -> Result<Opened, ConnectError> {
+        let numbered = self.abilities().await?.condstore;
+        let (mut mark, mut modseq) = (None, 0);
+        let verb = if to_change { "SELECT" } else { "EXAMINE" };
+        // The inbox is the one name every server takes as it is.
+        let name = if name == "INBOX" {
+            name.to_owned()
         } else {
-            "EXAMINE INBOX"
+            quoted(name)?
         };
-        self.ask(command, self.patience, |line| {
-            if let Response::Data { outcome, .. } = line
-                && let Some(ResponseCode::UidValidity(value)) = &outcome.code
-            {
-                mark = Some(*value);
+        let asking = if numbered { " (CONDSTORE)" } else { "" };
+        let command = format!("{verb} {name}{asking}");
+        self.ask(&command, self.patience, |line| {
+            if let Response::Data { outcome, .. } = line {
+                match &outcome.code {
+                    Some(ResponseCode::UidValidity(value)) => mark = Some(*value),
+                    Some(ResponseCode::HighestModSeq(value)) => modseq = *value,
+                    _ => {}
+                }
             }
         })
         .await?;
-        mark.ok_or(ConnectError::Refused)
+        let uidvalidity = mark.ok_or(ConnectError::Refused)?;
+        Ok(Opened {
+            uidvalidity,
+            modseq,
+        })
     }
 
     /// The numbers of all mails of the open folder. One that is marked as deleted is on its
@@ -204,6 +250,16 @@ impl Session {
         self.fetch("1:*", "UID FLAGS", self.patience).await
     }
 
+    /// The flags of the mails of the open folder that changed after `since`, on a server
+    /// that numbers changes.
+    pub(crate) async fn changed_flags(&mut self, since: u64) -> Result<Vec<Fetched>, ConnectError> {
+        let mut mails = Vec::new();
+        let command = format!("UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE {since})");
+        self.ask(&command, self.patience, |line| mails.extend(fetched(line)))
+            .await?;
+        Ok(mails)
+    }
+
     /// The whole mail, without marking it as read. `None` if it is gone.
     pub(crate) async fn whole(&mut self, uid: u32) -> Result<Option<Vec<u8>>, ConnectError> {
         let mails = self
@@ -211,6 +267,28 @@ impl Session {
             .await?;
         let found = mails.into_iter().find(|mail| mail.uid == uid);
         Ok(found.map(|mail| mail.data))
+    }
+
+    /// The numbers of the mails of the open folder that a search finds. `parts` is the
+    /// command, cut where the server has to be asked before the next word is sent.
+    pub(crate) async fn found(&mut self, parts: &[String]) -> Result<Vec<u32>, ConnectError> {
+        let Some((first, more)) = parts.split_first() else {
+            return Ok(Vec::new());
+        };
+        let tag = self.sent(first, self.patience).await?;
+        for part in more {
+            self.go_ahead().await?;
+            let sent = self.imap.run_command_untagged(part).await;
+            sent.map_err(|error| failure(&error))?;
+        }
+        let mut uids = Vec::new();
+        self.answer(&tag, self.patience, |line| {
+            if let Response::MailboxData(MailboxDatum::Search(found)) = line {
+                uids.extend_from_slice(found);
+            }
+        })
+        .await?;
+        Ok(uids)
     }
 
     /// Waits until the server tells of a change, until `woken` is done or for `at_most`.

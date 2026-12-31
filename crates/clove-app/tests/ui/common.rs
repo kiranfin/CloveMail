@@ -53,6 +53,24 @@ impl World {
         MailStore::open(&self.folder.join("mail.db")).unwrap()
     }
 
+    /// A file outside the data folder of the app, to attach.
+    pub fn file(&self, name: &str, content: &[u8]) -> PathBuf {
+        let folder = self.folder.join("elsewhere");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(name), content).unwrap();
+        folder.join(name)
+    }
+
+    /// The folder of the opened files of mails.
+    pub fn opened(&self) -> PathBuf {
+        self.folder.join("opened")
+    }
+
+    /// How many copies of files the drafts have.
+    pub fn draft_files(&self) -> usize {
+        fs::read_dir(self.folder.join("draft-files")).map_or(0, Iterator::count)
+    }
+
     /// The folder of the files for the browser.
     pub fn originals(&self) -> PathBuf {
         self.folder.join("originals")
@@ -190,6 +208,12 @@ impl App<'_> {
     pub fn width(&mut self, id: impl Into<ElementId>) -> f32 {
         self.cx
             .update(|window, _| window.find(id).bounds().size.width.into())
+    }
+
+    /// How high the element is drawn.
+    pub fn height(&mut self, id: impl Into<ElementId>) -> f32 {
+        self.cx
+            .update(|window, _| window.find(id).bounds().size.height.into())
     }
 
     /// Where the upper edge of the element is.

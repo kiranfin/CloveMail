@@ -95,6 +95,15 @@ pub enum Tls {
 }
 
 impl Tls {
+    /// The usual port for sending.
+    #[must_use]
+    pub const fn smtp_port(self) -> u16 {
+        match self {
+            Self::Direct => 465,
+            Self::StartTls => 587,
+        }
+    }
+
     /// The usual port of IMAP.
     #[must_use]
     pub const fn imap_port(self) -> u16 {
@@ -116,6 +125,24 @@ pub struct Server {
     pub tls: Tls,
 }
 
+impl Server {
+    /// Whether it can be connected to.
+    ///
+    /// # Errors
+    ///
+    /// Names what cannot be used.
+    pub fn check(&self) -> Result<(), AccountError> {
+        let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-');
+        if self.host.is_empty() || !self.host.chars().all(fits) {
+            return Err(AccountError::Host);
+        }
+        if self.port == 0 {
+            return Err(AccountError::Port);
+        }
+        Ok(())
+    }
+}
+
 /// Why an account cannot be saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum AccountError {
@@ -128,6 +155,16 @@ pub enum AccountError {
     /// Nobody to log in as.
     #[error("no user name")]
     User,
+}
+
+/// How an account proves who it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SignIn {
+    /// With a password or app password.
+    #[default]
+    Password,
+    /// With the Microsoft login in the browser.
+    Microsoft,
 }
 
 /// What the user decides about an account. The password is not part of it: it lives in the
@@ -146,6 +183,8 @@ pub struct AccountSettings {
     pub server: Server,
     /// Who logs in there.
     pub user: String,
+    /// What it logs in with.
+    pub sign_in: SignIn,
 }
 
 impl AccountSettings {
@@ -161,14 +200,7 @@ impl AccountSettings {
     ///
     /// Names the first field that cannot.
     pub fn check(&self) -> Result<(), AccountError> {
-        let host = &self.server.host;
-        let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-');
-        if host.is_empty() || !host.chars().all(fits) {
-            return Err(AccountError::Host);
-        }
-        if self.server.port == 0 {
-            return Err(AccountError::Port);
-        }
+        self.server.check()?;
         if self.user.trim().is_empty() || self.user.chars().any(char::is_control) {
             return Err(AccountError::User);
         }
@@ -207,6 +239,7 @@ mod tests {
                 tls: Tls::Direct,
             },
             user: "jo@example.org".to_owned(),
+            sign_in: SignIn::Password,
         }
     }
 
@@ -243,6 +276,8 @@ mod tests {
     fn the_usual_port_follows_from_the_security() {
         assert_eq!(Tls::Direct.imap_port(), 993);
         assert_eq!(Tls::StartTls.imap_port(), 143);
+        assert_eq!(Tls::Direct.smtp_port(), 465);
+        assert_eq!(Tls::StartTls.smtp_port(), 587);
     }
 
     #[test]

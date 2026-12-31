@@ -1,4 +1,9 @@
-//! Passwords in the Windows Credential Manager, the only place they are ever kept.
+//! Passwords and the tokens of logins in the Windows Credential Manager, the only place they
+//! are ever kept.
+
+mod tokens;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use clove_core::mail::AccountSettings;
 use keyring::{Entry, Error};
@@ -6,7 +11,16 @@ use secrecy::{ExposeSecret, SecretString};
 
 use crate::VaultError;
 
-/// The passwords of one program.
+/// The Credential Manager loses writes that happen at the same time, and connections of
+/// several accounts save their tokens whenever they like.
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static BUSY: Mutex<()> = Mutex::new(());
+    // It guards no data of ours, so a panic elsewhere leaves nothing broken.
+    BUSY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The secrets of one program.
+#[derive(Clone)]
 pub struct Vault {
     service: String,
 }
@@ -37,6 +51,7 @@ impl Vault {
         account: &AccountSettings,
         password: &SecretString,
     ) -> Result<(), VaultError> {
+        let _turn = one_at_a_time();
         let entry = self.entry(account)?;
         entry.set_password(password.expose_secret()).map_err(failed)
     }
@@ -47,6 +62,7 @@ impl Vault {
     ///
     /// If Windows cannot read it.
     pub fn load(&self, account: &AccountSettings) -> Result<Option<SecretString>, VaultError> {
+        let _turn = one_at_a_time();
         match self.entry(account)?.get_password() {
             Ok(password) => Ok(Some(password.into())),
             Err(Error::NoEntry) => Ok(None),
@@ -60,6 +76,7 @@ impl Vault {
     ///
     /// If Windows cannot remove it.
     pub fn delete(&self, account: &AccountSettings) -> Result<(), VaultError> {
+        let _turn = one_at_a_time();
         match self.entry(account)?.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(failed(error)),
@@ -69,7 +86,11 @@ impl Vault {
     /// The entry of an account. It goes by who logs in where, not by the number in the
     /// database: a second data folder counts from one again.
     fn entry(&self, account: &AccountSettings) -> Result<Entry, VaultError> {
-        let login = format!("{} at {}", account.user, account.server.host);
+        self.named_entry(account, "")
+    }
+
+    fn named_entry(&self, account: &AccountSettings, what: &str) -> Result<Entry, VaultError> {
+        let login = format!("{} at {}{what}", account.user, account.server.host);
         Entry::new(&self.service, &login).map_err(failed)
     }
 }
@@ -84,7 +105,7 @@ fn failed(error: Error) -> VaultError {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress, Server, Tls};
+    use clove_core::mail::{AddressColor, AddressSymbol, EmailAddress, Server, SignIn, Tls};
 
     use super::*;
 
@@ -100,12 +121,22 @@ mod tests {
                 tls: Tls::Direct,
             },
             user: user.to_owned(),
+            sign_in: SignIn::Password,
         }
     }
 
     fn password(vault: &Vault, account: &AccountSettings) -> Option<String> {
         let found = vault.load(account).unwrap();
         found.map(|secret| secret.expose_secret().to_owned())
+    }
+
+    /// Removes the password even if the test fails.
+    struct Cleanup<'a>(&'a Vault, &'a AccountSettings);
+
+    impl Drop for Cleanup<'_> {
+        fn drop(&mut self) {
+            let _ = self.0.delete(self.1);
+        }
     }
 
     /// Against the real Credential Manager, with made up entries that are removed again.
@@ -115,11 +146,12 @@ mod tests {
         let (jo, max) = (account("jo@example.org"), account("max@example.org"));
         assert_eq!(password(&vault, &jo), None);
 
+        let cleanup = Cleanup(&vault, &jo);
         vault.save(&jo, &"first".into()).unwrap();
         vault.save(&jo, &"pässword \"2\"".into()).unwrap();
         let saved = password(&vault, &jo);
         let other = password(&vault, &max);
-        vault.delete(&jo).unwrap();
+        drop(cleanup);
 
         assert_eq!(saved.as_deref(), Some("pässword \"2\""));
         assert_eq!(other, None);

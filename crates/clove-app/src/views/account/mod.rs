@@ -2,21 +2,25 @@
 //! before it says that something may be saved, and leaves the saving to the window.
 
 mod form;
+mod microsoft;
+mod sender;
 mod submit;
+mod trouble;
 
-pub(super) use submit::connect_text;
+pub(super) use trouble::connect_text;
 
 use std::sync::Arc;
 
 use clove_core::mail::{
-    Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider, Tls,
-    preset_for,
+    Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider,
+    SendSettings, SignIn, Tls, preset_for,
 };
-use clove_sync::SecretString;
-use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window};
+use gpui_kit::{
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
+};
 
 use crate::{
-    accounts::BookError,
+    accounts::{BookError, NewSecret},
     components::{FieldEvent, FieldState, field_state},
     services::Servers,
     strings::{self, Text},
@@ -26,13 +30,15 @@ use crate::{
 pub(super) enum AccountEvent {
     /// Close it and change nothing.
     Cancel,
-    /// Save these settings. Without a password the saved one stays.
+    /// Save these settings. Without a secret the saved one stays.
     Save {
         settings: Box<AccountSettings>,
-        password: Option<SecretString>,
+        send: Box<SendSettings>,
+        secret: Option<NewSecret>,
     },
-    /// Remove the address it was opened for.
-    Remove,
+    /// Remove the address it was opened for. `forget` also takes back what the spam filter
+    /// learned from it.
+    Remove { forget: bool },
 }
 
 /// The fields that are typed into.
@@ -53,6 +59,9 @@ enum Field {
     Host,
     Port,
     User,
+    Alias,
+    SmtpHost,
+    SmtpPort,
 }
 
 /// What is in a field.
@@ -73,13 +82,14 @@ fn put(
 
 /// The dialog.
 pub(super) struct AccountDialog {
-    /// The saved address that is changed, `None` for a new one.
-    editing: Option<Account>,
+    /// The saved address that is changed with how it writes, `None` for a new one.
+    editing: Option<(Account, SendSettings)>,
     /// The other addresses, so that none is added twice.
     others: Vec<AccountSettings>,
     servers: Arc<dyn Servers>,
     focus: FocusHandle,
     fields: Fields,
+    sending: sender::SendFields,
     color: AddressColor,
     symbol: AddressSymbol,
     tls: Tls,
@@ -88,10 +98,14 @@ pub(super) struct AccountDialog {
     own_user: bool,
     /// The server fields are folded in or out as the user last chose.
     server_open: Option<bool>,
-    /// The question before removing is on screen.
-    removing: bool,
+    microsoft: microsoft::Microsoft,
+    /// The question before removing, while it is on screen: whether what the spam filter
+    /// learned from the address goes with it.
+    removing: Option<bool>,
     /// What went wrong, and at which field.
     trouble: Option<(Option<Field>, Text)>,
+    /// Said before what went wrong, to tell which server it was.
+    trouble_place: Option<Text>,
     /// The server being asked; dropped, its answer is ignored.
     running: Option<Task<()>>,
     _listening: Vec<Subscription>,
@@ -102,7 +116,7 @@ impl EventEmitter<AccountEvent> for AccountDialog {}
 impl AccountDialog {
     /// A dialog for a new address, or for `editing`. `others` are all the other ones.
     pub(super) fn new(
-        editing: Option<Account>,
+        editing: Option<(Account, SendSettings)>,
         others: Vec<AccountSettings>,
         servers: Arc<dyn Servers>,
         window: &mut Window,
@@ -116,6 +130,9 @@ impl AccountDialog {
             port: field_state("993", false, window, cx),
             user: field_state("", false, window, cx),
         };
+        let sending = sender::SendFields::new(window, cx);
+        let mut listening = Self::listen(&fields, window, cx);
+        listening.extend(sending.listen(window, cx));
         let used: Vec<AddressColor> = others.iter().map(|other| other.color).collect();
         let mut this = Self {
             others,
@@ -127,19 +144,30 @@ impl AccountDialog {
             own_server: false,
             own_user: false,
             server_open: None,
-            removing: false,
+            microsoft: microsoft::Microsoft::default(),
+            removing: None,
             trouble: None,
+            trouble_place: None,
             running: None,
-            _listening: Self::listen(&fields, window, cx),
+            _listening: listening,
             fields,
+            sending,
             editing: None,
         };
-        match editing {
-            Some(account) => this.fill(account, window, cx),
-            None => put(&this.fields.port.clone(), "993", window, cx),
+        if let Some((account, send)) = editing {
+            this.fill(account, send, window, cx);
+        } else {
+            put(&this.fields.port.clone(), "993", window, cx);
+            this.put_server(None, window, cx);
         }
         this.focus.focus(window, cx);
         this
+    }
+
+    /// Says that the saved address sends through Microsoft Graph.
+    pub(super) fn sending_by_graph(mut self, by_graph: bool) -> Self {
+        self.microsoft.by_graph = by_graph;
+        self
     }
 
     /// Shows why the window could not save or remove.
@@ -148,7 +176,7 @@ impl AccountDialog {
             BookError::Password => strings::VAULT_FAILED,
             BookError::Database => strings::DATABASE_FAILED,
         };
-        self.removing = false;
+        self.removing = None;
         self.trouble = Some((None, text));
         cx.notify();
     }
@@ -184,7 +212,15 @@ impl AccountDialog {
         }
         self.trouble = None;
         match field {
-            Some(Field::Address) => self.follow_preset(window, cx),
+            Some(Field::SmtpHost | Field::SmtpPort) => self.own_sending_server(),
+            Some(Field::Address) => {
+                // Another address needs another login.
+                self.microsoft = microsoft::Microsoft {
+                    by_graph: self.microsoft.by_graph,
+                    ..Default::default()
+                };
+                self.follow_preset(window, cx);
+            }
             Some(Field::Host | Field::Port) => self.own_server = true,
             Some(Field::User) => self.own_user = true,
             _ => {}
@@ -200,10 +236,6 @@ impl AccountDialog {
             .map(|address| preset_for(&address))
     }
 
-    fn needs_microsoft(&self, cx: &Context<Self>) -> bool {
-        self.preset(cx) == Some(Preset::NeedsMicrosoftLogin)
-    }
-
     /// Server fields are folded away as long as they are known to be right.
     fn server_shown(&self, cx: &Context<Self>) -> bool {
         let guessed = matches!(
@@ -213,7 +245,7 @@ impl AccountDialog {
                 ..
             })
         );
-        self.server_open.unwrap_or(guessed)
+        !self.uses_microsoft(cx) && self.server_open.unwrap_or(guessed)
     }
 
     /// Fills in the server and the user name for the address, where the user has not.
@@ -225,6 +257,7 @@ impl AccountDialog {
         if !self.own_user {
             put(&self.fields.user.clone(), address.as_str(), window, cx);
         }
+        self.follow_sending_preset(&address, window, cx);
         let Preset::Password { server, .. } = preset_for(&address) else {
             return;
         };
@@ -241,7 +274,13 @@ impl AccountDialog {
     }
 
     /// Takes over a saved account. Its server and user are its own from the start.
-    fn fill(&mut self, account: Account, window: &mut Window, cx: &mut Context<Self>) {
+    fn fill(
+        &mut self,
+        account: Account,
+        send: SendSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let settings = &account.settings;
         let fields = &self.fields;
         let values = [
@@ -257,9 +296,11 @@ impl AccountDialog {
         self.color = settings.color;
         self.symbol = settings.symbol;
         self.tls = settings.server.tls;
+        self.microsoft.chosen = settings.sign_in == SignIn::Microsoft;
         self.own_server = true;
         self.own_user = true;
-        self.editing = Some(account);
+        self.fill_sending(&account, &send, window, cx);
+        self.editing = Some((account, send));
     }
 
     /// The other way of securing brings its usual port, unless another one was typed.
@@ -273,5 +314,11 @@ impl AccountDialog {
         self.own_server = true;
         self.running = None;
         cx.notify();
+    }
+}
+
+impl Focusable for AccountDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

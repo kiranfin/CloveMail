@@ -32,8 +32,17 @@ ShowLanguageDialog=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
+[CustomMessages]
+; Inno Setup's own German words for these two read wrong.
+english.StartupGroup=Startup:
+english.StartWithWindows=Start Clove Mail with Windows
+german.StartupGroup=Autostart:
+german.StartWithWindows=Clove Mail mit Windows starten
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Notifications come only while Clove Mail runs. An update keeps what was chosen before.
+Name: "autostart"; Description: "{cm:StartWithWindows}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\clove-mail.exe"; DestDir: "{app}"; DestName: "CloveMail.exe"; Flags: ignoreversion
@@ -46,6 +55,9 @@ Name: "{autodesktop}\Clove Mail"; Filename: "{app}\CloveMail.exe"; AppUserModelI
 [Registry]
 ; The app itself writes this key for its messages. Setup only takes it away again.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\kiranfin.CloveMail"; Flags: dontcreatekey uninsdeletekey
+; Start with Windows. The second line takes it away when an update is run without the choice.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CloveMail"; ValueData: """{app}\CloveMail.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "CloveMail"; ValueType: none; Flags: deletevalue; Tasks: not autostart
 
 [Run]
 Filename: "{app}\CloveMail.exe"; Description: "{cm:LaunchProgram,Clove Mail}"; Flags: nowait postinstall skipifsilent

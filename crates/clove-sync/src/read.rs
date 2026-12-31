@@ -3,7 +3,8 @@
 
 use clove_core::{
     mail::{
-        Attachment, Body, Envelope, InlinePicture, Mailbox, clean_subject, preview, safe_file_name,
+        Attachment, Body, Checks, Envelope, InlinePicture, Mailbox, ReplyHeaders, clean_subject,
+        preview, safe_file_name,
     },
     mail_html,
 };
@@ -21,7 +22,7 @@ pub(crate) struct Content {
     pub(crate) preview: String,
 }
 
-fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
+pub(crate) fn mailboxes(list: Option<AddressList<'_>>) -> Vec<Mailbox> {
     let all = list.into_iter().flat_map(|list| list.mailboxes());
     all.map(|one| {
         Mailbox::new(
@@ -54,13 +55,68 @@ pub(crate) fn envelope(header: &[u8], received: i64, size: u32) -> Envelope {
         to: mailboxes(message.to()),
         cc: mailboxes(message.cc()),
         subject: clean_subject(message.subject().unwrap_or_default()),
+        list: list_id(&message),
+        checks: checks(&message),
+        bulk: message.headers().get("List-Unsubscribe").is_some(),
+        urgent: urgent(&message),
         ..known
+    }
+}
+
+/// Whether one of the headers for it says that the mail is urgent.
+fn urgent(message: &Message<'_>) -> bool {
+    let says = |name: &str, marks: &[&str]| {
+        let header = message.headers().get(name);
+        let raw = header.map_or(&[][..], |header| header.raw_value());
+        let value = String::from_utf8_lossy(raw);
+        let value = value.trim().to_ascii_lowercase();
+        marks.iter().any(|mark| value.starts_with(mark))
+    };
+    says("X-Priority", &["1", "2"])
+        || says("Importance", &["high"])
+        || says("Priority", &["urgent"])
+}
+
+/// The name a mailing list gives itself in `List-Id`, without the words around it.
+fn list_id(message: &Message<'_>) -> Option<String> {
+    let named = mailboxes(message.list_id()).into_iter().next()?;
+    let id = named.address().to_lowercase();
+    (!id.is_empty()).then_some(id)
+}
+
+/// What the provider found about the sender. It writes its header above those that came with
+/// the mail, so only the first one is believed.
+fn checks(message: &Message<'_>) -> Checks {
+    let first = message.headers().all("Authentication-Results").next();
+    first.map_or_else(Checks::default, |header| {
+        Checks::read(&String::from_utf8_lossy(header.raw_value()))
+    })
+}
+
+/// The address a mailing list takes mails at, from its `mailto:` link.
+fn list_address(message: &Message<'_>) -> Option<String> {
+    mailboxes(message.list_post()).into_iter().find_map(|one| {
+        let (scheme, rest) = one.address().split_once(':')?;
+        let address = rest.split('?').next().unwrap_or_default();
+        (scheme.eq_ignore_ascii_case("mailto") && address.contains('@')).then(|| address.to_owned())
+    })
+}
+
+fn reply_headers(message: &Message<'_>) -> ReplyHeaders {
+    let references = message.references().into_iter().flat_map(|ids| ids.iter());
+    ReplyHeaders {
+        reply_to: mailboxes(message.reply_to()),
+        references: references.map(str::to_owned).collect(),
+        list: list_address(message),
     }
 }
 
 /// The text of the first part that is of the wanted kind. The parser would otherwise make
 /// HTML of plain text and the other way round.
-fn part_text<'m>(parts: impl Iterator<Item = MessagePart<'m>>, html: bool) -> Option<String> {
+pub(crate) fn part_text<'m>(
+    parts: impl Iterator<Item = MessagePart<'m>>,
+    html: bool,
+) -> Option<String> {
     let mut wanted = parts.filter(|part| match part.kind() {
         PartKind::Html => html,
         PartKind::Text => !html,
@@ -75,7 +131,7 @@ fn part_text<'m>(parts: impl Iterator<Item = MessagePart<'m>>, html: bool) -> Op
     text.map(std::borrow::Cow::into_owned)
 }
 
-fn attachment(part: MessagePart<'_>) -> Attachment {
+pub(crate) fn attachment(part: MessagePart<'_>) -> Attachment {
     let kind = part.content_type();
     let media_type = kind.and_then(|kind| {
         let subtype = kind.subtype()?;
@@ -133,12 +189,20 @@ fn shown_inside(part: &MessagePart<'_>, html: Option<&str>) -> bool {
 /// not asked for again and again.
 pub(crate) fn content(raw: &[u8]) -> Content {
     let Some(message) = MessageParser::default().parse(raw) else {
-        return Content::default();
+        let body = Body {
+            headers: Some(ReplyHeaders::default()),
+            ..Body::default()
+        };
+        return Content {
+            body,
+            ..Content::default()
+        };
     };
     let body = Body {
         text: part_text(message.text_body(), false),
         html: part_text(message.html_body(), true),
         pictures: inline_pictures(&message),
+        headers: Some(reply_headers(&message)),
     };
     let words = match (&body.text, &body.html) {
         (Some(text), _) => preview(text),
@@ -189,6 +253,32 @@ mod tests {
     }
 
     #[test]
+    fn newsletters_and_urgent_mails_say_so_in_their_header() {
+        let news = envelope(b"List-Unsubscribe: <mailto:off@example.org>\r\n\r\n", 0, 0);
+        assert!(news.bulk && !news.urgent);
+        for header in [
+            "X-Priority: 1 (Highest)",
+            "Importance: High",
+            "Priority: urgent",
+        ] {
+            let raw = format!("{header}\r\n\r\n");
+            assert!(envelope(raw.as_bytes(), 0, 0).urgent, "{header}");
+        }
+        let usual = envelope(b"X-Priority: 3\r\nImportance: normal\r\n\r\n", 0, 0);
+        assert!(!usual.urgent && !usual.bulk);
+    }
+
+    #[test]
+    fn a_mailing_list_is_named_by_its_list_id() {
+        let raw = "List-Id: Shop News <News.Shop.Example>\r\n\r\n";
+
+        let list = envelope(raw.as_bytes(), 0, 0).list;
+
+        assert_eq!(list.as_deref(), Some("news.shop.example"));
+        assert_eq!(envelope(b"Subject: x\r\n\r\n", 0, 0).list, None);
+    }
+
+    #[test]
     fn a_mail_of_html_keeps_no_made_up_text_and_its_file_gets_a_safe_name() {
         let content = content(MAIL.as_bytes());
 
@@ -227,6 +317,21 @@ mod tests {
 
         assert_eq!(file(MAIL.as_bytes(), part).unwrap(), b"12345");
         assert_eq!(file(MAIL.as_bytes(), 99), None);
+    }
+
+    #[test]
+    fn what_an_answer_needs_is_read_from_the_header() {
+        let raw = "Reply-To: Desk <desk@example.org>\r\n\
+            References: <a@x> <b@x>\r\n\
+            List-Post: <mailto:list@example.org?subject=x>\r\n\r\nHi";
+
+        let headers = content(raw.as_bytes()).body.headers.unwrap();
+
+        assert_eq!(headers.reply_to[0].address(), "desk@example.org");
+        assert_eq!(headers.references, ["a@x", "b@x"]);
+        assert_eq!(headers.list.as_deref(), Some("list@example.org"));
+        let closed = content(b"List-Post: NO\r\n\r\nHi").body.headers.unwrap();
+        assert_eq!(closed.list, None);
     }
 
     #[test]

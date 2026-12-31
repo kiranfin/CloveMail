@@ -28,7 +28,7 @@ fn waiting(world: &World) -> Vec<Action> {
 }
 
 fn listed(world: &World) -> Vec<(MessageKey, bool)> {
-    let mails = world.mail_store().inbox().unwrap().into_iter();
+    let mails = world.mail_store().inbox(i64::MAX).unwrap().into_iter();
     mails.map(|mail| (mail.key, mail.seen)).collect()
 }
 
@@ -63,7 +63,7 @@ fn moving_a_mail_picks_the_next_one_and_waits_for_the_server(cx: &mut TestAppCon
     assert_eq!(listed(&world), [(oldest, true)]);
     let moves: Vec<_> = waiting(&world)
         .into_iter()
-        .filter(|action| action.moves_to().is_some())
+        .filter(|action| action.moves())
         .collect();
     assert_eq!(moves, [Action::Trash, Action::Archive]);
     app.press("e");
@@ -115,7 +115,7 @@ fn a_file_of_a_mail_is_saved_where_the_user_says(cx: &mut TestAppContext) {
     pick(&mut app, key);
     let target = world.originals().with_file_name("saved.pdf");
 
-    app.click(("attachment", 2_u64));
+    app.click(("save-file", 2_u64));
     let chosen = target.clone();
     app.cx.simulate_new_path_selection(|_| Some(chosen));
     app.settle();
@@ -128,7 +128,7 @@ fn a_file_of_a_mail_is_saved_where_the_user_says(cx: &mut TestAppContext) {
 
     *world.servers.file_fails.lock().unwrap() = Some(SyncError::Gone);
     fs::remove_file(&target).unwrap();
-    app.click(("attachment", 2_u64));
+    app.click(("save-file", 2_u64));
     let chosen = target.clone();
     app.cx.simulate_new_path_selection(|_| Some(chosen));
     app.settle();

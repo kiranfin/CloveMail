@@ -178,3 +178,28 @@ fn a_check_without_a_runtime_logs_in_and_out() {
     assert_eq!(checked, Ok(()));
     assert_eq!(heard.lock().unwrap()[1].1, "LOGOUT");
 }
+
+#[tokio::test]
+async fn a_login_token_logs_in_with_xoauth2() {
+    let (port, heard) = fake_server::start(Mood::Direct).await;
+    let account = account(port, Tls::Direct);
+    let proof = testing::login(fake_server::TOKEN);
+
+    let session = connector().connect(&account, &proof).await;
+    session.unwrap().logout().await.unwrap();
+
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard[0].1, "AUTHENTICATE XOAUTH2");
+    assert_eq!(heard[1].1, fake_server::BEARER);
+}
+
+#[tokio::test]
+async fn a_refused_token_gets_the_empty_line_and_is_rejected_without_hanging() {
+    let (port, heard) = fake_server::start(Mood::Direct).await;
+    let account = account(port, Tls::Direct);
+
+    let result = connector().connect(&account, &testing::login("old")).await;
+
+    assert_eq!(result.err(), Some(ConnectError::Rejected));
+    assert_eq!(heard.lock().unwrap().last().unwrap().1, "");
+}

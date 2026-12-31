@@ -8,8 +8,9 @@ use tokio::time;
 
 use super::*;
 use crate::{
-    ConnectError, SyncError,
+    ConnectError, SyncError, TokenKeeper,
     fake_server::{self, Inbox, Mail, Mood, PASSWORD},
+    slots::Slots,
     testing::{Scratch, account, connector},
 };
 
@@ -25,7 +26,11 @@ struct Running {
 }
 
 /// Starts the thread on an account of the fake server, which has one mail.
-async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) -> Running {
+async fn running(
+    idles: bool,
+    hang_up_on: Option<&'static str>,
+    proof: impl Into<Proof>,
+) -> Running {
     let inbox = Inbox::shared();
     {
         let mut server = inbox.lock().unwrap();
@@ -41,15 +46,18 @@ async fn running(idles: bool, hang_up_on: Option<&'static str>, password: &str) 
     let (events, news) = events();
     let syncer = Syncer::with(Surroundings {
         database: scratch.database(),
-        connector: Some(connector(FOR_A_TEST)),
+        connector: Some(Arc::new(connector(FOR_A_TEST))),
         pace: Pace {
             poll: SOON,
             idle: FOR_A_TEST,
             retry: SOON,
+            filed: SOON,
+            sweep: Duration::from_mins(15),
         },
         events,
+        slots: Slots::default(),
     });
-    syncer.watch(account.clone(), password.into());
+    syncer.watch(account.clone(), proof);
     Running {
         inbox,
         syncer,
@@ -128,6 +136,23 @@ async fn a_rejected_password_is_not_tried_again() {
 }
 
 #[tokio::test]
+async fn a_login_that_runs_out_shows_although_the_connection_stands() {
+    let good = Duration::from_millis(500);
+    let settings = account(993, Tls::Direct);
+    let keeper = TokenKeeper::expiring(fake_server::TOKEN, good, settings);
+    let mut running = running(false, None, Proof::Login(Arc::new(keeper))).await;
+    running.until(mails(1)).await;
+
+    let expired = SyncState::Failed(ConnectError::Expired.into());
+    running.until(expired).await;
+    time::sleep(SOON * 10).await;
+    assert!(running.news.try_recv().is_err(), "it is not tried again");
+    let loaded = running.syncer.load(running.account.id, MessageKey(1)).await;
+
+    assert_eq!(loaded.unwrap(), Err(ConnectError::Expired.into()));
+}
+
+#[tokio::test]
 async fn a_forgotten_account_is_left_alone() {
     let mut running = running(false, None, PASSWORD).await;
     running.until(mails(1)).await;
@@ -149,7 +174,7 @@ async fn an_old_mail_gets_its_content_when_it_is_asked_for() {
     running.inbox.lock().unwrap().mails.push(old);
     running.until(mails(2)).await;
     let store = running.scratch.store();
-    let listed = store.inbox().unwrap();
+    let listed = store.inbox(i64::MAX).unwrap();
     let key = listed.last().unwrap().key;
     assert_eq!(store.body(key).unwrap(), None);
 
@@ -178,7 +203,7 @@ async fn a_change_is_sent_without_waiting_for_news() {
         let mut running = running(idles, None, PASSWORD).await;
         running.until(mails(1)).await;
         let mut store = running.scratch.store();
-        let key = store.inbox().unwrap()[0].key;
+        let key = store.inbox(i64::MAX).unwrap()[0].key;
 
         store.apply(key, Action::Trash).unwrap();
         running.syncer.push(running.account.id);
@@ -192,12 +217,67 @@ async fn a_change_is_sent_without_waiting_for_news() {
 async fn a_file_is_fetched_from_the_server_when_it_is_saved() {
     let mut running = running(true, None, PASSWORD).await;
     running.until(mails(1)).await;
-    let key = running.scratch.store().inbox().unwrap()[0].key;
+    let key = running.scratch.store().inbox(i64::MAX).unwrap()[0].key;
     let account = running.account.id;
 
-    let body = running.syncer.file(account, key, 0).await.unwrap();
-    let none = running.syncer.file(account, key, 9).await.unwrap();
+    let body = running.syncer.files(account, key, vec![0]).await.unwrap();
+    let none = running.syncer.files(account, key, vec![9]).await.unwrap();
 
-    assert_eq!(body.unwrap(), b"Hallo eins\r\n");
+    assert_eq!(body.unwrap(), [b"Hallo eins\r\n".to_vec()]);
     assert_eq!(none, Err(SyncError::Gone));
+}
+
+#[tokio::test]
+async fn the_other_folders_are_read_beside_the_watched_inbox() {
+    let mut running = running(true, None, PASSWORD).await;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        server.folders.push(("", "Rechnungen".to_owned()));
+        let bills = vec![Mail::new(1, "Strom")];
+        server.boxes.insert("Rechnungen".to_owned(), bills);
+    }
+    running.until(mails(1)).await;
+
+    let store = running.scratch.store();
+    let read = || {
+        let folders = store.folders(running.account.id).unwrap();
+        let bills = folders.iter().find(|folder| folder.name == "Rechnungen");
+        bills.is_some_and(|folder| store.uids(folder.id).unwrap() == [1])
+    };
+    let waiting = async {
+        while !read() {
+            time::sleep(SOON).await;
+        }
+    };
+    time::timeout(FOR_A_TEST, waiting)
+        .await
+        .expect("read in time");
+}
+
+#[tokio::test]
+async fn an_opened_folder_is_looked_at_without_waiting_for_the_next_round() {
+    let mut running = running(true, None, PASSWORD).await;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        server.folders.push(("", "Rechnungen".to_owned()));
+    }
+    running.until(mails(1)).await;
+    // The list first, then what is in the folders.
+    running.until(SyncState::FoldersChanged).await;
+    running.until(SyncState::FoldersChanged).await;
+    let store = running.scratch.store();
+    let folders = store.folders(running.account.id).unwrap();
+    let bills = folders.iter().find(|folder| folder.name == "Rechnungen");
+    let bills = bills.expect("listed").id;
+    {
+        let mut server = running.inbox.lock().unwrap();
+        let new = vec![Mail::new(1, "Strom")];
+        server.boxes.insert("Rechnungen".to_owned(), new);
+    }
+
+    let answer = running.syncer.check_folder(running.account.id, bills);
+
+    let answer = time::timeout(FOR_A_TEST, answer).await.expect("in time");
+    assert_eq!(answer.expect("answered"), Ok(()));
+    assert_eq!(store.uids(bills).unwrap(), [1]);
 }

@@ -19,6 +19,7 @@ use gpui_kit::{
 };
 
 pub use picture::picture_of;
+pub use text::{InMail, Reveal, Spot};
 
 use super::icon::hint;
 use crate::{
@@ -36,6 +37,8 @@ pub struct MailView {
     mail: Rc<Document>,
     attached: Rc<Attached>,
     plain: bool,
+    inert: bool,
+    found: InMail,
 }
 
 impl MailView {
@@ -46,7 +49,23 @@ impl MailView {
             mail,
             attached,
             plain: false,
+            inert: false,
+            found: InMail::default(),
         }
+    }
+
+    /// Marks the words that were looked for.
+    #[must_use]
+    pub fn found(mut self, found: InMail) -> Self {
+        self.found = found;
+        self
+    }
+
+    /// Draws the links as plain text, for a mail that must not be followed.
+    #[must_use]
+    pub fn inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
+        self
     }
 
     /// For a mail of plain text: in the colors of the app and without paper.
@@ -70,7 +89,11 @@ impl RenderOnce for MailView {
             paper,
             attached: self.attached,
             radius: theme::current(cx).radii.control,
+            inert: self.inert,
             next: 0,
+            paragraph: 0,
+            met: self.found.before,
+            found: self.found,
         };
         let cut = (!self.mail.complete).then(|| {
             div()
@@ -98,8 +121,15 @@ struct Painter {
     /// Color of text that brings none, which depends on what is behind it.
     ink: Rgba,
     attached: Rc<Attached>,
+    /// Nothing can be followed.
+    inert: bool,
     radius: f32,
     next: usize,
+    /// The number of the paragraph that comes next.
+    paragraph: usize,
+    found: InMail,
+    /// How many matches stand before the one that comes next.
+    met: usize,
 }
 
 fn rgba(color: AccentColor) -> Rgba {
@@ -257,6 +287,9 @@ impl Painter {
         let words = button.ink.unwrap_or_else(|| button.fill.ink());
         let link = button.link.clone();
         let label: SharedString = button.label.clone().into();
+        if self.inert {
+            return aligned(div(), button.align).child(label).into_any_element();
+        }
         let accent = self.paper.accent;
         let pressable = BaseButton::new(("mail-button", self.id()))
             .accessibility_label(label.clone())

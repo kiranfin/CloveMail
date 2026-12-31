@@ -3,13 +3,12 @@
 
 use std::rc::Rc;
 
-use clove_core::mail::{Account, FolderRole, MessageKey};
+use clove_core::mail::{Account, MessageKey};
 use clove_store::MailStore;
-use secrecy::SecretString;
 use tokio::{sync::oneshot, task::spawn_local};
 
 use crate::{
-    ConnectError, SyncError, read,
+    Proof, SyncError, read,
     worker::{Surroundings, Watched},
 };
 
@@ -17,20 +16,19 @@ use crate::{
 async fn fetch(
     surroundings: &Surroundings,
     account: &Account,
-    password: &SecretString,
+    proof: &Proof,
     key: MessageKey,
 ) -> Result<Option<Vec<u8>>, SyncError> {
-    let mut store = MailStore::open(surroundings.database())?;
+    let store = MailStore::open(surroundings.database())?;
     let Some(mail) = store.message(key)? else {
         return Ok(None);
     };
-    let folder = store.folder(account.id, FolderRole::Inbox, "INBOX")?;
-    if mail.folder != folder.id {
+    let Some(folder) = store.folder_by_id(account.id, mail.folder)? else {
         return Ok(None);
-    }
-    let mut session = surroundings.session(account, password).await?;
+    };
+    let mut session = surroundings.session(account, proof).await?;
     // With another numbering the number would name another mail.
-    let raw = if session.open_inbox(false).await? == folder.uidvalidity {
+    let raw = if session.open(&folder.name, false).await?.uidvalidity == folder.uidvalidity {
         session.whole(mail.uid).await?
     } else {
         None
@@ -41,53 +39,65 @@ async fn fetch(
     Ok(raw)
 }
 
-/// Saves the content of the mail `key`, unless it is there already. A mail that is gone stays
+/// Saves the content of the mail `key`, unless it is there already with all an answer needs. A mail that is gone stays
 /// without content.
 pub(crate) async fn content(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
+    proof: Proof,
     key: MessageKey,
 ) -> Result<(), SyncError> {
     let mut store = MailStore::open(surroundings.database())?;
-    if store.body(key)?.is_some() {
+    if store.body(key)?.is_some_and(|body| body.headers.is_some()) {
         return Ok(());
     }
-    if let Some(raw) = fetch(&surroundings, &account, &password, key).await? {
+    if let Some(raw) = fetch(&surroundings, &account, &proof, key).await? {
         let content = read::content(&raw);
         store.save_body(key, &content.body, &content.attachments, &content.preview)?;
     }
     Ok(())
 }
 
-/// The file in `part` of the mail `key`.
-pub(crate) async fn file(
+/// The files in `parts` of the mail `key`, in that order.
+pub(crate) async fn files(
     surroundings: Rc<Surroundings>,
     account: Account,
-    password: SecretString,
-    (key, part): (MessageKey, u32),
+    proof: Proof,
+    (key, parts): (MessageKey, Vec<u32>),
+) -> Result<Vec<Vec<u8>>, SyncError> {
+    let raw = fetch(&surroundings, &account, &proof, key).await?;
+    let raw = raw.ok_or(SyncError::Gone)?;
+    let files = parts.into_iter().map(|part| read::file(&raw, part));
+    files.collect::<Option<_>>().ok_or(SyncError::Gone)
+}
+
+/// The mail `key` as the server has it.
+pub(crate) async fn whole(
+    surroundings: Rc<Surroundings>,
+    account: Account,
+    proof: Proof,
+    key: MessageKey,
 ) -> Result<Vec<u8>, SyncError> {
-    let raw = fetch(&surroundings, &account, &password, key).await?;
-    raw.and_then(|raw| read::file(&raw, part))
-        .ok_or(SyncError::Gone)
+    let raw = fetch(&surroundings, &account, &proof, key).await?;
+    raw.ok_or(SyncError::Gone)
 }
 
 /// Runs `job` for a watched account beside the watching and sends its answer.
 pub(crate) fn beside<T, F>(
     watched: Option<&Watched>,
     done: oneshot::Sender<Result<T, SyncError>>,
-    job: impl FnOnce(Account, SecretString) -> F,
+    job: impl FnOnce(Account, Proof) -> F,
 ) where
     T: 'static,
     F: Future<Output = Result<T, SyncError>> + 'static,
 {
-    let refused = match watched {
+    let refused = match watched.map(|watched| (watched, watched.stopped.get())) {
         None => SyncError::NoPassword,
-        // Only a rejected login ends the watching, and it must not be tried again.
-        Some(watched) if watched.task.is_finished() => ConnectError::Rejected.into(),
-        Some(watched) => {
+        // A login that ended the watching must not be tried again.
+        Some((_, Some(error))) => error.into(),
+        Some((watched, None)) => {
             let id = watched.account.id;
-            let job = job(watched.account.clone(), watched.password.clone());
+            let job = job(watched.account.clone(), watched.proof.clone());
             spawn_local(async move {
                 let answer = job.await;
                 if let Err(error) = &answer {

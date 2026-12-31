@@ -1,15 +1,26 @@
-//! How the app reaches the network: mail servers over IMAP with TLS, the passwords for them,
+//! How the app reaches the network: mail servers over IMAP and SMTP with TLS, the logins for them,
 //! and pictures of mails from the web after a click. Nothing here writes an address, a password or an answer of a server into an error or the log.
 
+mod arrival;
 mod change;
 mod connect;
+mod empty;
 mod error;
+mod folder_edit;
 mod follow;
+mod foreign;
 mod imap;
+mod judge;
 mod load;
+mod oauth;
 mod pass;
+mod proof;
 mod push;
 mod read;
+mod search;
+mod send;
+mod slots;
+mod sweep;
 mod vault;
 mod web;
 mod worker;
@@ -21,7 +32,21 @@ mod testing;
 
 pub use connect::{Connector, Session};
 pub use error::{ConnectError, SyncError, VaultError};
+pub use folder_edit::FolderEdit;
+pub use foreign::{ForeignDraft, ForeignFile, read_draft};
+pub use oauth::{
+    LOGIN_PATIENCE, Login, LoginError, PendingLogin, Provider, TokenError, TokenKeeper, Tokens,
+    sign_in,
+};
+pub use proof::Proof;
 pub use secrecy::SecretString;
+pub use send::{
+    BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,
+};
 pub use vault::Vault;
 pub use web::{WebPicture, web_pictures};
-pub use worker::{EventSender, Events, Fetched, Loaded, SyncEvent, SyncState, Syncer, events};
+pub(crate) use worker::Surroundings;
+pub use worker::{
+    EventSender, Events, Fetched, FetchedFiles, Loaded, Searched, SyncEvent, SyncState, Syncer,
+    Uploading, events,
+};

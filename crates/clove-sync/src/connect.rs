@@ -3,19 +3,24 @@
 
 use std::{io, sync::Arc, time::Duration};
 
-use async_imap::{Client, error::Error as ImapError, imap_proto};
+use async_imap::{Authenticator, Client, error::Error as ImapError, imap_proto};
 use clove_core::mail::{AccountError, AccountSettings, Server, Tls};
+use lettre::transport::smtp::client::TlsParameters;
 use rustls::{
     ClientConfig,
     crypto::{CryptoProvider, ring},
     pki_types::ServerName,
 };
 use rustls_platform_verifier::BuilderVerifierExt;
-use secrecy::{ExposeSecret, SecretString};
-use tokio::{net::TcpStream, runtime, time};
+use secrecy::ExposeSecret;
+use tokio::{net::TcpStream, runtime, sync::OwnedSemaphorePermit, time};
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
-use crate::{ConnectError, imap::Abilities};
+use crate::{
+    ConnectError, Proof,
+    imap::Abilities,
+    proof::{Secret, xoauth2},
+};
 
 /// How long connecting and logging in, or logging out, may take.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -26,6 +31,9 @@ type Secured = TlsStream<TcpStream>;
 pub struct Connector {
     tls: TlsConnector,
     patience: Duration,
+    /// The root of the test certificate, trusted on top of what Windows trusts.
+    #[cfg(test)]
+    pub(crate) extra_root: Option<rustls::pki_types::CertificateDer<'static>>,
 }
 
 /// A connection that is logged in.
@@ -34,6 +42,8 @@ pub struct Session {
     pub(crate) patience: Duration,
     /// What the server said it can do, once it was asked.
     pub(crate) abilities: Option<Abilities>,
+    /// Its place among the connections of its account, given back when it is dropped.
+    pub(crate) slot: Option<OwnedSemaphorePermit>,
 }
 
 impl Connector {
@@ -54,7 +64,29 @@ impl Connector {
         Self {
             tls: TlsConnector::from(Arc::new(config)),
             patience,
+            #[cfg(test)]
+            extra_root: None,
         }
+    }
+
+    pub(crate) fn patience(&self) -> Duration {
+        self.patience
+    }
+
+    /// The TLS settings for sending, with the same trust as for receiving.
+    // Only the tests need the connector for it, to trust their certificate too.
+    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    pub(crate) fn sending_tls(&self, host: &str) -> Result<TlsParameters, ConnectError> {
+        let settings = TlsParameters::builder(host.to_owned());
+        #[cfg(test)]
+        let settings = match &self.extra_root {
+            Some(root) => {
+                let root = lettre::transport::smtp::client::Certificate::from_der(root.to_vec());
+                settings.add_root_certificate(root.map_err(|_| ConnectError::Tls)?)
+            }
+            None => settings,
+        };
+        settings.build_rustls().map_err(|_| ConnectError::Tls)
     }
 
     /// Logs in and out again, to see that an account works. Blocks until then, so it is
@@ -63,15 +95,11 @@ impl Connector {
     /// # Errors
     ///
     /// Says which step failed, see [`ConnectError`].
-    pub fn check(
-        &self,
-        account: &AccountSettings,
-        password: &SecretString,
-    ) -> Result<(), ConnectError> {
+    pub fn check(&self, account: &AccountSettings, proof: &Proof) -> Result<(), ConnectError> {
         let runtime = runtime::Builder::new_current_thread().enable_all().build();
         let runtime = runtime.map_err(|error| ConnectError::Unreachable(error.kind()))?;
         runtime.block_on(async {
-            let session = self.connect(account, password).await?;
+            let session = self.connect(account, proof).await?;
             // The login is what was asked about; how the goodbye goes changes nothing.
             if let Err(error) = session.logout().await {
                 tracing::info!(%error, "no goodbye from the server");
@@ -88,13 +116,14 @@ impl Connector {
     pub async fn connect(
         &self,
         account: &AccountSettings,
-        password: &SecretString,
+        proof: &Proof,
     ) -> Result<Session, ConnectError> {
         account.check().map_err(ConnectError::Settings)?;
         let attempt = async {
+            // First, so that no server waits while a token is renewed.
+            let secret = proof.secret().await?;
             let client = self.open(&account.server).await?;
-            let login = client.login(&account.user, password.expose_secret());
-            login.await.map_err(|(error, _)| failure(&error))
+            log_in(client, &account.user, secret).await
         };
         let imap = time::timeout(self.patience, attempt)
             .await
@@ -103,6 +132,7 @@ impl Connector {
             imap,
             patience: self.patience,
             abilities: None,
+            slot: None,
         })
     }
 
@@ -133,6 +163,19 @@ impl Connector {
 }
 
 impl Session {
+    /// How many mails the inbox holds. Looks only, nothing is marked as read.
+    ///
+    /// # Errors
+    ///
+    /// If the server does not say.
+    pub async fn inbox_size(&mut self) -> Result<u32, ConnectError> {
+        let look = time::timeout(self.patience, self.imap.examine("INBOX"));
+        let inbox = look.await.map_err(|_| ConnectError::Timeout)?;
+        inbox
+            .map(|inbox| inbox.exists)
+            .map_err(|error| failure(&error))
+    }
+
     /// Says goodbye to the server.
     ///
     /// # Errors
@@ -143,6 +186,33 @@ impl Session {
         let answer = goodbye.await.map_err(|_| ConnectError::Timeout)?;
         answer.map_err(|error| failure(&error))
     }
+}
+
+/// The one answer XOAUTH2 has. A server that says no sends its reason as a second question,
+/// and only says its no after an empty answer to that.
+struct Xoauth2(Option<String>);
+
+impl Authenticator for Xoauth2 {
+    type Response = String;
+
+    fn process(&mut self, _: &[u8]) -> String {
+        self.0.take().unwrap_or_default()
+    }
+}
+
+async fn log_in(
+    client: Client<Secured>,
+    user: &str,
+    secret: Secret,
+) -> Result<async_imap::Session<Secured>, ConnectError> {
+    let answer = match secret {
+        Secret::Password(password) => client.login(user, password.expose_secret()).await,
+        Secret::Token(token) => {
+            let message = Xoauth2(Some(xoauth2(user, &token)));
+            client.authenticate("XOAUTH2", message).await
+        }
+    };
+    answer.map_err(|(error, _)| failure(&error))
 }
 
 /// The cryptography under TLS.

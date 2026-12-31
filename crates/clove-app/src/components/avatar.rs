@@ -1,11 +1,16 @@
-//! A sender as a circle with initials. Never a picture from the web.
+//! A sender as a circle with initials in a quiet color. Never a picture from the web.
 
 use gpui_kit::{
-    AnyElement, App, FontWeight, IntoElement as _, ParentElement as _, SharedString, Styled as _,
-    div, px,
+    AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _,
+    base::TestSupportExt as _, div, px,
 };
 
-use crate::theme;
+use super::{icon::hint, shown::shown};
+use crate::theme::{self, Palette};
+
+/// How much of its color a circle shows, so that the initials stay easy to read.
+const TINT: f32 = 0.44;
 
 /// The first letters of the first and the last word of a name.
 fn initials(name: &str) -> String {
@@ -14,6 +19,26 @@ fn initials(name: &str) -> String {
     let first = words.next();
     let letters = first.into_iter().chain(words.next_back());
     letters.flat_map(char::to_uppercase).collect()
+}
+
+/// Which of `count` colors a name has: always the same one, however it is written.
+fn shade(name: &str, count: usize) -> usize {
+    let letters = name.chars().flat_map(char::to_lowercase);
+    let sum = letters.fold(7_usize, |sum, letter| {
+        sum.wrapping_mul(31).wrapping_add(letter as usize)
+    });
+    sum % count
+}
+
+/// The color behind the initials. Nobody known is grey.
+fn tint(name: &str, c: &Palette) -> Rgba {
+    if initials(name).is_empty() {
+        return c.control_hover;
+    }
+    // The last one is grey.
+    let [colors @ .., _] = c.addresses();
+    let color = colors[shade(name, colors.len())];
+    Rgba { a: TINT, ..color }
 }
 
 /// The circle of `name`, which a screen reader leaves out as the name stands beside it.
@@ -27,16 +52,67 @@ pub fn avatar(name: &str, cx: &App) -> AnyElement {
         .items_center()
         .justify_center()
         .rounded(px(17.))
-        .bg(c.control_hover)
+        .bg(tint(name, c))
         .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(SharedString::from(initials(name)))
         .into_any_element()
 }
 
+/// A dot in `color` at the lower right of the circle. `ring` is the color behind the circle, so
+/// that the dot stands apart from it.
+fn badge(color: Rgba, ring: Rgba) -> Div {
+    div()
+        .absolute()
+        .right(px(-3.))
+        .bottom(px(-3.))
+        .size(px(14.))
+        .rounded(px(7.))
+        .border_2()
+        .border_color(ring)
+        .bg(color)
+}
+
+/// The circle of `name` with the color of the address a mail came to, which is named under the
+/// pointer. `behind` is the color the circle is drawn on.
+pub(super) fn avatar_of(
+    name: &str,
+    address: Option<(SharedString, Rgba)>,
+    behind: Rgba,
+    cx: &App,
+) -> AnyElement {
+    let circle = avatar(name, cx);
+    let Some((address, color)) = address else {
+        return circle;
+    };
+    div()
+        .id("avatar-address")
+        .test_support()
+        .relative()
+        .child(circle)
+        .child(badge(color, behind))
+        .tooltip(hint(shown(address)))
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_keeps_its_color_and_names_differ() {
+        assert_eq!(shade("GitHub", 6), shade("github", 6));
+        let names = [
+            "GitHub",
+            "Proton",
+            "OpenAI",
+            "Miriam Vogt",
+            "Bahnreisen",
+            "Tom",
+        ];
+        let shades: std::collections::HashSet<_> = names.map(|name| shade(name, 6)).into();
+        assert!(shades.len() >= 3, "{shades:?}");
+    }
 
     #[test]
     fn initials_are_taken_from_the_first_and_last_word() {

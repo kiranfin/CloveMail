@@ -3,21 +3,20 @@
 use std::{rc::Rc, sync::Arc};
 
 use gpui_kit::{
-    AnyElement, App, ElementId, Entity, FocusHandle, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window,
-    base::{FocusTrapElement as _, TestSupportExt as _},
-    div, px,
+    AnyElement, App, ElementId, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window,
+    base::TestSupportExt as _, div, px,
 };
 
 use super::Scrolled;
-use super::{ActionButton, IconButton, floating, shown::shown};
-use crate::{strings, theme};
+use super::{
+    ActionButton, NORMAL, floating,
+    frame::{CancelHandler, framed, heading},
+    shown::shown,
+};
 
 /// Wide enough for a short question.
 const WIDTH: f32 = 430.;
-
-type CancelHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// What a dialog keeps while it is on screen.
 struct Parts {
@@ -132,95 +131,48 @@ impl Dialog {
 impl RenderOnce for Dialog {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let held = self.keyboard(window, cx);
-        let veil = theme::current(cx).colors.veil;
         let column = div()
             .track_focus(&held)
             .px(px(20.))
             .pt(px(4.))
-            .pb(px(10.))
+            // Without buttons the body has the card's own padding below it.
+            .pb(px(if self.buttons.is_empty() { 20. } else { 10. }))
             .flex()
             .flex_col()
             .gap(px(12.))
             .children(self.body);
         let body = Scrolled::column("dialog-body", column).min_h_0();
-        let footer = div()
-            .flex_shrink_0()
-            .flex()
-            .justify_end()
-            .gap(px(8.))
-            .px(px(20.))
-            .pt(px(12.))
-            .pb(px(18.))
-            .children(self.buttons);
-        // To a screen reader the card is a dialog of this name, which holds the rest back.
-        let key = ElementId::NamedChild(Arc::new(ElementId::from(&self.focus)), "card".into());
+        let footer = (!self.buttons.is_empty()).then(|| {
+            div()
+                .id("dialog-footer")
+                .test_support()
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .gap(px(8.))
+                .px(px(20.))
+                .pt(px(12.))
+                .pb(px(18.))
+                .children(self.buttons)
+        });
+        let ids = ("dialog-title", "dialog-close");
         let card = floating(cx)
-            .id(key)
-            .role(Role::Dialog)
-            .aria_label(self.title.clone())
-            .a11y_synthetic_children(|card| card.parent_node().set_modal())
             .w(self.width)
             .max_h_full()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .child(heading(self.title, Rc::clone(&self.on_cancel)))
+            .child(heading(ids, self.title.clone(), Rc::clone(&self.on_cancel)))
             .child(body)
-            .child(footer);
-        let on_cancel = self.on_cancel;
-        div()
-            .absolute()
-            .inset_0()
-            .p(px(20.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(veil)
-            .occlude()
-            .capture_key_down(move |event, window, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    on_cancel(window, cx);
-                }
-            })
-            .child(card)
-            .focus_trap(ElementId::from(&self.focus), &self.focus)
+            .children(footer);
+        framed(
+            card,
+            self.title,
+            &self.focus,
+            self.on_cancel,
+            NORMAL,
+            window,
+            cx,
+        )
     }
-}
-
-/// The title and the cross.
-fn heading(title: SharedString, on_close: CancelHandler) -> AnyElement {
-    let close = IconButton::new(
-        "dialog-close",
-        "close",
-        strings::CLOSE,
-        move |_, window, cx| on_close(window, cx),
-    )
-    .last_in_tab_order();
-    div()
-        .h(px(48.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(12.))
-        .pl(px(20.))
-        .pr(px(10.))
-        .child(named(title))
-        .child(close)
-        .into_any_element()
-}
-
-fn named(title: SharedString) -> impl IntoElement {
-    div()
-        .id("dialog-title")
-        .test_support()
-        .role(Role::Heading)
-        .aria_label(title.clone())
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .text_size(px(15.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(title)
 }

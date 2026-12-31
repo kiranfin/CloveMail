@@ -1,7 +1,10 @@
 //! A small IMAP server inside the test program, on a port of this PC that Windows picks. It
 //! writes down what it was told and whether that came encrypted.
 
+pub(crate) mod graph;
 mod mailbox;
+pub(crate) mod smtp;
+mod status;
 
 use std::sync::{Arc, Mutex};
 
@@ -12,7 +15,7 @@ use rustls::{
     pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject},
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufStream},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufStream},
     net::{TcpListener, TcpStream},
 };
 use tokio_rustls::TlsAcceptor;
@@ -24,6 +27,12 @@ const ACCEPTED: &str = r#""jo@example.org" "se\"cr\\et""#;
 
 /// The same password as the user types it.
 pub(crate) const PASSWORD: &str = r#"se"cr\et"#;
+
+/// The only access token the servers take, and its XOAUTH2 message as it arrives.
+pub(crate) const TOKEN: &str = "access-1";
+pub(crate) const BEARER: &str = "dXNlcj1qb0BleGFtcGxlLm9yZwFhdXRoPUJlYXJlciBhY2Nlc3MtMQEB";
+/// The reason a server gives before its no.
+pub(crate) const REASON: &str = "eyJzdGF0dXMiOiI0MDAifQ==";
 
 /// How the server behaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +133,7 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
     heard: &Heard,
     inbox: &Mutex<Inbox>,
 ) {
+    let mut open = String::new();
     while let Some((tag, command)) = hear(&mut stream, true, heard).await {
         if inbox.lock().unwrap().hangs_up_on(&command) {
             return;
@@ -135,19 +145,110 @@ async fn commands<S: AsyncRead + AsyncWrite + Unpin>(
                 format!("{tag} NO [AUTHENTICATIONFAILED] wrong for jo@example.org")
             };
             say(&mut stream, &answer).await;
+        } else if command == "AUTHENTICATE XOAUTH2" {
+            if xoauth2(&mut stream, &tag, heard).await.is_none() {
+                return;
+            }
         } else if command == "LOGOUT" {
             say(&mut stream, &format!("* BYE\r\n{tag} OK done")).await;
         } else if command == "IDLE" {
             if mailbox::idle(&mut stream, &tag, inbox).await.is_none() {
                 return;
             }
+        } else if command.starts_with("UID SEARCH ") && command.ends_with('}') {
+            let Some(command) = literals(&mut stream, command, heard).await else {
+                return;
+            };
+            let answer = inbox.lock().unwrap().answer(&tag, &command, &mut open);
+            if stream.write_all(&answer).await.is_err() || stream.flush().await.is_err() {
+                return;
+            }
+        } else if let Some(asked) = command.strip_prefix("APPEND ") {
+            if take(&mut stream, &tag, asked, inbox).await.is_none() {
+                return;
+            }
         } else {
-            let answer = inbox.lock().unwrap().answer(&tag, &command);
+            let answer = inbox.lock().unwrap().answer(&tag, &command, &mut open);
             if stream.write_all(&answer).await.is_err() || stream.flush().await.is_err() {
                 return;
             }
         }
     }
+}
+
+/// Asks for each word that is announced by its length, and puts it in its place in quotes.
+async fn literals<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    mut command: String,
+    heard: &Heard,
+) -> Option<String> {
+    while command.ends_with('}') {
+        let at = command.rfind('{')?;
+        say(stream, "+ go ahead").await;
+        let line = raw(stream, heard).await?;
+        let length: usize = command[at + 1..command.len() - 1].parse().ok()?;
+        let (word, rest) = line.split_at_checked(length)?;
+        command = format!("{}\"{word}\"{rest}", &command[..at]);
+    }
+    Some(command)
+}
+
+/// Takes the token, or says why not and waits for the empty line before the no.
+async fn xoauth2<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    tag: &str,
+    heard: &Heard,
+) -> Option<()> {
+    say(stream, "+ ").await;
+    if raw(stream, heard).await? == BEARER {
+        say(stream, &format!("{tag} OK welcome")).await;
+    } else {
+        say(stream, &format!("+ {REASON}")).await;
+        raw(stream, heard).await?;
+        say(stream, &format!("{tag} NO [AUTHENTICATIONFAILED] wrong")).await;
+    }
+    Some(())
+}
+
+/// A line that is no command, `None` once the client is gone.
+async fn raw<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    heard: &Heard,
+) -> Option<String> {
+    let mut line = String::new();
+    if stream.read_line(&mut line).await.ok()? == 0 {
+        return None;
+    }
+    let line = line.trim_end().to_owned();
+    heard.lock().unwrap().push((true, line.clone()));
+    Some(line)
+}
+
+/// Takes the mail of an `APPEND`, whose length the command ends with.
+async fn take<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut BufStream<S>,
+    tag: &str,
+    asked: &str,
+    inbox: &Mutex<Inbox>,
+) -> Option<()> {
+    if inbox.lock().unwrap().refuses("APPEND") {
+        say(stream, &format!("{tag} NO not allowed")).await;
+        return Some(());
+    }
+    let (folder, rest) = asked.strip_prefix('"')?.split_once('"')?;
+    let length: usize = rest
+        .rsplit_once('{')?
+        .1
+        .trim_end_matches('}')
+        .parse()
+        .ok()?;
+    say(stream, "+ go ahead").await;
+    let mut mail = vec![0; length + 2];
+    stream.read_exact(&mut mail).await.ok()?;
+    let mail = String::from_utf8_lossy(&mail[..length]).into_owned();
+    inbox.lock().unwrap().append(folder, mail);
+    say(stream, &format!("{tag} OK done")).await;
+    Some(())
 }
 
 async fn say<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut BufStream<S>, line: &str) {

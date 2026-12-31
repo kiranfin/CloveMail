@@ -2,17 +2,49 @@
 
 mod account;
 mod actions;
+mod compose;
+mod design;
+mod emptying;
+mod folders;
 mod inbox;
+mod microsoft;
+mod moving;
+mod notifications;
 mod reader;
+mod rule_editor;
+mod rules;
+mod search;
+mod send;
+mod settings;
+mod snooze;
+mod spam;
+mod start;
 mod sync;
 mod text;
+mod why;
 
 pub use account::*;
 pub use actions::*;
+pub use compose::*;
+pub use design::*;
+pub use emptying::*;
+pub use folders::*;
 pub use inbox::*;
+pub use microsoft::*;
+pub use moving::*;
+pub use notifications::*;
 pub use reader::*;
+pub use rule_editor::*;
+pub use rules::*;
+pub use search::*;
+pub use send::*;
+pub use settings::*;
+pub use snooze::*;
+pub use spam::*;
+pub use start::*;
 pub use sync::*;
 pub use text::*;
+pub use why::*;
 
 /// Name of the app.
 pub const APP_NAME: &str = "Clove Mail";
@@ -53,11 +85,9 @@ pub const SIDEBAR_KEYS: Text = Text::new("Strg+B", "Ctrl+B");
 /// Menu entry.
 pub const REDUCE_MOTION: Text = Text::new("Weniger Bewegung", "Reduce motion");
 
-/// Toolbar button and menu heading: how the app looks.
+/// Toolbar button and heading of its page: how the app looks.
 pub const DESIGN: Text = Text::new("Gestalten", "Design");
-/// Submenu of ready made looks.
-pub const MOOD: Text = Text::new("Stimmung", "Mood");
-/// Submenu of color schemes.
+/// A line of the design page.
 pub const SCHEME: Text = Text::new("Farbschema", "Color scheme");
 /// Submenu of languages.
 pub const LANGUAGE: Text = Text::new("Sprache", "Language");

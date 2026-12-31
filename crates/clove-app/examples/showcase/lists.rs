@@ -2,9 +2,9 @@
 
 use clove_app::{
     components::{
-        AttachmentChip, DragChip, GroupHeading, IconButton, Limits, MailLines, MailRow, NavEntry,
-        PanelHeading, Scrolled, Split, TabActions, TabItem, group_divider, icon, panel,
-        progress_bar, spoken, tab_strip, told,
+        ActionButton, AttachmentChip, ButtonKind, DragChip, GroupHeading, IconButton, Limits,
+        MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
+        TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
     },
     theme,
 };
@@ -50,6 +50,7 @@ impl Showcase {
             vec![
                 block(t("Mailzeilen", "Mail rows"), mail_rows(cx), cx),
                 block(t("Anhang", "Attachment"), vec![attachment()], cx),
+                block(t("Ausgang", "Outbox"), vec![outgoing(cx)], cx),
                 block("Tabs", vec![self.tabs(cx)], cx),
                 block(t("Flächen", "Panels"), vec![self.panels(cx)], cx),
             ],
@@ -80,7 +81,9 @@ impl Showcase {
             )
             .into_any_element(),
             entry("e-private", "start", c.addr_koralle, "Privat")
+                .detail(Some("kim@example.org".into()))
                 .count(3)
+                .fold(true, |_, _, _| {})
                 .into_any_element(),
             entry(
                 "e-bills",
@@ -88,7 +91,7 @@ impl Showcase {
                 c.addr_koralle,
                 t("Rechnungen", "Bills"),
             )
-            .indented(true)
+            .depth(1)
             .into_any_element(),
             entry("e-cursor", "cap", c.addr_blau, "Studium")
                 .listed(true)
@@ -145,19 +148,21 @@ impl Showcase {
     }
 }
 
-/// An unread row, a read one and the chosen one with the keyboard on it.
+/// A row that looks like spam with its folder, an unread one, one without the color of an address
+/// and the chosen one with the keyboard on it.
 fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
     let c = &theme::current(cx).colors;
     let row = |number: usize, sender: &'static str, subject: &'static str| {
         let lines = MailLines {
             sender: sender.into(),
+            person: sender.into(),
             subject: subject.into(),
             date: "08:04".into(),
             address: "Privat".into(),
-            color: c.addr_koralle,
+            color: (number != 2).then_some(c.addr_koralle),
+            folder: (number == 4).then(|| "Spam".into()),
         };
-        let mark = icon("start", c.addr_koralle);
-        MailRow::new(("row", number), mark, lines, |_, _, _| {})
+        MailRow::new(("row", number), lines, |_, _, _| {})
     };
     let new = row(
         1,
@@ -174,7 +179,10 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
         "Lea Brandt",
         t("Angebot ist freigegeben", "Offer approved"),
     );
+    let spam = row(4, "Gewinnzentrale", t("Du hast gewonnen", "You have won"));
     vec![
+        spam.spam(true, t("Sieht nach Spam aus", "Looks like spam"))
+            .into_any_element(),
         new.unread(true, t("Ungelesen", "Unread"))
             .into_any_element(),
         read.into_any_element(),
@@ -187,10 +195,29 @@ fn attachment() -> AnyElement {
         "file",
         t("Jahresabrechnung_2026.pdf", "Annual_statement_2026.pdf"),
         "214 KB",
+        t("Anhang öffnen", "Open attachment"),
+        |_, _, _| {},
+    );
+    let save = IconButton::new(
+        "sample-save",
+        "download",
         t("Anhang speichern", "Save attachment"),
         |_, _, _| {},
     );
-    div().child(chip).into_any_element()
+    let written =
+        AttachmentChip::still("sample-file", "Plan.pdf", "48 KB").beside(IconButton::new(
+            "sample-remove",
+            "close",
+            t("Entfernen", "Remove"),
+            |_, _, _| {},
+        ));
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(8.))
+        .child(chip.beside(save))
+        .child(written)
+        .into_any_element()
 }
 
 /// A panel with rows that scroll; each row is read as one sentence.
@@ -227,4 +254,24 @@ fn other(cx: &gpui_kit::App) -> AnyElement {
         tools: Vec::new(),
     };
     panel("other-panel", heading, div(), t("Leer", "Empty"), cx)
+}
+
+/// A mail of the outbox that did not go out.
+fn outgoing(cx: &gpui_kit::App) -> AnyElement {
+    let button = |id, label| ActionButton::new(id, label, ButtonKind::Secondary).small();
+    let why = t(
+        "Der Server lehnt die Mail ab.",
+        "The server refuses the mail.",
+    );
+    OutboxRow::new(
+        "outgoing",
+        icon("mail", theme::current(cx).colors.accent),
+        "max@example.org",
+        t("Urlaub", "Holiday"),
+        why,
+    )
+    .bad(true)
+    .action(button("again", t("Noch einmal", "Try again")))
+    .action(button("edit", t("Bearbeiten", "Edit")))
+    .into_any_element()
 }

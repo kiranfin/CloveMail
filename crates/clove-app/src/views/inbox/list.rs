@@ -2,25 +2,26 @@
 
 use std::ops::Range;
 
-use clove_core::mail::{Account, MessageKey};
+use clove_core::mail::{Account, FolderRole, Mailbox};
 use clove_store::ListedMail;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, base::TestSupportExt as _, div, px, uniform_list,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Window, base::TestSupportExt as _, div, px, uniform_list,
 };
 use jiff::ZonedDateTime;
 
-use super::{Inbox, Load, date::date_label};
+use super::{EmptyWanted, Inbox, Load, Place, date::date_label, folder_glyph, folder_label};
 use crate::{
     components::{
-        MailLines, MailRow, OpenMenu, PanelHeading, Scrolled, address_color, address_mark, panel,
-        said,
+        ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
+        address_color, panel, said, state_screen, surface,
     },
     strings, theme,
+    views::start_page::{kind_glyph, kind_name},
 };
 
 /// Width of the list.
-const LIST: f32 = 340.;
+const LIST: f32 = 360.;
 
 /// The chosen language's text, or `words` if there are some.
 fn or(words: &str, none: strings::Text) -> SharedString {
@@ -42,33 +43,50 @@ impl Inbox {
     ) -> MailRow {
         let settings = &account.settings;
         let key = mail.key;
+        let sent = self.place.folder().and_then(|f| f.role) == Some(FolderRole::Sent);
+        let (sender, person) = if sent {
+            let to: Vec<_> = mail.to.iter().map(Mailbox::shown_as).collect();
+            let first = to.first().copied().unwrap_or_default();
+            let all = format!("{}{}", strings::TO_PREFIX, to.join(", "));
+            (all.into(), first)
+        } else {
+            let from = mail.from.shown_as();
+            (or(from, strings::NO_SENDER), from)
+        };
+        // Where every mail is of one address, its color says nothing.
+        let several = self.place.account().is_none() && self.accounts.len() > 1;
         let lines = MailLines {
-            sender: or(mail.from.shown_as(), strings::NO_SENDER),
+            sender,
+            person: person.to_owned().into(),
             subject: or(&mail.subject, strings::NO_SUBJECT),
             date: date_label(mail.received, now).into(),
             address: settings.name.clone().into(),
-            color: address_color(settings.color, cx),
+            color: several.then(|| address_color(settings.color, cx)),
+            folder: self.found_in(key),
         };
-        let mark = address_mark(settings.symbol, settings.color, cx);
-        let pick = cx.listener(move |this: &mut Self, _, window: &mut Window, cx| {
-            this.pick(key, window, cx);
-        });
+        let pick = cx.listener(
+            move |this: &mut Self, event: &ClickEvent, window: &mut Window, cx| {
+                this.focus.focus(window, cx);
+                this.select(key, event.modifiers(), cx);
+            },
+        );
+        let (dragged, words) = self.dragged(key);
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
-        MailRow::new(("mail", number), mark, lines, pick)
+        let row = MailRow::new(("mail", number), lines, pick)
             .on_menu(move |position, window, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
             })
             .unread(!mail.seen, strings::UNREAD)
-            .selected(self.selected == Some(key), cursor)
-    }
-
-    fn pick(&mut self, key: MessageKey, window: &mut Window, cx: &mut Context<Self>) {
-        self.selected = Some(key);
-        self.open_picked(cx);
-        self.focus.focus(window, cx);
-        cx.notify();
+            .starred(mail.flagged, strings::STARRED)
+            .spam(mail.spam, strings::MARKED_SPAM)
+            .selected(
+                self.selection.contains(key),
+                cursor && self.selection.cursor == Some(key),
+            )
+            .carried(dragged, words);
+        self.found_row(row, key)
     }
 
     /// The rows that are on screen.
@@ -85,18 +103,19 @@ impl Inbox {
         let now = ZonedDateTime::now();
         let cursor = self.focus.is_focused(window);
         let places = self.listed.get(range).unwrap_or_default();
+        let parts = Cascade::of("inbox-rows-in", self.shows, window, cx);
         let mut rows = Vec::with_capacity(places.len());
         for mail in places.iter().map(|&i| &mails[i]) {
             let account = self.accounts.iter().find(|a| a.id == mail.account);
             if let Some(account) = account {
                 let row = self.row(mail, account, &now, cursor, cx);
-                rows.push(row.into_any_element());
+                rows.push(parts.part(rows.len(), row).into_any_element());
             }
         }
         rows
     }
 
-    fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self.listed.len();
         let list = uniform_list("mail-rows", count, cx.processor(Self::rows));
         let list = Scrolled::rows("mail-scroll", list, &self.scroll).size_full();
@@ -109,24 +128,90 @@ impl Inbox {
             .flex()
             .flex_col()
             .children(self.trouble(cx))
+            .children(self.trash_tools(cx))
             .child(list.flex_1().min_h_0())
             .into_any_element()
     }
 
+    /// Above the mails of a trash, the button that empties it.
+    fn trash_tools(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let folder = self.place.folder()?;
+        if folder.role != Some(FolderRole::Trash) {
+            return None;
+        }
+        let account = folder.account;
+        let ask = cx.listener(move |_, _, _, cx| cx.emit(EmptyWanted(account)));
+        let kind = ButtonKind::SecondaryDanger;
+        let button = ActionButton::new("trash-empty", strings::EMPTY_TRASH, kind)
+            .small()
+            .on_click(ask);
+        let row = div().flex_shrink_0().flex().px(px(8.)).pb(px(8.));
+        Some(row.child(button).into_any_element())
+    }
+
     fn heading(&self, cx: &Context<Self>) -> PanelHeading {
         let muted = theme::current(cx).colors.muted;
-        let only = self.accounts.iter().find(|a| Some(a.id) == self.only);
+        let only = self.place.account();
+        let only = self.accounts.iter().find(|a| Some(a.id) == only);
         let place = only.map_or_else(
             || strings::ALL_ADDRESSES.into(),
             |account| SharedString::from(account.settings.name.clone()),
         );
         let place = said(place).min_w_0().truncate().text_color(muted);
+        if let Some(search) = &self.search {
+            let place = said(strings::IN_ALL_ADDRESSES.get());
+            return PanelHeading {
+                icon: "search",
+                title: Self::result_texts(search).0,
+                active: true,
+                tools: vec![
+                    place
+                        .min_w_0()
+                        .truncate()
+                        .text_color(muted)
+                        .into_any_element(),
+                ],
+            };
+        }
+        let (icon, title) = match &self.place {
+            Place::Folder(folder) => (
+                folder_glyph(folder.role),
+                folder_label(folder.role, &folder.name),
+            ),
+            Place::Waiting(kind, _) => (kind_glyph(*kind), kind_name(*kind).into()),
+            _ => ("inbox", strings::INBOX.into()),
+        };
         PanelHeading {
-            icon: "inbox",
-            title: strings::INBOX.into(),
+            icon,
+            title,
             active: true,
             tools: vec![place.into_any_element()],
         }
+    }
+
+    /// Where the picked mail is read, or what is to be done with several.
+    fn beside(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.selection.marked.len();
+        if count == 0 {
+            return self.reader.clone().into_any_element();
+        }
+        let clear = cx.listener(|this: &mut Self, _, window, cx| {
+            this.focus.focus(window, cx);
+            this.clear_selection(cx);
+        });
+        let clear = ActionButton::new(
+            "clear-selection",
+            strings::CLEAR_SELECTION,
+            ButtonKind::Secondary,
+        )
+        .on_click(clear);
+        let details = [
+            strings::SELECTED_HINT.into(),
+            strings::SELECTION_KEYS.into(),
+        ];
+        let heading = format!("{count} {}", strings::SELECTED);
+        let screen = state_screen("selection", None, heading, details, vec![clear], cx);
+        surface(screen, cx)
     }
 
     /// How many mails are listed, and how many of them are new.
@@ -145,26 +230,40 @@ impl Inbox {
 
 impl Render for Inbox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = match self.instead(cx) {
-            Some(state) => div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .child(state)
-                .into_any_element(),
-            None => self.mails(cx),
+        let (body, foot) = if let Some(search) = &self.search {
+            (self.results(search, cx), Self::result_texts(search).1)
+        } else {
+            let body = match self.instead(cx) {
+                Some(state) => div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(state)
+                    .into_any_element(),
+                None => self.mails(cx),
+            };
+            (body, self.foot())
         };
         let heading = self.heading(cx);
-        let list = panel("inbox-panel", heading, body, self.foot(), cx);
+        let list = panel("inbox-panel", heading, body, foot, cx);
         div()
             .id("inbox-page")
             .test_support()
             .flex_1()
             .min_w_0()
+            // Without this a long mail makes the page taller than the window, and nothing scrolls.
+            .min_h_0()
             .flex()
             .gap(px(8.))
             .child(div().w(px(LIST)).flex_shrink_0().child(list))
-            .child(div().flex_1().min_w_0().child(self.reader.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.beside(cx)),
+            )
             .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

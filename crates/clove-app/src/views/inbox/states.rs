@@ -7,9 +7,10 @@ use gpui_kit::{
     SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::{Inbox, Load};
+use super::{Check, FolderPlace, Inbox, Load};
 use crate::{
-    components::{ActionButton, ButtonKind, said, state_screen},
+    accounts::EXPIRED,
+    components::{ActionButton, ButtonKind, Late, said, state_screen},
     strings, theme,
     views::{AddAddress, start_page::broken_screen, sync_status::sync_status},
 };
@@ -23,14 +24,17 @@ impl Inbox {
     /// The listed addresses with their state.
     fn shown(&self) -> impl Iterator<Item = (&Account, Option<SyncState>)> {
         let wanted = self.accounts.iter();
-        let wanted = wanted.filter(|a| self.only.is_none_or(|only| only == a.id));
+        let wanted = wanted.filter(|a| self.place.account().is_none_or(|only| only == a.id));
         wanted.map(|account| (account, self.states.get(&account.id).copied()))
     }
 
-    /// What went wrong with the listed addresses, a line for each.
-    fn failures(&self) -> Vec<SharedString> {
+    /// What went wrong with the listed addresses, a line for each. `besides` is a state that
+    /// is said elsewhere.
+    fn failures(&self, besides: Option<SyncState>) -> Vec<SharedString> {
         let failed = self.shown().filter_map(|(account, state)| {
-            let wrong = |s: &SyncState| matches!(s, SyncState::Failed(_) | SyncState::Refused(_));
+            let wrong = |s: &SyncState| {
+                matches!(s, SyncState::Failed(_) | SyncState::Refused(_)) && Some(*s) != besides
+            };
             let state = state.filter(wrong)?;
             let status = sync_status(Some(state));
             Some(format!("{}: {status}", account.settings.name).into())
@@ -64,8 +68,11 @@ impl Inbox {
         }
     }
 
-    fn no_mails(&self, cx: &App) -> AnyElement {
-        let failures = self.failures();
+    fn no_mails(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.place.folder().is_some_and(FolderPlace::unwatched) {
+            return self.no_mails_in_folder(cx);
+        }
+        let failures = self.failures(None);
         if !failures.is_empty() {
             let id = "inbox-unfetched";
             let none = Vec::new();
@@ -74,13 +81,44 @@ impl Inbox {
         if self.under_way() {
             return loading(cx);
         }
+        if self.place.folder().is_some() {
+            return folder_empty(cx);
+        }
         let (heading, detail) = (strings::INBOX_EMPTY, strings::INBOX_EMPTY_DETAIL);
         quiet("inbox-empty", heading, detail, cx)
     }
 
+    /// An opened folder without mails: still looked at, not reached, or empty.
+    fn no_mails_in_folder(&self, cx: &mut Context<Self>) -> AnyElement {
+        match self.check {
+            Some(Check::Running | Check::Landing) => loading(cx),
+            Some(Check::Failed(error)) => {
+                let again = cx.listener(|this: &mut Inbox, _, _, cx| {
+                    this.check_opened(cx);
+                    cx.notify();
+                });
+                let again =
+                    ActionButton::new("folder-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+                        .on_click(again);
+                let why = vec![sync_status(Some(SyncState::Failed(error))).into()];
+                let id = "folder-failed";
+                state_screen(id, None, strings::FETCH_FAILED, why, vec![again], cx)
+            }
+            None => folder_empty(cx),
+        }
+    }
+
     /// A line above the mails while an address among them cannot be fetched.
     pub(super) fn trouble(&self, cx: &App) -> Option<AnyElement> {
-        let mut failures = self.failures();
+        // The notice above the page says that a login expired.
+        let mut failures = self.failures(Some(EXPIRED));
+        if let Some(Check::Failed(error)) = self.check {
+            let status = sync_status(Some(SyncState::Failed(error)));
+            // Often the address as a whole fails, which is said above already.
+            if !failures.iter().any(|line| line.ends_with(&status)) {
+                failures.push(status.into());
+            }
+        }
         if self.not_saved {
             failures.push(strings::ACTION_FAILED.into());
         }
@@ -99,6 +137,11 @@ impl Inbox {
             .children(failures.into_iter().map(said));
         Some(lines.into_any_element())
     }
+}
+
+fn folder_empty(cx: &App) -> AnyElement {
+    let (id, heading) = ("folder-empty", strings::FOLDER_EMPTY);
+    state_screen(id, None, heading, Vec::new(), Vec::new(), cx)
 }
 
 fn unreadable(cx: &mut Context<Inbox>) -> AnyElement {
@@ -124,17 +167,12 @@ fn unreadable(cx: &mut Context<Inbox>) -> AnyElement {
 fn loading(cx: &App) -> AnyElement {
     let none = Vec::new();
     let buttons = Vec::new();
-    state_screen(
-        "inbox-loading",
-        None,
-        strings::LOADING_MAILS,
-        none,
-        buttons,
-        cx,
-    )
+    let heading = strings::LOADING_MAILS;
+    let screen = state_screen("inbox-loading", None, heading, none, buttons, cx);
+    Late::new("inbox-late", screen).into_any_element()
 }
 
-fn no_address(cx: &App) -> AnyElement {
+pub(super) fn no_address(cx: &App) -> AnyElement {
     let add = ActionButton::new("inbox-add", strings::ADD_ADDRESS, ButtonKind::Primary)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(AddAddress), cx));
     let details = [strings::NO_ADDRESS_DETAIL.into()];

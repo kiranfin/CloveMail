@@ -1,25 +1,69 @@
 //! The main window: title bar, toolbar, side panel and the page beside it.
 
 mod addresses;
+mod answer;
+mod compose;
+mod design;
+mod dialogs;
+mod discard;
+mod drafts;
+mod expired;
+mod folder_tasks;
+mod forward;
+mod later;
+mod leaving;
 mod menus;
+mod modals;
+mod moving;
+mod notifying;
+mod outgoing;
+mod panel;
 mod preferences;
+mod quit;
+mod rules;
+mod searching;
+mod send;
+mod server_draft;
+mod settings;
+mod start;
+mod tabs;
 mod toolbar;
 
-use std::sync::Arc;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
-use clove_core::{Settings, Store, UiLanguage, mail::AccountId};
-use clove_sync::Events;
+use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
+use clove_store::MailStore;
+use clove_sync::{Events, SyncState};
+use compose::Writing;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, actions, div, px,
+    AnyElement, AppContext as _, Context, Div, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
+    Window, actions, div, px,
 };
 
 use super::{
-    account::AccountDialog, inbox::Inbox, reader::forget_originals, side_panel, start_page,
+    account::AccountDialog,
+    day_dialog::DayDialog,
+    design::DesignPage,
+    drafts::Drafts,
+    folder_dialog::FolderDialog,
+    folders::Tree,
+    inbox::{EmptyWanted, Inbox, MoveAsked, Place, RuleWanted},
+    later::Later,
+    move_picker::MovePicker,
+    outbox::outbox_page,
+    reader::forget_opened,
+    start_page::StartPage,
 };
 use crate::{
     accounts::AccountBook,
-    components::{OpenMenu, SmoothScroll, title_bar, toast},
+    components::{
+        Appear, OpenMenu, SmoothScroll, TOASTS_LOW, TOASTS_OVER_COMPOSER, title_bar, toast, toasts,
+    },
+    notifications::Notifier,
     services::Services,
     strings, theme,
 };
@@ -30,10 +74,35 @@ actions!(
         /// Folds the side panel to its icons, or unfolds it.
         ToggleSidebar,
         /// Opens the dialog for a new address.
-        AddAddress
+        AddAddress,
+        /// Writes a new mail.
+        NewMail,
+        /// Replies to the sender of the picked mail.
+        Reply,
+        /// Replies to everyone of the picked mail.
+        ReplyAll,
+        /// Forwards the picked mail.
+        Forward,
+        /// Closes the draft on screen.
+        CloseTab,
+        /// Never offers the marked recipient suggestion again.
+        ForgetSuggestion,
+        /// Sends the mail on screen.
+        SendMail,
+        /// Searches a folder for the picked mails.
+        MoveMails,
+        /// Searches every address and folder.
+        SearchMails,
+        /// Looks through the open mail.
+        FindInMail,
+        /// Shows the rules of an address.
+        ShowRules,
+        /// Shows the page of settings.
+        ShowSettings
     ]
 );
 
+pub(super) use folder_tasks::FolderTask;
 use menus::Opened;
 
 /// What stands beside the side panel.
@@ -41,19 +110,43 @@ use menus::Opened;
 pub(crate) enum Page {
     Start,
     Inbox,
+    Later,
+    Drafts,
+    Outbox,
+    Design,
 }
 
 /// The main window.
 pub struct Shell {
     store: Store,
-    book: AccountBook,
-    page: Page,
-    inbox: Entity<Inbox>,
+    pub(super) book: AccountBook,
+    pub(super) page: Page,
+    pub(super) inbox: Entity<Inbox>,
+    pub(super) start: Entity<StartPage>,
+    pub(super) later: Entity<Later>,
+    drafts: Entity<Drafts>,
+    /// The address whose drafts are shown, `None` for all.
+    pub(super) drafts_of: Option<AccountId>,
+    pub(super) tree: Tree,
     /// The menu of an address, while it is open.
     address_menu: Option<OpenMenu>,
     /// The dialog of an address, while it is open.
     dialog: Option<(Entity<AccountDialog>, Subscription)>,
+    /// The dialog of a folder, while it is open.
+    folder_dialog: Option<(Entity<FolderDialog>, Subscription)>,
+    rules: rules::Rules,
+    /// The page that changes the look, once it was opened.
+    design: Option<(Entity<DesignPage>, Subscription)>,
+    options: settings::Options,
+    /// The calendar, while it is open.
+    day_dialog: Option<(Entity<DayDialog>, Subscription)>,
+    /// The search for a folder, while it is open.
+    picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
+    /// The dialogs that just closed, while they fade.
+    leaving: leaving::Leaving,
+    /// Tells Windows of new mails.
+    notifier: Entity<Notifier>,
     /// What Windows speaks, for the choice that follows it.
     system: UiLanguage,
     /// Where the keyboard is while it is nowhere in particular, so that shortcuts work.
@@ -61,6 +154,14 @@ pub struct Shell {
     opened: Opened,
     /// Something went wrong that the user has to know.
     trouble: Option<strings::Text>,
+    database: PathBuf,
+    writing: Writing,
+    outbox: outgoing::Outbox,
+    /// The question before a mail goes out, while it is asked.
+    sending: Option<send::SendAnyway>,
+    /// A quit that waits for an answer or for the server.
+    quit: Option<(quit::Quit, FocusHandle)>,
+    _quitting: Subscription,
 }
 
 impl Shell {
@@ -76,16 +177,21 @@ impl Shell {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         // What had the keyboard may be gone, such as a closed menu; shortcuts must go on.
-        cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx))
-            .detach();
+        cx.on_focus_lost(window, Self::keep_keys).detach();
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
-        forget_originals(&database);
+        Self::clear_leftovers(&database);
+        let recovered = services.servers.held_back() > 0;
         let servers = Arc::clone(&services.servers);
+        let start = Self::make_start(database.clone(), window, cx);
+        let later = Self::make_later(database.clone(), cx);
+        let drafts = Self::make_drafts(database.clone(), &servers, window, cx);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
-        // The side panel shows the numbers of the inbox.
-        cx.observe(&inbox, |_, _, cx| cx.notify()).detach();
+        let quitting = Self::save_on_quit(cx);
+        Self::hear_inbox(&inbox, window, cx);
+        let notifier =
+            Self::make_notifier(services.database.clone(), &services.servers, window, cx);
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
@@ -93,19 +199,68 @@ impl Shell {
             book,
             page: Page::Start,
             inbox,
+            start,
+            later,
+            drafts,
+            drafts_of: None,
+            tree: Tree::new(cx),
             address_menu: None,
             dialog: None,
+            folder_dialog: None,
+            day_dialog: None,
+            picker: None,
+            rules: rules::Rules::default(),
+            design: None,
+            options: settings::Options::default(),
             settings,
+            leaving: leaving::Leaving::default(),
+            notifier,
             system,
             focus,
             opened: Opened::default(),
             trouble,
+            database: services.database,
+            writing: Writing::default(),
+            outbox: outgoing::Outbox::new(recovered, cx),
+            sending: None,
+            quit: None,
+            _quitting: quitting,
         };
         this.follow_settings(cx);
         this.inform_inbox(cx);
+        this.reload_drafts(cx);
+        this.look_at_outbox(window, cx);
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
+        this.focus_start(window, cx);
         this
+    }
+
+    /// Removes what an earlier run left on the disk.
+    fn clear_leftovers(database: &Path) {
+        forget_opened(database);
+        // No draft is open yet, so every file without a saved draft is left over.
+        if let Err(error) = MailStore::open(database).and_then(|store| store.sweep_files()) {
+            tracing::warn!(%error, "old files of drafts stay");
+        }
+    }
+
+    /// Follows the list and opens what it asks the window for.
+    fn hear_inbox(inbox: &Entity<Inbox>, window: &mut Window, cx: &mut Context<Self>) {
+        // The side panel shows the numbers of the inbox.
+        cx.observe(inbox, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(inbox, window, |this, _, asked: &RuleWanted, window, cx| {
+            this.rule_from_mail(asked.0, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(inbox, window, |this, _, asked: &EmptyWanted, window, cx| {
+            this.empty_trash(asked.0, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(inbox, window, |this, _, asked: &MoveAsked, window, cx| {
+            this.ask_folder(asked.0.clone(), window, cx);
+        })
+        .detach();
     }
 
     /// Takes in the news of the sync as long as the window lives.
@@ -118,6 +273,18 @@ impl Shell {
                 let noted = shell.update(cx, |shell, cx| {
                     shell.book.note(event);
                     shell.inform_inbox(cx);
+                    shell.look_for_news(event.state, cx);
+                    if event.state == SyncState::FoldersChanged {
+                        shell.say_emptying_stopped(event.account, cx);
+                    }
+                    // The drafts folder may hold something new, or something less.
+                    if matches!(event.state, SyncState::UpToDate { .. }) {
+                        shell.reload_drafts(cx);
+                        // The rules may have run.
+                        if let Some((page, _)) = &shell.rules.page {
+                            page.update(cx, super::rules::RulesPage::reload);
+                        }
+                    }
                     cx.notify();
                 });
                 if noted.is_err() {
@@ -128,44 +295,82 @@ impl Shell {
         .detach();
     }
 
-    /// Hands the inbox what it shows of the addresses.
+    /// Hands the start page and the inbox what they show of the addresses.
     fn inform_inbox(&self, cx: &mut Context<Self>) {
         let book = &self.book;
+        self.start.update(cx, |start, cx| start.follow(book, cx));
+        self.later.update(cx, |later, cx| later.follow(book, cx));
         self.inbox.update(cx, |inbox, cx| inbox.follow(book, cx));
+        self.drafts
+            .update(cx, |drafts, cx| drafts.follow(book.accounts(), cx));
+        self.inform_settings(cx);
     }
 
-    pub(super) fn show_start(&mut self, cx: &mut Context<Self>) {
-        self.page = Page::Start;
+    /// Shows the drafts of all addresses, or of one.
+    pub(super) fn show_drafts(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
+        self.go_to(Page::Drafts);
+        self.drafts_of = only;
+        self.drafts.update(cx, |drafts, cx| drafts.show(only, cx));
         cx.notify();
     }
 
     /// Shows the inbox of all addresses, or of one.
     pub(super) fn show_inbox(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
-        self.page = Page::Inbox;
-        self.inbox.update(cx, |inbox, cx| inbox.show(only, cx));
+        self.show_mails(only.map_or(Place::All, Place::Address), cx);
+    }
+
+    /// Shows the list of the mails at `place`.
+    pub(super) fn show_mails(&mut self, place: Place, cx: &mut Context<Self>) {
+        self.go_to(Page::Inbox);
+        self.inbox.update(cx, |inbox, cx| inbox.show(place, cx));
         cx.notify();
     }
 
-    fn side_panel(&self, cx: &mut Context<Self>) -> AnyElement {
-        let inbox = self.inbox.read(cx);
-        let accounts = self.book.accounts().to_vec();
-        let only = inbox.only();
-        let unread = accounts.iter().map(|a| inbox.unread(a.id)).collect();
-        let shown = side_panel::Shown {
-            narrow: self.settings.sidebar_narrow,
-            accounts: &accounts,
-            known: self.book.broken().is_none(),
-            page: self.page,
-            only,
-            unread,
-        };
-        side_panel::side_panel(&shown, cx)
+    /// The page, below what has to be said on every page.
+    fn beside_panel(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .children(self.expired_notices(cx))
+            .child(self.page(cx))
     }
 
-    fn page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// The page on screen, which fades in when it takes the place of another.
+    fn page(&self, cx: &mut Context<Self>) -> Appear {
+        let (id, from) = match self.writing.composer() {
+            Some(composer) => (ElementId::from(("composer-in", composer.entity_id())), 60.),
+            None => (
+                ElementId::NamedInteger("page-in".into(), self.page as u64),
+                20.,
+            ),
+        };
+        let frame = div().flex_1().min_w_0().min_h_0().flex().flex_col();
+        Appear::new(id, frame.child(self.shown_page(cx))).rising(from)
+    }
+
+    fn shown_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(composer) = self.writing.composer() {
+            return composer.clone().into_any_element();
+        }
         match self.page {
-            Page::Start => start_page::start_page(self.settings.appearance.scene, &self.book, cx),
+            Page::Start => self.start.clone().into_any_element(),
             Page::Inbox => self.inbox.clone().into_any_element(),
+            Page::Later => self.later.clone().into_any_element(),
+            Page::Drafts => self.drafts.clone().into_any_element(),
+            Page::Design => match &self.design {
+                Some((page, _)) => page.clone().into_any_element(),
+                None => div().into_any_element(),
+            },
+            Page::Outbox => {
+                let known = self.outbox.mails.is_some();
+                let mails = known.then(|| self.outbox.pending().collect());
+                let now = self.outbox.clock.now(cx);
+                outbox_page(mails, self.book.accounts(), now, cx)
+            }
         }
     }
 
@@ -182,9 +387,57 @@ impl Shell {
     }
 }
 
+impl Shell {
+    /// The element the whole window is in, which hears what keys and menus ask for.
+    fn actions(cx: &mut Context<Self>) -> Div {
+        div()
+            .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(cx.listener(Self::move_picked))
+            .on_action(cx.listener(Self::show_rules_of_shown))
+            .on_action(cx.listener(Self::show_settings_by_key))
+            .on_action(cx.listener(|this, _: &SearchMails, window, cx| {
+                this.open_search(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FindInMail, window, cx| {
+                this.find_in_mail(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
+                this.open_address(None, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NewMail, window, cx| {
+                this.new_mail(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Reply, window, cx| {
+                this.answer_picked(Answer::Reply, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ReplyAll, window, cx| {
+                this.answer_picked(Answer::ReplyAll, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Forward, window, cx| {
+                this.answer_picked(Answer::Forward, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &SendMail, window, cx| {
+                this.send_front(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
+                this.close_front(window, cx);
+            }))
+    }
+}
+
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let bar = title_bar(self.menu_titles(cx), None, cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let dialogs = self.dialogs(window, cx);
+        let tabs = self.tabs(cx);
+        let bar = title_bar(self.menu_titles(cx), tabs, cx);
+        let questions = [
+            self.discard_question(cx),
+            self.take_over_question(cx),
+            self.send_question(cx),
+            self.quit_question(cx),
+        ];
+        let (moved, leaving) = (self.moved_toast(cx), self.outbox_toast(cx));
+        let left = self.start_toast(cx);
         let tools = self.toolbar(cx);
         let body = div()
             .flex_1()
@@ -193,18 +446,28 @@ impl Render for Shell {
             .gap(px(8.))
             .px(px(8.))
             .pb(px(8.))
-            .child(self.side_panel(cx))
-            .child(self.page(cx));
+            .child(self.side_panel(window, cx))
+            .child(self.beside_panel(cx));
+        let root = Self::actions(cx);
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
-        let notice = self.trouble.map(|text| toast("trouble", text, None, cx));
-        let content = div()
+        let notice = self.trouble.map(|text| toast("trouble", text, None));
+        let note = self
+            .writing
+            .note
+            .map(|text| toast("draft-note", text, None));
+        // The persistent ones would otherwise cover the buttons below the text of a mail.
+        let above = match self.writing.composer() {
+            Some(_) => TOASTS_OVER_COMPOSER,
+            None => TOASTS_LOW,
+        };
+        let toasts = toasts(
+            [notice, note, moved, left, leaving].into_iter().flatten(),
+            above,
+        );
+        let content = root
             .id("shell")
             .track_focus(&self.focus)
-            .on_action(cx.listener(Self::toggle_sidebar))
-            .on_action(cx.listener(|this, _: &AddAddress, window, cx| {
-                this.open_address(None, window, cx);
-            }))
             .relative()
             .size_full()
             .flex()
@@ -217,9 +480,10 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .children(notice)
             .children(self.address_menu.as_ref().map(OpenMenu::element))
-            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()));
+            .children(dialogs)
+            .children(questions.into_iter().flatten())
+            .child(toasts);
         SmoothScroll::new(content)
     }
 }

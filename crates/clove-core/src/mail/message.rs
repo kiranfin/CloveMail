@@ -2,17 +2,19 @@
 
 use std::{cmp::Ordering, fmt};
 
-use super::{AccountId, Mailbox};
+use serde::{Deserialize, Serialize};
+
+use super::{AccountId, Checks, Mailbox};
 
 /// Which folder of which account.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FolderId(pub i64);
 
 /// Which mail in the local store. The server's own number can change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MessageKey(pub i64);
 
-/// The folders that are used: the inbox is shown, the others are where mails move to.
+/// What a folder is for. An account has at most one of each, its own folders have none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FolderRole {
     /// Where mails arrive.
@@ -21,6 +23,12 @@ pub enum FolderRole {
     Trash,
     /// Mails put away.
     Archive,
+    /// Mails that were sent.
+    Sent,
+    /// Mails that are still being written.
+    Drafts,
+    /// Mails nobody wants.
+    Spam,
 }
 
 /// What the server remembers about a mail.
@@ -39,21 +47,46 @@ pub struct Flags {
 pub enum Action {
     /// Mark as read or as unread.
     SetSeen(bool),
+    /// Mark with a star.
+    Star,
     /// Move to the archive.
     Archive,
     /// Move to the trash.
     Trash,
+    /// Move to the trash, to be deleted for good after so many days there. Only a rule
+    /// does this; what waits for the server is a plain move to the trash.
+    TrashFor(u16),
+    /// Move to a folder of the same account.
+    MoveTo(FolderId),
+    /// Say whether it is important. Only known on this PC.
+    SetImportant(bool),
 }
 
 impl Action {
-    /// Where the mail goes, if it moves.
+    /// Whether the mail leaves its folder.
     #[must_use]
-    pub const fn moves_to(self) -> Option<FolderRole> {
+    pub const fn moves(self) -> bool {
+        !matches!(self, Self::SetSeen(_) | Self::Star | Self::SetImportant(_))
+    }
+
+    /// The use of the folder it goes to, `None` where the folder itself is named.
+    #[must_use]
+    pub const fn role(self) -> Option<FolderRole> {
         match self {
-            Self::SetSeen(_) => None,
+            Self::SetSeen(_) | Self::Star | Self::MoveTo(_) | Self::SetImportant(_) => None,
             Self::Archive => Some(FolderRole::Archive),
-            Self::Trash => Some(FolderRole::Trash),
+            Self::Trash | Self::TrashFor(_) => Some(FolderRole::Trash),
         }
+    }
+
+    /// Whether `other` has nothing left to say after this one. Of two rules that disagree
+    /// about the importance the first one holds.
+    #[must_use]
+    pub fn settles(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::SetImportant(_), Self::SetImportant(_))
+        ) || self == other
     }
 
     /// The flags after it.
@@ -61,7 +94,15 @@ impl Action {
     pub const fn flags_after(self, flags: Flags) -> Flags {
         match self {
             Self::SetSeen(seen) => Flags { seen, ..flags },
-            Self::Archive | Self::Trash => flags,
+            Self::Star => Flags {
+                flagged: true,
+                ..flags
+            },
+            Self::Archive
+            | Self::Trash
+            | Self::TrashFor(_)
+            | Self::MoveTo(_)
+            | Self::SetImportant(_) => flags,
         }
     }
 }
@@ -81,6 +122,14 @@ pub struct Envelope {
     pub cc: Vec<Mailbox>,
     /// The subject, empty if there is none.
     pub subject: String,
+    /// The mailing list it came through, as its `List-Id` names it.
+    pub list: Option<String>,
+    /// What the provider found when it checked the sender.
+    pub checks: Checks,
+    /// It offers to unsubscribe, as newsletters do without a mailing list.
+    pub bulk: bool,
+    /// The sender marked it as urgent.
+    pub urgent: bool,
     /// When the server received it, in seconds since 1970. The date the sender writes can
     /// say anything.
     pub received: i64,
@@ -128,6 +177,20 @@ pub struct Body {
     pub html: Option<String>,
     /// The pictures the HTML shows from the mail itself.
     pub pictures: Vec<InlinePicture>,
+    /// What an answer needs of the header. `None` for contents saved before 0.3.0, which
+    /// are fetched again before they are answered.
+    pub headers: Option<ReplyHeaders>,
+}
+
+/// What a mail says about where answers belong and which conversation it is part of.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ReplyHeaders {
+    /// Where the sender wants answers.
+    pub reply_to: Vec<Mailbox>,
+    /// The `Message-ID`s of the conversation before it, oldest first.
+    pub references: Vec<String>,
+    /// The address of the mailing list it came through.
+    pub list: Option<String>,
 }
 
 /// A picture that came inside a mail.
@@ -239,9 +302,10 @@ mod tests {
             }
         );
         assert_eq!(Action::Trash.flags_after(flags), flags);
-        assert_eq!(Action::SetSeen(true).moves_to(), None);
-        assert_eq!(Action::Archive.moves_to(), Some(FolderRole::Archive));
-        assert_eq!(Action::Trash.moves_to(), Some(FolderRole::Trash));
+        assert!(!Action::SetSeen(true).moves() && Action::MoveTo(FolderId(1)).moves());
+        assert!(!Action::Star.moves() && Action::Star.flags_after(Flags::default()).flagged);
+        assert_eq!(Action::Archive.role(), Some(FolderRole::Archive));
+        assert_eq!(Action::Trash.role(), Some(FolderRole::Trash));
     }
 
     #[test]

@@ -38,6 +38,48 @@ pub const SECURITY: Text = Text::new("Verschlüsselung", "Encryption");
 /// Field.
 pub const USER: Text = Text::new("Benutzername", "User name");
 
+/// Folds what concerns writing.
+pub const SENDER: Text = Text::new("Absender", "Sender");
+/// Field.
+pub const SENDER_NAME: Text = Text::new("Dein Name", "Your name");
+/// Below it.
+pub const SENDER_NAME_NOTE: Text = Text::new(
+    "So sehen Empfänger dich neben der Adresse.",
+    "Recipients see it beside the address.",
+);
+/// Field.
+pub const SIGNATURE: Text = Text::new("Signatur", "Signature");
+/// Field.
+pub const ALIASES: Text = Text::new("Weitere Adressen", "Other addresses");
+/// Below it.
+pub const ALIASES_NOTE: Text = Text::new(
+    "Aliase deiner eigenen Domain, mit Komma getrennt.",
+    "Aliases of your own domain, separated by commas.",
+);
+/// The aliases field.
+pub const WRONG_ALIAS: Text = Text::new(
+    "Eine der weiteren Adressen ist keine vollständige E-Mail-Adresse.",
+    "One of the other addresses is not a complete email address.",
+);
+/// Field.
+pub const SMTP_HOST: Text = Text::new("SMTP-Server", "SMTP server");
+/// Below it.
+pub const SMTP_NOTE: Text = Text::new(
+    "Ohne ihn kann von dieser Adresse nichts gesendet werden.",
+    "Without it, nothing can be sent from this address.",
+);
+/// Field.
+pub const SMTP_PORT: Text = Text::new("SMTP-Port", "SMTP port");
+/// Row of the choice between the two ways.
+pub const SMTP_SECURITY: Text = Text::new("SMTP-Verschlüsselung", "SMTP encryption");
+/// Above what went wrong at the server for sending.
+pub const SENDING_FAILED: Text = Text::new("Beim Versandserver:", "At the sending server:");
+/// Connection test of the sending server.
+pub const SEND_REJECTED: Text = Text::new(
+    "Die Anmeldung wurde abgelehnt. Prüfe, ob das Konto das Senden über SMTP erlaubt.",
+    "The login was rejected. Check whether the account allows sending over SMTP.",
+);
+
 /// Main button.
 pub const SAVE: Text = Text::new("Speichern", "Save");
 /// Main button when the server is asked first.
@@ -77,17 +119,6 @@ pub const APP_PASSWORD_HELP: Text = Text::new(
     "Dein normales Passwort geht hier nicht. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter \"App-Passwörter\" eines für Clove Mail.",
     "Your usual password does not work here. Turn on 2-Step Verification in your Google account and create one for Clove Mail under \"App passwords\".",
 );
-/// Heading for Microsoft addresses.
-pub const MICROSOFT_HELP: Text = Text::new(
-    "Diese Adresse geht noch nicht",
-    "This address does not work yet",
-);
-/// Why Microsoft addresses cannot be added.
-pub const MICROSOFT_DETAIL: Text = Text::new(
-    "Outlook und Hotmail erlauben keine Passwörter mehr. Die Anmeldung bei Microsoft kommt in einer späteren Version.",
-    "Outlook and Hotmail no longer take passwords. Signing in with Microsoft comes in a later version.",
-);
-
 /// Heading of what went wrong.
 pub const NOT_SAVED: Text = Text::new("Nicht gespeichert", "Not saved");
 /// The address field.

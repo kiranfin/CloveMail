@@ -89,6 +89,25 @@ CREATE TABLE pictures (
 -- Contents saved before came without their pictures and are fetched again.
 DELETE FROM bodies;
 ",
+    include_str!("migrations/v3.sql"),
+    include_str!("migrations/v4.sql"),
+    include_str!("migrations/v5.sql"),
+    include_str!("migrations/v6.sql"),
+    include_str!("migrations/v7.sql"),
+    include_str!("migrations/v8.sql"),
+    include_str!("migrations/v9.sql"),
+    include_str!("migrations/v10.sql"),
+    include_str!("migrations/v11.sql"),
+    include_str!("migrations/v12.sql"),
+    include_str!("migrations/v13.sql"),
+    include_str!("migrations/v14.sql"),
+    include_str!("migrations/v15.sql"),
+    include_str!("migrations/v16.sql"),
+    include_str!("migrations/v17.sql"),
+    include_str!("migrations/v18.sql"),
+    include_str!("migrations/v19.sql"),
+    include_str!("migrations/v20.sql"),
+    include_str!("migrations/v21.sql"),
 ];
 
 pub(crate) fn version(db: &Connection) -> Result<usize> {
@@ -116,6 +135,23 @@ fn keep_copy(db: &Connection, path: &Path, version: usize) -> Result<()> {
     Ok(())
 }
 
+/// Foreign keys are off during an upgrade, so that a table can be made anew without taking
+/// what points at it along. What a migration deleted leaves its parts behind, which are
+/// removed here. Every foreign key of this database deletes with its parent.
+fn remove_orphans(db: &Connection) -> Result<()> {
+    loop {
+        let mut check = db.prepare("PRAGMA foreign_key_check")?;
+        let found = check.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let found: Vec<(String, i64)> = found.collect::<rusqlite::Result<_>>()?;
+        if found.is_empty() {
+            return Ok(());
+        }
+        for (table, row) in found {
+            db.execute(&format!("DELETE FROM \"{table}\" WHERE rowid = ?1"), [row])?;
+        }
+    }
+}
+
 /// Brings the database from `version` to the last one, all or nothing.
 pub(crate) fn upgrade(
     db: &mut Connection,
@@ -135,6 +171,7 @@ pub(crate) fn upgrade(
     for migration in migrations.iter().skip(now) {
         change.execute_batch(migration)?;
     }
+    remove_orphans(&change)?;
     let last = i64::try_from(migrations.len()).map_err(|_| StoreError::Damaged)?;
     change.pragma_update(None, "user_version", last)?;
     change.commit()?;
@@ -143,6 +180,8 @@ pub(crate) fn upgrade(
 
 #[cfg(test)]
 mod tests {
+    use clove_core::mail::{MessageKey, SignIn};
+
     use super::*;
     use crate::{MailStore, testing::Scratch};
 
@@ -191,23 +230,42 @@ mod tests {
     #[test]
     fn contents_of_the_first_version_are_fetched_again_with_their_pictures() {
         let scratch = Scratch::new();
-        let mut store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
-        let (_, folder) = crate::testing::inbox(&mut store);
-        let mail = crate::testing::envelope(1, "x");
-        let key = crate::testing::save(&mut store, folder, &mail).unwrap();
+        let store = MailStore::open_as(&scratch.file(), &MIGRATIONS[..1]).unwrap();
+        // Written in SQL, since saving today needs the tables of today.
         store
             .db
-            .execute(
-                "INSERT INTO bodies (message, text) VALUES (?1, 'x')",
-                [key.0],
+            .execute_batch(
+                "INSERT INTO accounts VALUES (1, 'a@example.org', 'A', 0, 0, 'h', 993, 0, 'a');
+                 INSERT INTO folders VALUES (1, 1, 0, 'INBOX', 0);
+                 INSERT INTO messages VALUES (1, 1, 1, NULL, NULL, '', '', '', '', '', 1, 1,
+                     0, 0, 0, '');
+                 INSERT INTO bodies (message, text) VALUES (1, 'x');",
             )
             .unwrap();
+        let key = MessageKey(1);
         drop(store);
 
         let store = MailStore::open(&scratch.file()).unwrap();
 
         assert_eq!(store.body(key).unwrap(), None);
         assert!(store.message(key).unwrap().is_some());
+    }
+
+    #[test]
+    fn an_account_from_before_the_microsoft_login_uses_its_password() {
+        let scratch = Scratch::new();
+        let old = MailStore::open_as(&scratch.file(), &MIGRATIONS[..6]).unwrap();
+        old.db
+            .execute_batch(
+                "INSERT INTO accounts (address, name, color, symbol, host, port, tls, user)
+                 VALUES ('a@example.org', 'A', 0, 0, 'h', 993, 0, 'a');",
+            )
+            .unwrap();
+        drop(old);
+
+        let accounts = MailStore::open(&scratch.file()).unwrap().accounts();
+
+        assert_eq!(accounts.unwrap()[0].settings.sign_in, SignIn::Password);
     }
 
     #[test]

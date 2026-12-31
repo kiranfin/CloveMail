@@ -4,6 +4,8 @@
 .env
 .env.*
 .idea
+# Values for builds on this PC, such as the Microsoft client id
+/.cargo/config.toml
 /docs/
 
 # Local data of a development run

@@ -1,13 +1,25 @@
-//! The added addresses: the database holds them, the Credential Manager their passwords,
+//! The added addresses: the database holds them, the Credential Manager their secrets,
 //! and the two are changed together.
 
 use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
-use clove_core::mail::{Account, AccountId, AccountSettings};
+use clove_core::{
+    compose::{Identity, identities},
+    mail::{Account, AccountId, AccountSettings, SendSettings, SendWay, SignIn},
+};
 use clove_store::{MailStore, StoreError};
-use clove_sync::{SecretString, SyncError, SyncEvent, SyncState};
+use clove_sync::{ConnectError, SecretString, SyncError, SyncEvent, SyncState, Tokens};
 
 use crate::services::Servers;
+
+/// What an account was newly given to log in with.
+#[derive(Clone)]
+pub enum NewSecret {
+    /// A typed password.
+    Password(SecretString),
+    /// A finished Microsoft login.
+    Login(Tokens),
+}
 
 /// Why a change to the addresses did not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,18 +39,34 @@ pub enum Broken {
     Unreadable,
 }
 
+/// The state of an address whose login through the browser is not valid any more.
+pub(crate) const EXPIRED: SyncState = SyncState::Failed(SyncError::Connect(ConnectError::Expired));
+
 /// The addresses and what keeps them.
 pub struct AccountBook {
     /// `None` if the database cannot be used; then nothing can be added either.
     store: Option<MailStore>,
     servers: Arc<dyn Servers>,
     accounts: Vec<Account>,
+    /// How each account writes mails.
+    sending: HashMap<AccountId, SendSettings>,
     broken: Option<Broken>,
     /// What the sync last said about each account.
     states: HashMap<AccountId, SyncState>,
 }
 
-fn open(database: &Path) -> clove_store::Result<(MailStore, Vec<Account>)> {
+type Sending = HashMap<AccountId, SendSettings>;
+
+fn read(store: &MailStore) -> clove_store::Result<(Vec<Account>, Sending)> {
+    let accounts = store.accounts()?;
+    let sending = accounts
+        .iter()
+        .map(|account| Ok((account.id, store.send_settings(account.id)?)))
+        .collect::<clove_store::Result<_>>()?;
+    Ok((accounts, sending))
+}
+
+fn open(database: &Path) -> clove_store::Result<(MailStore, (Vec<Account>, Sending))> {
     if let Some(folder) = database.parent() {
         // A folder that cannot be made shows when the database is opened.
         if let Err(error) = fs::create_dir_all(folder) {
@@ -46,29 +74,30 @@ fn open(database: &Path) -> clove_store::Result<(MailStore, Vec<Account>)> {
         }
     }
     let store = MailStore::open(database)?;
-    let accounts = store.accounts()?;
-    Ok((store, accounts))
+    let read = read(&store)?;
+    Ok((store, read))
 }
 
 impl AccountBook {
     /// Opens the database. One that cannot be used stays as it is.
     #[must_use]
     pub fn open(database: &Path, servers: Arc<dyn Servers>) -> Self {
-        let (store, accounts, broken) = match open(database) {
-            Ok((store, accounts)) => (Some(store), accounts, None),
+        let (store, (accounts, sending), broken) = match open(database) {
+            Ok((store, read)) => (Some(store), read, None),
             Err(error) => {
                 tracing::warn!(%error, "the database cannot be used");
                 let broken = match error {
                     StoreError::Newer => Broken::Newer,
                     _ => Broken::Unreadable,
                 };
-                (None, Vec::new(), Some(broken))
+                (None, (Vec::new(), HashMap::new()), Some(broken))
             }
         };
         Self {
             store,
             servers,
             accounts,
+            sending,
             broken,
             states: HashMap::new(),
         }
@@ -78,6 +107,36 @@ impl AccountBook {
     #[must_use]
     pub fn accounts(&self) -> &[Account] {
         &self.accounts
+    }
+
+    /// How an account writes mails.
+    #[must_use]
+    pub fn sending(&self, id: AccountId) -> SendSettings {
+        self.sending.get(&id).cloned().unwrap_or_default()
+    }
+
+    /// Whether an account sends through Microsoft Graph. Asked anew each time, since the
+    /// outbox switches it on its own thread.
+    #[must_use]
+    pub fn sends_by_graph(&self, id: AccountId) -> bool {
+        let way = self.store.as_ref().map(|store| store.send_way(id));
+        matches!(way, Some(Ok(SendWay::Graph)))
+    }
+
+    /// Every account with how it writes mails, in the order they were added.
+    #[must_use]
+    pub fn senders(&self) -> Vec<(Account, SendSettings)> {
+        let accounts = self.accounts.iter();
+        accounts
+            .map(|account| (account.clone(), self.sending(account.id)))
+            .collect()
+    }
+
+    /// Every address a mail can be written from.
+    #[must_use]
+    pub fn identities(&self) -> Vec<Identity> {
+        let senders = self.senders();
+        identities(senders.iter().map(|(account, send)| (account, send)))
     }
 
     /// Why nothing can be shown or added, if so.
@@ -98,11 +157,32 @@ impl AccountBook {
         self.states.get(&id).copied()
     }
 
+    /// The addresses that only a new login in the browser brings back.
+    pub fn expired(&self) -> impl Iterator<Item = &Account> {
+        let all = self.accounts.iter();
+        all.filter(|account| self.state(account.id) == Some(EXPIRED))
+    }
+
     /// Takes in news of the sync.
     pub fn note(&mut self, event: SyncEvent) {
         // News about an account that was just removed may still be on their way.
-        if self.accounts.iter().any(|a| a.id == event.account) {
+        let known = self.accounts.iter().any(|a| a.id == event.account);
+        if known && event.state != SyncState::FoldersChanged {
             self.states.insert(event.account, event.state);
+        }
+        if known && matches!(event.state, SyncState::UpToDate { .. }) {
+            self.note_synced(event.account);
+        }
+    }
+
+    /// Keeps when an address was up to date, so that the age of its mails can be said.
+    fn note_synced(&mut self, id: AccountId) {
+        let Some(store) = self.store.as_mut() else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        if let Err(error) = store.set_synced(id, now) {
+            tracing::warn!(%error, "the time of the fetch is not kept");
         }
     }
 
@@ -114,19 +194,26 @@ impl AccountBook {
     }
 
     fn watch(&mut self, account: Account) {
-        if let Ok(Some(password)) = self.servers.password(&account.settings) {
+        let proof = self.servers.proof(&account.settings);
+        if let Ok(Some(proof)) = proof {
             self.states.remove(&account.id);
-            self.servers.watch(account, password);
+            self.servers.watch(account, proof);
         } else {
-            // Without a password nothing is tried, and what ran before must stop.
+            // Without something to log in with nothing is tried, and what ran before must stop.
             self.servers.forget(account.id);
-            let none = SyncState::Failed(SyncError::NoPassword);
+            // A login that is gone is as good as an expired one.
+            let gone = matches!(proof, Ok(None)) && account.settings.sign_in == SignIn::Microsoft;
+            let none = if gone {
+                EXPIRED
+            } else {
+                SyncState::Failed(SyncError::NoPassword)
+            };
             self.states.insert(account.id, none);
         }
     }
 
-    /// Saves a new account, or what changed about the account `id`. Without a `password`
-    /// the saved one stays.
+    /// Saves a new account, or what changed about the account `id`. Without a `secret` the
+    /// saved one stays.
     ///
     /// # Errors
     ///
@@ -135,27 +222,40 @@ impl AccountBook {
         &mut self,
         id: Option<AccountId>,
         settings: &AccountSettings,
-        password: Option<&SecretString>,
+        send: &SendSettings,
+        secret: Option<NewSecret>,
     ) -> Result<(), BookError> {
-        if let Some(password) = password {
-            let saved = self.servers.save_password(settings, password);
-            saved.map_err(|_| BookError::Password)?;
-        }
         let before = self.accounts.iter().find(|a| Some(a.id) == id);
         let before = before.map(|a| a.settings.clone());
-        let saved = match self.write(id, settings) {
+        // Another way to log in leaves nothing of the old one behind.
+        if let Some(before) = before.as_ref().filter(|b| b.sign_in != settings.sign_in) {
+            self.forget_secrets(before);
+        }
+        let saved = match secret {
+            Some(NewSecret::Password(password)) => self.servers.save_password(settings, &password),
+            Some(NewSecret::Login(tokens)) => self.servers.save_login(settings, tokens),
+            None => Ok(()),
+        };
+        saved.map_err(|_| BookError::Password)?;
+        let saved = match self.write(id, settings, send) {
             Ok(saved) => saved,
             Err(error) => {
                 tracing::warn!(%error, "the account cannot be saved");
                 // A password without its account would stay behind unseen.
                 if before.is_none() {
-                    self.forget_password(settings);
+                    self.forget_secrets(settings);
                 }
                 return Err(BookError::Database);
             }
         };
+        // Another mailbox or login tries its server for sending first again.
+        let other =
+            |b: &AccountSettings| !b.shares_login(settings) || b.sign_in != settings.sign_in;
+        if before.as_ref().is_some_and(other) {
+            self.send_by_server(saved)?;
+        }
         if let Some(before) = before.filter(|before| !before.shares_login(settings)) {
-            self.forget_password(&before);
+            self.forget_secrets(&before);
             self.forget_mails(saved)?;
         }
         self.reload()?;
@@ -168,21 +268,29 @@ impl AccountBook {
     }
 
     /// Removes an account, its password and its local mails. Nothing on the server changes.
+    /// What the spam filter learned from it stays, unless `forget` says not.
     ///
     /// # Errors
     ///
     /// If it could not be removed.
-    pub fn remove(&mut self, id: AccountId) -> Result<(), BookError> {
+    pub fn remove(&mut self, id: AccountId, forget: bool) -> Result<(), BookError> {
         let Some(account) = self.accounts.iter().find(|a| a.id == id) else {
             return Ok(());
         };
-        let deleted = self.servers.delete_password(&account.settings);
+        let deleted = self.servers.delete_secrets(&account.settings);
         deleted.map_err(|_| BookError::Password)?;
         let store = self.store.as_mut().ok_or(BookError::Database)?;
-        store.remove_account(id).map_err(|error| {
-            tracing::warn!(%error, "the account cannot be removed");
-            BookError::Database
-        })?;
+        let forgotten = if forget {
+            store.forget_learned(Some(id))
+        } else {
+            Ok(())
+        };
+        forgotten
+            .and_then(|()| store.remove_account(id))
+            .map_err(|error| {
+                tracing::warn!(%error, "the account cannot be removed");
+                BookError::Database
+            })?;
         self.servers.forget(id);
         self.states.remove(&id);
         self.reload()
@@ -199,36 +307,47 @@ impl AccountBook {
         })
     }
 
+    fn send_by_server(&mut self, id: AccountId) -> Result<(), BookError> {
+        let store = self.store.as_mut().ok_or(BookError::Database)?;
+        store.set_send_way(id, SendWay::Smtp).map_err(|error| {
+            tracing::warn!(%error, "the way of sending stays");
+            BookError::Database
+        })
+    }
+
     fn write(
         &mut self,
         id: Option<AccountId>,
         settings: &AccountSettings,
+        send: &SendSettings,
     ) -> clove_store::Result<AccountId> {
         // Without a database nothing can be asked for that would be written.
         let Some(store) = self.store.as_mut() else {
             return Err(StoreError::Damaged);
         };
-        match id {
+        let id = match id {
             Some(id) => {
                 let account = Account {
                     id,
                     settings: settings.clone(),
                 };
-                store.update_account(&account).map(|()| id)
+                store.update_account(&account).map(|()| id)?
             }
-            None => store.add_account(settings),
-        }
+            None => store.add_account(settings)?,
+        };
+        store.set_send_settings(id, send)?;
+        Ok(id)
     }
 
-    fn forget_password(&self, account: &AccountSettings) {
-        if let Err(error) = self.servers.delete_password(account) {
-            tracing::warn!(%error, "an unused password stays");
+    fn forget_secrets(&self, account: &AccountSettings) {
+        if let Err(error) = self.servers.delete_secrets(account) {
+            tracing::warn!(%error, "an unused secret stays");
         }
     }
 
     fn reload(&mut self) -> Result<(), BookError> {
         let store = self.store.as_ref().ok_or(BookError::Database)?;
-        self.accounts = store.accounts().map_err(|error| {
+        (self.accounts, self.sending) = read(store).map_err(|error| {
             tracing::warn!(%error, "the accounts cannot be read");
             BookError::Database
         })?;

@@ -43,11 +43,13 @@ pub fn picture_of(bytes: &[u8]) -> Option<Arc<Image>> {
 
 impl Painter {
     pub(super) fn picture(&mut self, picture: &Picture) -> AnyElement {
-        let image = match &picture.source {
+        // Where nothing can be followed, no picture is shown either.
+        let source = (!self.inert).then_some(&picture.source);
+        let image = source.and_then(|source| match source {
             PictureSource::Attached(id) => self.attached.get(id).cloned(),
             PictureSource::Inline(bytes) => picture_of(bytes),
             PictureSource::Remote(_) => None,
-        };
+        });
         let shown = match image {
             Some(image) => {
                 let mut shown = img(image).max_w_full();
@@ -61,7 +63,7 @@ impl Painter {
             }
             None => self.placeholder(picture),
         };
-        let Some(link) = picture.link.clone() else {
+        let Some(link) = picture.link.clone().filter(|_| !self.inert) else {
             return div()
                 .flex()
                 .justify_center()

@@ -1,12 +1,26 @@
 //! The addresses the user added.
 
-use clove_core::mail::{Account, AccountId, AccountSettings, EmailAddress, Server};
+use clove_core::mail::{Account, AccountId, AccountSettings, EmailAddress, Server, SignIn};
 use rusqlite::{Row, params};
 
 use crate::{
     MailStore, Result,
     rows::{color_number, color_of, symbol_number, symbol_of, tls_number, tls_of, unreadable},
 };
+
+fn sign_in_number(sign_in: SignIn) -> u8 {
+    match sign_in {
+        SignIn::Password => 0,
+        SignIn::Microsoft => 1,
+    }
+}
+
+fn sign_in_of(number: u8) -> SignIn {
+    match number {
+        1 => SignIn::Microsoft,
+        _ => SignIn::Password,
+    }
+}
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
     let address: String = row.get("address")?;
@@ -23,6 +37,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
                 tls: tls_of(row.get("tls")?),
             },
             user: row.get("user")?,
+            sign_in: sign_in_of(row.get("sign_in")?),
         },
     })
 }
@@ -47,8 +62,8 @@ impl MailStore {
     pub fn add_account(&mut self, settings: &AccountSettings) -> Result<AccountId> {
         let server = &settings.server;
         self.db.execute(
-            "INSERT INTO accounts (address, name, color, host, port, tls, user, symbol)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO accounts (address, name, color, host, port, tls, user, symbol, sign_in)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 settings.address.as_str(),
                 settings.name,
@@ -58,6 +73,7 @@ impl MailStore {
                 tls_number(server.tls),
                 settings.user,
                 symbol_number(settings.symbol),
+                sign_in_number(settings.sign_in),
             ],
         )?;
         Ok(AccountId(self.db.last_insert_rowid()))
@@ -73,7 +89,7 @@ impl MailStore {
         let server = &settings.server;
         self.db.execute(
             "UPDATE accounts SET address = ?2, name = ?3, color = ?4, host = ?5, port = ?6,
-             tls = ?7, user = ?8, symbol = ?9 WHERE id = ?1",
+             tls = ?7, user = ?8, symbol = ?9, sign_in = ?10 WHERE id = ?1",
             params![
                 account.id.0,
                 settings.address.as_str(),
@@ -84,6 +100,7 @@ impl MailStore {
                 tls_number(server.tls),
                 settings.user,
                 symbol_number(settings.symbol),
+                sign_in_number(settings.sign_in),
             ],
         )?;
         Ok(())
@@ -103,7 +120,7 @@ impl MailStore {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::mail::{AddressColor, AddressSymbol, Tls};
+    use clove_core::mail::{AddressColor, AddressSymbol, SignIn, Tls};
 
     use crate::testing::{Scratch, count, envelope, inbox, save, settings};
 
@@ -118,6 +135,7 @@ mod tests {
         changed.settings.color = AddressColor::Ocker;
         changed.settings.symbol = AddressSymbol::Star;
         changed.settings.server.tls = Tls::StartTls;
+        changed.settings.sign_in = SignIn::Microsoft;
         store.update_account(&changed).unwrap();
 
         assert_eq!(store.accounts().unwrap(), [changed]);
