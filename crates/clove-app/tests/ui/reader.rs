@@ -3,7 +3,10 @@
 
 use std::{fs, path::Path};
 
-use clove_core::mail::{AccountId, Body, Envelope, Flags, FolderRole, Mailbox, MessageKey};
+use clove_core::{
+    TextSize,
+    mail::{AccountId, Body, Envelope, Flags, FolderRole, Mailbox, MessageKey},
+};
 use clove_store::{MailStore, NewMessage};
 use clove_sync::{ConnectError, SyncState};
 use gpui_kit::TestAppContext;
@@ -177,4 +180,28 @@ fn narrowing_to_another_address_closes_the_mail(cx: &mut TestAppContext) {
     app.click(("address", 2_u64));
 
     assert!(!app.shows("reader-mail"));
+}
+
+#[gpui_kit::test]
+fn ctrl_and_plus_make_the_text_of_a_mail_larger_and_ctrl_0_takes_it_back(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = started(&world, cx);
+    let key = arrives(&world, 1, Some("<p>Hallo</p>"));
+    open_inbox(&mut app, &world);
+    pick(&mut app, key);
+    let usual = app.height("reader-mail");
+
+    app.press("ctrl-+");
+    app.press("ctrl-=");
+
+    assert!(app.height("reader-mail") > usual);
+    assert_eq!(
+        app.settings().mail_text,
+        TextSize::default().bigger().bigger()
+    );
+    app.press("ctrl--");
+    assert_eq!(app.settings().mail_text, TextSize::default().bigger());
+    app.press("ctrl-0");
+    assert_eq!(app.settings().mail_text, TextSize::default());
+    assert!((app.height("reader-mail") - usual).abs() < 0.5);
 }

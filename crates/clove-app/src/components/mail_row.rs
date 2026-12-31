@@ -34,8 +34,9 @@ pub struct MailLines {
     pub date: SharedString,
     /// Name of the address it came to.
     pub address: SharedString,
-    /// The color of that address, where the list holds mails of several.
-    pub color: Option<Rgba>,
+    /// The color and the glyph of the sign of that address, where the list holds mails of
+    /// several.
+    pub mark: Option<(Rgba, &'static str)>,
     /// The folder it lies in, where the list holds mails of several.
     pub folder: Option<SharedString>,
 }
@@ -273,8 +274,8 @@ impl RenderOnce for MailRow {
         let behind = if selected { c.selection } else { c.panel };
         let address = self
             .lines
-            .color
-            .map(|color| (self.lines.address.clone(), color));
+            .mark
+            .map(|mark| (self.lines.address.clone(), mark));
         let face = avatar_of(&self.lines.person, address, behind, cx);
         let (text, said) = text(self.lines, &extras, &c);
         let ring = if self.cursor {

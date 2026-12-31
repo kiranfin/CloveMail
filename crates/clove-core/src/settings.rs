@@ -2,16 +2,32 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, LanguageChoice, WindowPlace, notify::Notifications};
+use crate::{Appearance, LanguageChoice, TextSize, WindowPlace, notify::Notifications};
 
 /// Whether the app moves things that do not have to move.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Motion {
-    /// Lists glide with the wheel.
+    /// As Windows is set, until the user chooses. "Full" was the default up to 0.9.0 and
+    /// was saved along with every other choice, so it means the same.
     #[default]
-    Full,
+    #[serde(alias = "Full")]
+    Windows,
+    /// Lists glide with the wheel, whatever Windows says.
+    Moving,
     /// Lists jump, and nothing else moves that does not have to.
     Reduced,
+}
+
+impl Motion {
+    /// Whether to hold still on a Windows that shows animations or not.
+    #[must_use]
+    pub const fn reduces(self, windows_animates: bool) -> bool {
+        match self {
+            Self::Windows => !windows_animates,
+            Self::Moving => false,
+            Self::Reduced => true,
+        }
+    }
 }
 
 /// Whether the sentences of a mail that matter are shown, above it and on the start page.
@@ -68,6 +84,10 @@ pub struct Settings {
     pub sidebar_narrow: bool,
     /// Whether lists glide with the wheel.
     pub motion: Motion,
+    /// Whether the offer of the scheme for high contrast was turned down.
+    pub contrast_declined: bool,
+    /// How large the text of mails is.
+    pub mail_text: TextSize,
     /// Whether mails are shown "at a glance".
     pub glance: Glance,
     /// Where the main window was; without it the window opens in the middle.
@@ -92,11 +112,20 @@ mod tests {
         assert_eq!(settings.appearance, Appearance::default());
         assert_eq!(settings.own_mood, None);
         assert_eq!(settings.language, LanguageChoice::System);
-        assert_eq!(settings.motion, Motion::Full);
+        assert_eq!(settings.motion, Motion::Windows);
         assert_eq!(settings.glance, Glance::Shown);
         assert_eq!(settings.window, None);
         assert_eq!(settings.undo.seconds(), 10);
         assert_eq!(settings.notifications, Notifications::default());
+    }
+
+    #[test]
+    fn motion_follows_windows_until_the_user_chooses() {
+        let saved: Settings = serde_json::from_str(r#"{"motion":"Full"}"#).unwrap();
+        assert_eq!(saved.motion, Motion::Windows);
+        assert!(saved.motion.reduces(false) && !saved.motion.reduces(true));
+        assert!(!Motion::Moving.reduces(false));
+        assert!(Motion::Reduced.reduces(true));
     }
 
     #[test]

@@ -159,7 +159,7 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
             subject: subject.into(),
             date: "08:04".into(),
             address: "Privat".into(),
-            color: (number != 2).then_some(c.addr_koralle),
+            mark: (number != 2).then_some((c.addr_koralle, "cap")),
             folder: (number == 4).then(|| "Spam".into()),
         };
         MailRow::new(("row", number), lines, |_, _, _| {})

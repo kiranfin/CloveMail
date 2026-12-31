@@ -12,8 +12,18 @@ use crate::views::{
 };
 
 impl Shell {
+    /// The start page and the mails put aside, which follow each other.
+    pub(super) fn make_start_and_later(
+        database: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<StartPage>, Entity<Later>) {
+        let start = Self::make_start(database.clone(), window, cx);
+        (start, Self::make_later(database, cx))
+    }
+
     /// The start page, whose changes and wishes the window follows.
-    pub(super) fn make_start(
+    fn make_start(
         database: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,

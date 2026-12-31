@@ -97,7 +97,13 @@ impl RenderOnce for TextButton {
         let lit_color = self.tone.unwrap_or(text);
         // What it shows and what a click does, so that neither is lost on a screen reader.
         let rest = self.rest.as_ref().map_or("", |(rest, _)| rest.as_ref());
-        let name = format!("{}{rest}, {}", self.text, self.label);
+        let shown = format!("{}{rest}", self.text);
+        // Where the tooltip only repeats the word, it is said once.
+        let name = if shown == self.label.as_ref() {
+            shown
+        } else {
+            format!("{shown}, {}", self.label)
+        };
         Button::new(self.id)
             .accessibility_label(name)
             .h(px(28.))

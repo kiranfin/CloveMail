@@ -12,7 +12,7 @@ use jiff::ZonedDateTime;
 use super::{Load, StartPage, draw};
 use crate::{
     accounts::{Broken, EXPIRED},
-    components::{ActionButton, ButtonKind, Late, icon, state_screen},
+    components::{ActionButton, ButtonKind, Late, failure_screen, icon, state_screen},
     strings, theme,
     views::{AddAddress, RebuildDatabase, inbox::date_label, sync_status::sync_status},
 };
@@ -37,7 +37,7 @@ pub(crate) fn broken_screen(id: &'static str, broken: Broken, cx: &App) -> AnyEl
     });
     let buttons = rebuild.into_iter().collect();
     let sign = Some(sign("warn", cx));
-    state_screen(id, sign, strings::NO_DATABASE, details, buttons, cx)
+    failure_screen(id, sign, strings::NO_DATABASE, details, buttons, cx)
 }
 
 /// A whole page with a word in it, above the picture.

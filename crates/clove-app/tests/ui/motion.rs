@@ -1,6 +1,7 @@
 //! What moves: a thing that leaves stays a moment without taking input, and with "Reduce
 //! motion" it is gone at once.
 
+use clove_core::{ColorScheme, Motion};
 use gpui_kit::{ElementId, TestAppContext, test::TestWindowExt as _};
 
 use crate::{
@@ -92,4 +93,46 @@ fn the_rows_of_a_list_come_in_from_below(cx: &mut TestAppContext) {
 
     assert!(on_the_way > settled);
     assert!((app.top(row) - settled).abs() < 0.1);
+}
+
+#[gpui_kit::test]
+fn motion_follows_windows_until_the_switch_is_used(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.comfort.lock().unwrap().animations = false;
+    let mut app = world.start(cx);
+    assert!(app.cx.update(|_, cx| cx.reduce_motion()));
+
+    app.press("ctrl-,");
+    app.click("section-language");
+    app.click("settings-motion");
+
+    assert!(!app.cx.update(|_, cx| cx.reduce_motion()));
+    assert_eq!(world.saved_settings().motion, Motion::Moving);
+}
+
+#[gpui_kit::test]
+fn high_contrast_offers_the_black_scheme_once(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.comfort.lock().unwrap().high_contrast = true;
+    let mut app = world.start(cx);
+
+    app.click("contrast-take");
+
+    assert!(!app.shows("contrast-offer"));
+    assert_eq!(
+        world.saved_settings().appearance.scheme,
+        ColorScheme::Schwarz
+    );
+}
+
+#[gpui_kit::test]
+fn the_offer_for_high_contrast_can_be_turned_down_for_good(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.comfort.lock().unwrap().high_contrast = true;
+    let mut app = world.start(cx);
+
+    app.click("contrast-decline");
+
+    assert!(!app.shows("contrast-offer"));
+    assert!(world.saved_settings().contrast_declined);
 }

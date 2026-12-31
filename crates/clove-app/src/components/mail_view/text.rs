@@ -9,7 +9,10 @@ use gpui_kit::{
     StyledText, UnderlineStyle, Window, base::TextSelection, combine_highlights, div, px, relative,
 };
 
-use super::{Painter, aligned, link_hint, rgba, selectable::Selectable};
+use super::{
+    Painter, aligned, link_hint, rgba,
+    selectable::{self, Selectable},
+};
 use crate::components::{Finding, icon::hint, marked::mark};
 
 /// Brings a height in the window into view, for the match that is stepped to.
@@ -84,7 +87,12 @@ impl Painter {
                 runs.looks.push((range.clone(), look));
             }
             if let Some(link) = span.marks.link.as_ref().filter(|_| !self.inert) {
-                runs.links.push((range, link.clone()));
+                match runs.links.last_mut() {
+                    Some((before, same)) if before.end == range.start && same == link => {
+                        before.end = range.end;
+                    }
+                    _ => runs.links.push((range, link.clone())),
+                }
             }
         }
         runs
@@ -101,7 +109,7 @@ impl Painter {
         let text = self.marked(self.runs(paragraph)).heading(paragraph.heading);
         let mut element = div().w_full().min_w_0().line_height(relative(1.45));
         if let Some(size) = size {
-            element = element.text_size(px(size));
+            element = element.text_size(px(size * self.zoom));
         }
         if paragraph.heading > 0 {
             element = element.font_weight(FontWeight::SEMIBOLD);
@@ -155,6 +163,11 @@ impl Painter {
         let words = SharedString::from(runs.text);
         let styled = StyledText::new(words.clone()).with_highlights(runs.looks);
         let layout = styled.layout().clone();
+        let told = runs.links.iter().map(|(range, target)| selectable::Link {
+            range: range.clone(),
+            target: target.clone(),
+        });
+        let told: Vec<_> = told.collect();
         let (ranges, targets): (Vec<_>, Vec<_>) = runs.links.into_iter().unzip();
         let shown = ranges.clone();
         let hints = targets.clone();
@@ -173,7 +186,7 @@ impl Painter {
             });
         let order = u64::try_from(number).unwrap_or(u64::MAX);
         let color = self.paper.selection.into();
-        let selectable = Selectable::new(id, (words, layout), text, order, color);
+        let selectable = Selectable::new(id, (words, layout), text, order, color).links(told);
         match (stepped, self.found.reveal.clone()) {
             (Some(at), Some(reveal)) => selectable.revealing(at, reveal),
             _ => selectable,

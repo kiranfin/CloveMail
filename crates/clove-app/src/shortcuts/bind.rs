@@ -4,9 +4,9 @@ use gpui_kit::KeyBinding;
 
 use super::{Does, Place, table::TABLE};
 use crate::views::{
-    Bold, CloseTab, FetchNow, FindInMail, ForgetSuggestion, Forward, GoTo, MoveMails, NewMail,
-    NextArea, PreviousArea, Reply, ReplyAll, SearchMails, SendMail, ShowKeys, ShowRules,
-    ShowSettings, TabLeft, TabRight, ToggleSidebar, Undo,
+    Bold, CloseTab, FetchNow, FindInMail, ForgetSuggestion, Forward, GoTo, MailBigger, MailNormal,
+    MailSmaller, MoveMails, NewMail, NextArea, PreviousArea, Reply, ReplyAll, SearchMails,
+    SendMail, ShowKeys, ShowRules, ShowSettings, TabLeft, TabRight, ToggleSidebar, Undo,
 };
 
 /// Where a key is bound. The fields would make something else of some of them, so those are
@@ -47,6 +47,9 @@ fn bound(keys: &'static str, does: Does, context: Option<&'static str>) -> Optio
             bind!(GoTo { number })
         }
         Does::ToggleSidebar => bind!(ToggleSidebar),
+        Does::MailBigger => bind!(MailBigger),
+        Does::MailSmaller => bind!(MailSmaller),
+        Does::MailNormal => bind!(MailNormal),
         Does::CloseTab => bind!(CloseTab),
         Does::TabLeft => bind!(TabLeft),
         Does::TabRight => bind!(TabRight),

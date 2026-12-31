@@ -24,7 +24,8 @@ mod sync_status;
 
 pub(crate) use second_start::SecondStart;
 pub use shell::{
-    AddAddress, Bold, CloseTab, FetchNow, FindInMail, ForgetSuggestion, Forward, GoTo, MoveMails,
-    NewMail, NextArea, PreviousArea, RebuildDatabase, Reply, ReplyAll, SearchMails, SendMail,
-    Shell, ShowKeys, ShowRules, ShowSettings, TabLeft, TabRight, ToggleSidebar, Undo,
+    AddAddress, Bold, CloseTab, FetchNow, FindInMail, ForgetSuggestion, Forward, GoTo, MailBigger,
+    MailNormal, MailSmaller, MoveMails, NewMail, NextArea, PreviousArea, RebuildDatabase, Reply,
+    ReplyAll, SearchMails, SendMail, Shell, ShowKeys, ShowRules, ShowSettings, TabLeft, TabRight,
+    ToggleSidebar, Undo,
 };

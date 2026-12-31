@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyElement, App, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
-use super::said::said;
+use super::said::{announced, said};
 use crate::theme;
 
 /// A centered message with an optional way out. `bad` colors it as an error.
@@ -15,6 +15,9 @@ pub fn notice(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
+    let color = if bad { c.bad } else { c.muted };
+    let words = said(message).text_color(color);
+    let words = if bad { announced(words) } else { words };
     div()
         .size_full()
         .flex()
@@ -25,7 +28,7 @@ pub fn notice(
         .px(px(24.))
         .pb(px(40.))
         .text_center()
-        .child(said(message).text_color(if bad { c.bad } else { c.muted }))
+        .child(words)
         .children(action)
         .into_any_element()
 }

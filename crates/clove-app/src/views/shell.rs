@@ -5,6 +5,7 @@ mod addresses;
 mod answer;
 mod areas;
 mod compose;
+mod contrast;
 mod design;
 mod dialogs;
 mod discard;
@@ -31,6 +32,7 @@ mod settings;
 mod start;
 mod tabs;
 mod toolbar;
+mod view_menu;
 
 use std::{
     path::{Path, PathBuf},
@@ -39,7 +41,7 @@ use std::{
 
 pub use actions::*;
 use areas::Area;
-use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
+use clove_core::{Settings, Store, TextSize, UiLanguage, compose::Answer, mail::AccountId};
 use clove_store::MailStore;
 use clove_sync::{Events, SyncState};
 use compose::Writing;
@@ -130,6 +132,8 @@ pub struct Shell {
     opened: Opened,
     /// Something went wrong that the user has to know.
     trouble: Option<strings::Text>,
+    arrived: notifying::Arrived,
+    asked: contrast::Asked,
     database: PathBuf,
     writing: Writing,
     outbox: outgoing::Outbox,
@@ -151,20 +155,18 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = Self::take_focus(window, cx);
+        let asked = contrast::Asked::follow(services.ask_windows, window, cx);
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
         Self::clear_leftovers(&database);
         let recovered = services.servers.held_back() > 0;
         let servers = Arc::clone(&services.servers);
-        let start = Self::make_start(database.clone(), window, cx);
-        let later = Self::make_later(database.clone(), cx);
+        let (start, later) = Self::make_start_and_later(database.clone(), window, cx);
         let drafts = Self::make_drafts(database.clone(), &servers, window, cx);
-        let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
-        let quitting = Self::save_on_quit(cx);
+        let inbox = cx.new(|cx| Inbox::new(database.clone(), servers, cx));
         Self::hear_inbox(&inbox, window, cx);
-        let notifier =
-            Self::make_notifier(services.database.clone(), &services.servers, window, cx);
+        let notifier = Self::make_notifier(database, &services.servers, window, cx);
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let mut this = Self {
@@ -194,12 +196,14 @@ impl Shell {
             focus,
             opened: Opened::default(),
             trouble,
+            arrived: notifying::Arrived::default(),
+            asked,
             database: services.database,
             writing: Writing::default(),
             outbox: outgoing::Outbox::new(recovered, cx),
             sending: None,
             quit: None,
-            _quitting: quitting,
+            _quitting: Self::save_on_quit(cx),
         };
         this.follow_settings(cx);
         this.inform_inbox(cx);
@@ -351,6 +355,7 @@ impl Shell {
             .flex_col()
             .gap(px(8.))
             .children(self.expired_notices(cx))
+            .children(self.contrast_offer(cx))
             .child(self.page(cx))
     }
 
@@ -420,6 +425,15 @@ impl Shell {
     fn actions(cx: &mut Context<Self>) -> Div {
         Self::key_actions(div(), cx)
             .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(cx.listener(|this: &mut Self, _: &MailBigger, _, cx| {
+                this.set_mail_text(TextSize::bigger, cx);
+            }))
+            .on_action(cx.listener(|this: &mut Self, _: &MailSmaller, _, cx| {
+                this.set_mail_text(TextSize::smaller, cx);
+            }))
+            .on_action(cx.listener(|this: &mut Self, _: &MailNormal, _, cx| {
+                this.set_mail_text(|_| TextSize::default(), cx);
+            }))
             .on_action(cx.listener(Self::move_picked))
             .on_action(cx.listener(Self::show_rules_of_shown))
             .on_action(cx.listener(Self::show_settings_by_key))
@@ -510,7 +524,8 @@ impl Render for Shell {
             .children(self.address_menu.as_ref().map(OpenMenu::element))
             .children(dialogs)
             .children(questions.into_iter().flatten())
-            .child(toasts);
+            .child(toasts)
+            .children(self.arrived.element());
         SmoothScroll::new(content)
     }
 }

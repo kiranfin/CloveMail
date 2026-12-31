@@ -18,6 +18,8 @@ use clove_sync::{
     Vault, VaultError, WebPicture,
 };
 
+use crate::comfort::Comfort;
+
 /// How Microsoft knows the app. Put in at build time; a build without it offers no
 /// Microsoft login. GitHub hands an unset variable over as an empty one.
 const MICROSOFT_CLIENT: Option<&str> = option_env!("CLOVE_MS_CLIENT_ID");
@@ -322,6 +324,8 @@ impl Servers for Live {
 
 /// What a window of the app works with besides its settings.
 pub struct Services {
+    /// Asks what Windows is set to, at the start and when the window comes to the front.
+    pub ask_windows: Arc<dyn Fn() -> Comfort>,
     /// The file of the mail database.
     pub database: PathBuf,
     /// Servers and passwords.

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Screen readers are told the links, lists, quotes and picture descriptions of a mail. New mails,
+  errors and "Gesendet" are announced once.
+- `Ctrl` and `+`, `-`, `0` make the text of mails larger, smaller or normal again, from 80 to 200 %.
+- "Weniger Bewegung" follows Windows until you choose. With high contrast in Windows the app offers
+  the scheme "Schwarz".
+- The mark of an address on a sender's picture has its sign, not only its color.
+- In a narrow window the toolbar shows icons instead of overlapping, and the smallest window fits
+  on small screens.
 - Everything can be done with the keyboard. New keys: `F1` shows all of them, `F5` fetches now,
   `F6` and `Shift+F6` go through the areas of the window, `Ctrl+1` to `9` open the start page and
   the addresses, `Ctrl+Shift+PageUp` and `PageDown` move a draft tab, `Shift+F10` opens a menu and
@@ -14,7 +22,7 @@
   through picked mails stays smooth, and the app rests when nothing happens.
 - A mail over 50 MB is no longer fetched by itself, only when it is opened.
 - Fixed: a screen reader reads the text of a mail. Before, it found only the buttons of a mail, not
-  its paragraphs and headings. Links, lists and picture descriptions are still to come.
+  its paragraphs and headings.
 - Fixed: a mail made for it can no longer close or freeze the app. Very large, very slow or very
   deeply nested HTML is shown as bare text, and very long mails are cut, with the original to open
   in the browser.

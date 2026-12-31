@@ -42,6 +42,10 @@ oauth2 = { version = "5", default-features = false }
 keyring = "4"
 secrecy = "0.10"
 
+# Two settings of Windows that GPUI does not pass on: animations and high contrast. GPUI
+# builds the same crate.
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
+
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.2.0"
 

@@ -2,11 +2,13 @@
 
 use gpui_kit::{
     AnyElement, App, BoxShadow, ElementId, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, base::TestSupportExt as _, div, point, px,
+    ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled as _,
+    Window, base::TestSupportExt as _, div, point, prelude::FluentBuilder as _, px,
 };
 
-use super::{ActionButton, Appear, ButtonKind, Inert, QUICK, arrived, shown::shown_lines};
+use super::{
+    ActionButton, Appear, ButtonKind, Inert, QUICK, announced, arrived, shown::shown_lines,
+};
 use crate::theme;
 
 /// How far a toast slides in from below.
@@ -17,6 +19,17 @@ pub struct Toast {
     id: &'static str,
     text: SharedString,
     action: Option<ActionButton>,
+    /// What a screen reader says instead of the words, for those that keep changing.
+    spoken: Option<SharedString>,
+}
+
+impl Toast {
+    /// Has `spoken` said once, while the words on the card change.
+    #[must_use]
+    pub fn spoken(mut self, spoken: impl Into<SharedString>) -> Self {
+        self.spoken = Some(spoken.into());
+        self
+    }
 }
 
 /// A card with `text`, and a button if there is something to do about it.
@@ -29,10 +42,12 @@ pub fn toast(
         id,
         text: shown_lines(text.into()),
         action: action.map(ActionButton::small),
+        spoken: None,
     }
 }
 
-fn card(toast: Toast, cx: &App) -> AnyElement {
+/// The card of `toast`. One on its way out is not told of again.
+fn card(toast: Toast, told: bool, cx: &App) -> AnyElement {
     let theme = theme::current(cx);
     let c = &theme.colors;
     let shadow = BoxShadow {
@@ -43,11 +58,19 @@ fn card(toast: Toast, cx: &App) -> AnyElement {
         inset: false,
     };
     let action = toast.action;
-    div()
-        .id(toast.id)
-        .test_support()
-        .role(Role::Status)
-        .aria_label(toast.text.clone())
+    // What is said once is the name; the words that change can still be read.
+    let (name, detail) = match toast.spoken {
+        Some(spoken) => (spoken, Some(toast.text.clone())),
+        None => (toast.text.clone(), None),
+    };
+    let card = div().id(toast.id).test_support();
+    let card = card.when_some(detail, StatefulInteractiveElement::aria_description);
+    let card = if told {
+        announced(card.role(Role::Status).aria_label(name))
+    } else {
+        card
+    };
+    card
         // A click on it is not one on what lies below.
         .occlude()
         .max_w(gpui_kit::relative(0.8))
@@ -90,6 +113,7 @@ impl Said {
             id: self.id,
             text: self.text.clone(),
             action: button,
+            spoken: None,
         }
     }
 }
@@ -144,7 +168,7 @@ impl RenderOnce for Toasts {
         for (number, said) in leaving {
             let gone = arrived(("toast-out", number), QUICK, window, cx);
             if gone < 1. {
-                let card = card(said.again(), cx);
+                let card = card(said.again(), false, cx);
                 going.push(line().opacity(1. - gone).child(Inert::new(card)));
             } else {
                 memory.update(cx, |memory, _| memory.leaving.retain(|(n, _)| *n != number));
@@ -152,7 +176,7 @@ impl RenderOnce for Toasts {
         }
         let cards = self.cards.into_iter().map(|toast| {
             let id = ElementId::Name(format!("{}-in", toast.id).into());
-            Appear::new(id, line().child(card(toast, cx))).rising(SLIDE)
+            Appear::new(id, line().child(card(toast, true, cx))).rising(SLIDE)
         });
         let cards: Vec<_> = cards.collect();
         div()

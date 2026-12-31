@@ -15,7 +15,7 @@ use clove_core::{
 };
 use gpui_kit::{
     AnyElement, App, Div, Image, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    RenderOnce, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     base::Button as BaseButton, div, prelude::FluentBuilder as _, px, relative,
 };
 
@@ -24,7 +24,7 @@ pub use text::{InMail, Reveal, Spot};
 
 use super::icon::hint;
 use crate::{
-    strings,
+    strings, text_size,
     theme::{self, Palette},
 };
 
@@ -91,6 +91,7 @@ impl RenderOnce for MailView {
             attached: self.attached,
             radius: theme::current(cx).radii.control,
             inert: self.inert,
+            zoom: text_size::factor(cx),
             room: picture::Room::default(),
             next: 0,
             paragraph: 0,
@@ -110,7 +111,7 @@ impl RenderOnce for MailView {
                 this.p(px(16.)).rounded(px(radius)).bg(ground)
             })
             .text_color(painter.paper.text)
-            .text_size(px(14.))
+            .text_size(px(14. * painter.zoom))
             .line_height(relative(1.45))
             .child(painter.column(&self.mail.blocks))
             .children(cut)
@@ -126,6 +127,8 @@ struct Painter {
     /// Nothing can be followed.
     inert: bool,
     radius: f32,
+    /// What every size of text is multiplied by.
+    zoom: f32,
     room: picture::Room,
     next: usize,
     /// The number of the paragraph that comes next.
@@ -200,6 +203,9 @@ impl Painter {
             Block::Text(paragraph) => self.paragraph(paragraph),
             Block::List { ordered, items } => self.list(*ordered, items),
             Block::Quote(blocks) => div()
+                .id(("mail-quote", self.id()))
+                .role(Role::Group)
+                .aria_label(strings::MAIL_QUOTE.get())
                 .border_l_2()
                 .border_color(self.paper.line_strong)
                 .pl(px(12.))
@@ -218,7 +224,8 @@ impl Painter {
     }
 
     fn list(&mut self, ordered: bool, items: &[Vec<Block>]) -> AnyElement {
-        let entries: Vec<Div> = items
+        let count = items.len();
+        let entries: Vec<_> = items
             .iter()
             .enumerate()
             .map(|(at, blocks)| {
@@ -229,10 +236,20 @@ impl Painter {
                 };
                 let marker = div().w(px(20.)).flex_shrink_0().child(marker);
                 let entry = self.column(blocks).flex_1();
-                div().flex().gap(px(6.)).child(marker).child(entry)
+                div()
+                    .id(("mail-item", self.id()))
+                    .role(Role::ListItem)
+                    .aria_position_in_set(at + 1)
+                    .aria_size_of_set(count)
+                    .flex()
+                    .gap(px(6.))
+                    .child(marker)
+                    .child(entry)
             })
             .collect();
         div()
+            .id(("mail-list", self.id()))
+            .role(Role::List)
             .flex()
             .flex_col()
             .gap(px(4.))

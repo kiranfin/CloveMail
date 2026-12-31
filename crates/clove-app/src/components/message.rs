@@ -1,12 +1,12 @@
 //! A question that deserves a closer look: an icon beside a heading and what explains it.
 
 use gpui_kit::{
-    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Role, SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
-    div, px,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    base::TestSupportExt as _, div, px,
 };
 
-use super::{icon::icon, shown::shown_lines};
+use super::{icon::icon, said::announced, shown::shown_lines};
 use crate::theme;
 
 /// What the icon says about the question.
@@ -26,29 +26,37 @@ pub fn message(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
-    let (name, color) = match kind {
-        MessageKind::Question => ("info", c.accent),
-        MessageKind::Warning => ("warn", c.important),
+    // One of each can stand in a dialog, so their headings have names of their own.
+    let (name, color, heading_id) = match kind {
+        MessageKind::Question => ("info", c.accent, "help-heading"),
+        MessageKind::Warning => ("warn", c.important, "message-heading"),
     };
     let heading = shown_lines(heading.into());
+    let named: SharedString = format!("message-{heading}").into();
     let text = div()
         .flex_1()
         .min_w_0()
         .flex()
         .flex_col()
         .gap(px(8.))
-        .child(
-            div()
-                .id("message-heading")
+        .child({
+            let title = div()
+                .id(heading_id)
                 .test_support()
                 .role(Role::Heading)
                 .aria_label(heading.clone())
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(heading),
-        )
+                .child(heading);
+            match kind {
+                MessageKind::Warning => announced(title),
+                MessageKind::Question => title,
+            }
+        })
         .children(blocks);
+    // A dialog can ask two things at once, so each has ids of its own.
     div()
+        .id(ElementId::Name(named))
         .flex()
         .flex_shrink_0()
         .gap(px(14.))

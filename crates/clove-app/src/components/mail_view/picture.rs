@@ -8,7 +8,7 @@ use clove_core::{
 };
 use gpui_kit::{
     AnyElement, Image, ImageFormat, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, img, px,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, div, img, px,
 };
 
 use super::{Painter, link_hint};
@@ -71,6 +71,34 @@ pub fn picture_of(bytes: &[u8]) -> Option<Arc<Image>> {
     small.then(|| Arc::new(Image::from_bytes(format, bytes.to_vec())))
 }
 
+/// What a placeholder says. Only what comes from the web is blocked, a missing part is just
+/// missing.
+fn placeholder_words(picture: &Picture, small: bool) -> SharedString {
+    let blocked = matches!(picture.source, PictureSource::Remote(_));
+    if small || !blocked && !picture.alt.is_empty() {
+        picture.alt.clone().into()
+    } else if picture.alt.is_empty() {
+        strings::PICTURE_BLOCKED.get().into()
+    } else {
+        format!("{}: {}", strings::PICTURE_BLOCKED.get(), picture.alt).into()
+    }
+}
+
+/// A small picture, such as an icon, has room for its own words at most.
+fn is_small(picture: &Picture) -> bool {
+    picture.width.is_some_and(|w| w < 100) || picture.height.is_some_and(|h| h < 24)
+}
+
+/// What a screen reader says for a picture: its description, or the words that stand for it.
+fn told_of(picture: &Picture, drawn: bool) -> Option<SharedString> {
+    let words = if drawn {
+        picture.alt.clone().into()
+    } else {
+        placeholder_words(picture, is_small(picture))
+    };
+    (!words.is_empty()).then_some(words)
+}
+
 impl Painter {
     pub(super) fn picture(&mut self, picture: &Picture) -> AnyElement {
         // Where nothing can be followed, no picture is shown either.
@@ -81,6 +109,7 @@ impl Painter {
             PictureSource::Remote(_) => None,
         });
         let image = image.filter(|image| self.room.take(&image.bytes));
+        let drawn = image.is_some();
         let shown = match image {
             Some(image) => {
                 let mut shown = img(image).max_w_full();
@@ -94,15 +123,24 @@ impl Painter {
             }
             None => self.placeholder(picture),
         };
+        let told = told_of(picture, drawn);
         let Some(link) = picture.link.clone().filter(|_| !self.inert) else {
-            return div()
-                .flex()
-                .justify_center()
-                .child(shown)
-                .into_any_element();
+            let frame = div().flex().justify_center().child(shown);
+            // A picture without words says nothing, so it is left out.
+            return match told {
+                Some(words) => frame
+                    .id(("mail-picture", self.id()))
+                    .role(Role::Image)
+                    .aria_label(words)
+                    .into_any_element(),
+                None => frame.into_any_element(),
+            };
         };
         div()
             .id(("mail-picture", self.id()))
+            .role(Role::Link)
+            .aria_label(told.unwrap_or_else(|| strings::PICTURE.get().into()))
+            .aria_description(link_hint(&link))
             .flex()
             .justify_center()
             .cursor_pointer()
@@ -114,18 +152,8 @@ impl Painter {
 
     /// The words of a picture that is not there, in a box of about its size.
     fn placeholder(&self, picture: &Picture) -> AnyElement {
-        // A small picture, such as an icon, has room for its own words at most.
-        let small =
-            picture.width.is_some_and(|w| w < 100) || picture.height.is_some_and(|h| h < 24);
-        // Only what comes from the web is blocked, a missing part is just missing.
-        let blocked = matches!(picture.source, PictureSource::Remote(_));
-        let words: SharedString = if small || !blocked && !picture.alt.is_empty() {
-            picture.alt.clone().into()
-        } else if picture.alt.is_empty() {
-            strings::PICTURE_BLOCKED.get().into()
-        } else {
-            format!("{}: {}", strings::PICTURE_BLOCKED.get(), picture.alt).into()
-        };
+        let small = is_small(picture);
+        let words = placeholder_words(picture, small);
         let wide = f32::from(picture.width.unwrap_or(240).min(600));
         let high = f32::from(picture.height.unwrap_or(40).clamp(24, 240));
         let sized = if small {
@@ -142,7 +170,7 @@ impl Painter {
             .border_1()
             .border_color(self.paper.line)
             .rounded(px(self.radius))
-            .text_size(px(11.))
+            .text_size(px(11. * self.zoom))
             .text_color(self.paper.muted)
             .bg(self.paper.bg)
             .text_center()

@@ -10,8 +10,8 @@ use super::{AccountDialog, AccountEvent, Field};
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, MessageKind, Segmented,
-        TextField, Tile, Tiles, address_color, address_mark, form_block, form_row, message, said,
-        swatch,
+        TextField, Tile, Tiles, address_color, address_mark, announced, form_block, form_row,
+        message, said, swatch,
     },
     strings,
 };
@@ -106,7 +106,7 @@ impl AccountDialog {
                 .trouble_place
                 .into_iter()
                 .chain([text])
-                .map(|line| said(line).into_any_element())
+                .map(|line| announced(said(line)).into_any_element())
                 .collect();
             detail.extend(self.trouble_help(cx));
             let heading = strings::NOT_SAVED;

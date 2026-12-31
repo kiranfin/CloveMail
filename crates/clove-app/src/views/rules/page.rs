@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use super::lines::entry;
 use crate::{
-    components::{ActionButton, ButtonKind, Late, Modal, Scrolled, said, state_screen},
+    components::{
+        ActionButton, ButtonKind, Late, Modal, Scrolled, failure_screen, said, state_screen,
+    },
     strings, theme,
 };
 use clove_core::{
@@ -217,7 +219,7 @@ impl Render for RulesPage {
                 let again =
                     ActionButton::new("rules-again", strings::TRY_AGAIN, ButtonKind::Secondary)
                         .on_click(cx.listener(|this: &mut Self, _, _, cx| this.reload(cx)));
-                state_screen(
+                failure_screen(
                     "rules-failed",
                     None,
                     strings::RULES_FAILED,

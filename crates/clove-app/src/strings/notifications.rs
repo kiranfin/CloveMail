@@ -63,3 +63,7 @@ pub const QUIET_TO_NOTE: Text = Text::new(
     "Dieselbe Uhrzeit wie bei „Von“ heißt den ganzen Tag.",
     "The same time as \"From\" means the whole day.",
 );
+/// Said to a screen reader when one mail came and Windows shows no message.
+pub const ARRIVED_ONE: Text = Text::new("Eine neue Mail", "One new mail");
+/// After the number, when several came.
+pub const ARRIVED_MANY: Text = Text::new("neue Mails", "new mails");

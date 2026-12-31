@@ -227,7 +227,7 @@ impl Shell {
                 .on_click(cx.listener(move |this: &mut Self, _, window, cx| {
                     this.take_back(id, window, cx);
                 }));
-            return Some(toast("leaving", text, Some(undo)));
+            return Some(toast("leaving", text, Some(undo)).spoken(strings::SENDING_SOON.get()));
         }
         let under_way = self.outbox.pending().any(|mail| {
             matches!(

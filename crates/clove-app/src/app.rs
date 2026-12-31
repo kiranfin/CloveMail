@@ -11,6 +11,7 @@ use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowOptions, px,
 
 use crate::{
     assets,
+    comfort::Comfort,
     data::{SETTINGS, data_folder, database_file, password_service},
     instance::{self, Start},
     services::{Live, Services},
@@ -138,10 +139,17 @@ fn open_main_window(store: Store, cx: &mut App) {
         .map(|screen| (screen.id(), screen.bounds()))
         .collect();
     let (display_id, bounds) = window_place::opening(saved, &screens, fallback);
+    let screen = cx
+        .displays()
+        .into_iter()
+        .find(|screen| Some(screen.id()) == display_id)
+        .or_else(|| cx.primary_display())
+        .map(|screen| screen.visible_bounds().size);
+    let designed = size(px(MINIMUM_SIZE.0), px(MINIMUM_SIZE.1));
     let options = WindowOptions {
         window_bounds: Some(bounds),
         display_id,
-        window_min_size: Some(size(px(MINIMUM_SIZE.0), px(MINIMUM_SIZE.1))),
+        window_min_size: Some(window_place::smallest(designed, screen)),
         titlebar: Some(TitlebarOptions {
             title: Some(strings::APP_NAME.into()),
             // The app draws its own title bar.
@@ -158,6 +166,7 @@ fn open_main_window(store: Store, cx: &mut App) {
             tracing::warn!(%error, "the database was not made anew");
         }
         let services = Services {
+            ask_windows: Arc::new(Comfort::of_windows),
             servers: Arc::new(Live::new(password_service(), database.clone())),
             database,
         };

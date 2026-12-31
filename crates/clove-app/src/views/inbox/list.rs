@@ -17,7 +17,7 @@ use super::{
 use crate::{
     components::{
         ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
-        address_color, panel, said, state_screen, surface,
+        address_color, panel, said, state_screen, surface, symbol_glyph,
     },
     strings, theme,
     views::start_page::{kind_glyph, kind_name},
@@ -65,7 +65,10 @@ impl Inbox {
             subject: or(&mail.subject, strings::NO_SUBJECT),
             date: date_label(mail.received, now).into(),
             address: settings.name.clone().into(),
-            color: several.then(|| address_color(settings.color, cx)),
+            mark: several.then(|| {
+                let color = address_color(settings.color, cx);
+                (color, symbol_glyph(settings.symbol))
+            }),
             folder: self.found_in(key),
         };
         let pick = cx.listener(

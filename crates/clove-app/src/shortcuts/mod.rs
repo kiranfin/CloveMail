@@ -44,6 +44,9 @@ pub(crate) enum Does {
     GoStart,
     GoAddress,
     ToggleSidebar,
+    MailBigger,
+    MailSmaller,
+    MailNormal,
     CloseTab,
     TabLeft,
     TabRight,
@@ -102,7 +105,12 @@ pub(crate) fn pressed(place: Place, stroke: &Keystroke) -> Option<Does> {
 
 /// The name of one key, such as "Strg+Umschalt+R".
 fn key_name(keys: &str) -> String {
-    let parts = keys.split('-').map(|part| match part {
+    // The minus key would be lost between the dashes that join the parts.
+    let (held, minus) = match keys.strip_suffix("--") {
+        Some(held) => (held, Some("-".to_owned())),
+        None => (keys, None),
+    };
+    let parts = held.split('-').map(|part| match part {
         "ctrl" => strings::CTRL.get().to_owned(),
         "shift" => strings::SHIFT.get().to_owned(),
         "enter" => strings::ENTER.get().to_owned(),
@@ -121,7 +129,7 @@ fn key_name(keys: &str) -> String {
         "tab" => "Tab".to_owned(),
         other => other.to_uppercase(),
     });
-    parts.collect::<Vec<_>>().join("+")
+    parts.chain(minus).collect::<Vec<_>>().join("+")
 }
 
 /// All keys of a line in words. A run of numbers is said by its ends.
@@ -173,6 +181,11 @@ mod tests {
         for keys in TABLE.iter().flat_map(|one| one.keys) {
             assert!(Keystroke::parse(keys).is_ok(), "{keys}");
         }
+    }
+
+    #[test]
+    fn the_minus_key_is_named() {
+        assert!(key_name("ctrl--").ends_with("+-"));
     }
 
     #[test]

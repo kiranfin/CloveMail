@@ -14,7 +14,7 @@ use super::{Opened, Reader, SpamState, State, Web};
 use crate::{
     components::{
         ActionButton, ButtonKind, Cascade, InMail, Late, Link, MailView, Scrolled, TextButton,
-        address_mark, avatar, banner, icon, marked_each, said, state_screen, told,
+        address_mark, avatar, banner, failure_screen, icon, marked_each, said, state_screen, told,
     },
     strings, theme,
     views::inbox::long_date,
@@ -226,7 +226,7 @@ impl Reader {
                 let buttons = vec![button.on_click(again)];
                 let details = [(*reason).into()];
                 let heading = strings::MAIL_FAILED;
-                state_screen("reader-failed", None, heading, details, buttons, cx)
+                failure_screen("reader-failed", None, heading, details, buttons, cx)
             }
             _ => {
                 let muted = theme::current(cx).colors.muted;

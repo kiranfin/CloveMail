@@ -29,6 +29,17 @@ pub(crate) fn of(window: &Window, cx: &App) -> WindowPlace {
     }
 }
 
+/// The smallest a window may be made: the size the layout is designed for, or all of the screen
+/// where that is smaller, as on a full HD screen scaled to 150 % and more.
+pub(crate) fn smallest(designed: Size<Pixels>, screen: Option<Size<Pixels>>) -> Size<Pixels> {
+    screen.map_or(designed, |screen| {
+        size(
+            designed.width.min(screen.width),
+            designed.height.min(screen.height),
+        )
+    })
+}
+
 /// Whether a window with this content took up all of `room`, give or take a rounded pixel.
 fn fills(content: Size<Pixels>, room: Size<Pixels>) -> bool {
     content.width + px(2.) >= room.width && content.height + px(2.) >= room.height
@@ -65,6 +76,17 @@ pub(crate) fn opening<S: Copy>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_small_screen_lowers_the_smallest_window() {
+        let designed = size(px(1100.), px(760.));
+
+        assert_eq!(smallest(designed, None), designed);
+        let large = Some(size(px(1920.), px(1040.)));
+        assert_eq!(smallest(designed, large), designed);
+        let scaled = Some(size(px(960.), px(500.)));
+        assert_eq!(smallest(designed, scaled), size(px(960.), px(500.)));
+    }
 
     fn area(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
         Bounds::new(point(px(x), px(y)), size(px(width), px(height)))

@@ -9,6 +9,9 @@ use gpui_kit::{
 use super::icon::{hint, icon};
 use crate::theme;
 
+/// The narrowest window in which the toolbar fits with its words.
+const FULL_WIDTH: f32 = 1100.;
+
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// How much a tool stands out.
@@ -140,7 +143,11 @@ fn badge(count: usize, ink: Rgba, radius: f32) -> impl IntoElement {
 }
 
 impl RenderOnce for ToolButton {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // A window below the size the layout is made for, as on a screen scaled far up, has
+        // room for the signs only. The main tool keeps its word.
+        let narrow = window.viewport_size().width < px(FULL_WIDTH);
+        self.icon_only |= narrow && self.emphasis != Emphasis::Primary;
         let theme = theme::current(cx);
         let (c, radius) = (theme.colors.clone(), theme.radii.control);
         let solid = self.emphasis == Emphasis::Primary && self.enabled;

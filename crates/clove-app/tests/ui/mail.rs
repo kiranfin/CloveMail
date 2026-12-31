@@ -62,6 +62,39 @@ fn the_text_of_a_mail_is_told_to_a_screen_reader(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn links_lists_quotes_and_pictures_are_told_to_a_screen_reader(cx: &mut TestAppContext) {
+    let mail = mail_html::parse(concat!(
+        r#"<p>Siehe <a href="https://a.example/x">die <b>Seite</b></a> dazu.</p>"#,
+        "<ul><li>eins</li><li>zwei</li></ul>",
+        "<blockquote>Alter Satz</blockquote>",
+        r#"<img src="https://a.example/p.png" alt="Ein Berg">"#,
+    ));
+    cx.update(app::init);
+    let (_, window) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|_| Page(Rc::new(mail)));
+        Root::new(page, window, cx)
+    });
+    window.simulate_accessibility_activation();
+    window.update(|window, _| window.refresh());
+    window.run_until_parked();
+
+    let tree = window.update(|window, _| window.debug_a11y_tree_json().unwrap());
+
+    // One link, although its look changes inside it.
+    assert_eq!(tree.matches("\"die Seite\"").count(), 1, "{tree}");
+    for told in [
+        "Link",
+        "a.example/x",
+        "ListItem",
+        "Zitat",
+        "Image",
+        "Ein Berg",
+    ] {
+        assert!(tree.contains(told), "{told} is missing: {tree}");
+    }
+}
+
+#[gpui_kit::test]
 fn words_are_marked_across_paragraphs_and_copied_without_opening_their_links(
     cx: &mut TestAppContext,
 ) {

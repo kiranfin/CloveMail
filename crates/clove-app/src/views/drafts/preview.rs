@@ -20,8 +20,8 @@ use super::{
 };
 use crate::{
     components::{
-        ActionButton, Appear, Attached, AttachmentChip, ButtonKind, Late, MailView, Scrolled, said,
-        state_screen, surface,
+        ActionButton, Appear, Attached, AttachmentChip, ButtonKind, Late, MailView, Scrolled,
+        failure_screen, said, state_screen, surface,
     },
     strings, theme,
     views::{composer::written, reader::reason},
@@ -297,7 +297,7 @@ impl Drafts {
                     ActionButton::new("draft-again", strings::TRY_AGAIN, ButtonKind::Secondary)
                         .on_click(again);
                 let heading = strings::MAIL_FAILED;
-                state_screen("draft-failed", None, heading, details, vec![again], cx)
+                failure_screen("draft-failed", None, heading, details, vec![again], cx)
             }
             None => {
                 let heading = strings::PICK_A_DRAFT;

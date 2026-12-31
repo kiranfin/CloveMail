@@ -45,6 +45,14 @@ pub(super) const TABLE: &[Shortcut] = &[
         s::KEY_ADDRESSES,
     ),
     row(Anywhere, D::ToggleSidebar, &["ctrl-b"], s::KEY_SIDEBAR),
+    row(
+        Anywhere,
+        D::MailBigger,
+        &["ctrl-+", "ctrl-="],
+        s::KEY_MAIL_BIGGER,
+    ),
+    row(Anywhere, D::MailSmaller, &["ctrl--"], s::KEY_MAIL_SMALLER),
+    row(Anywhere, D::MailNormal, &["ctrl-0"], s::KEY_MAIL_NORMAL),
     row(Anywhere, D::CloseTab, &["ctrl-w"], s::KEY_CLOSE_TAB),
     row(
         Anywhere,

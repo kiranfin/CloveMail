@@ -1,16 +1,33 @@
 //! Running text that can be marked and copied and whose links can be clicked. GPUI Kit has
 //! either of the two, so this puts its selection around the text with links.
 
-use std::rc::Rc;
+use std::{ops::Range, rc::Rc};
 
-use super::Reveal;
+use super::{Reveal, link_hint};
 use gpui_kit::{
-    App, Bounds, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior, Hsla,
+    A11ySubtreeBuilder, App, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior, Hsla,
     InspectorElementId, InteractiveText, LayoutId, Pixels, Point, Role, SharedString, Subscription,
-    TextLayout, Window, accesskit,
+    TextLayout, Window,
+    accesskit::{self, Action, NodeId},
     base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun},
     fill, point,
 };
+
+/// A link in a text, as a screen reader is told of it.
+pub(super) struct Link {
+    /// Its bytes in the text.
+    pub(super) range: Range<usize>,
+    pub(super) target: String,
+}
+
+/// What prepaint leaves for later.
+pub(super) struct Prepared<Inner> {
+    inner: Inner,
+    /// Screen pixels per pixel of the layout.
+    scale: f32,
+    /// The nodes of the links, in their order.
+    nodes: Vec<NodeId>,
+}
 
 /// What a text keeps between frames.
 struct Retained {
@@ -33,6 +50,7 @@ pub(super) struct Selectable {
     reveal: Option<(usize, Reveal)>,
     /// The level of a heading, 0 for running text.
     heading: u8,
+    links: Vec<Link>,
 }
 
 impl Selectable {
@@ -52,7 +70,14 @@ impl Selectable {
             inner,
             reveal: None,
             heading: 0,
+            links: Vec::new(),
         }
+    }
+
+    /// Has a screen reader find these links and follow them.
+    pub(super) fn links(mut self, links: Vec<Link>) -> Self {
+        self.links = links;
+        self
     }
 
     /// Has a screen reader tell the text as a heading of `level`, 0 being none.
@@ -107,9 +132,24 @@ fn covered(
     areas
 }
 
+/// The rectangle around the bytes `range` of the text, in screen pixels.
+fn around(layout: &TextLayout, range: &Range<usize>, scale: f32) -> Option<accesskit::Rect> {
+    let start = layout.position_for_index(range.start)?;
+    let end = layout.position_for_index(range.end)?;
+    let areas = covered(start, end, layout.bounds(), layout.line_height());
+    let all = areas.into_iter().reduce(|all, area| all.union(&area))?;
+    let at = |pixels: Pixels| f64::from(f32::from(pixels) * scale);
+    Some(accesskit::Rect {
+        x0: at(all.left()),
+        y0: at(all.top()),
+        x1: at(all.right()),
+        y1: at(all.bottom()),
+    })
+}
+
 impl Element for Selectable {
     type RequestLayoutState = <InteractiveText as Element>::RequestLayoutState;
-    type PrepaintState = (Hitbox, <InteractiveText as Element>::PrepaintState);
+    type PrepaintState = Prepared<<InteractiveText as Element>::PrepaintState>;
 
     fn id(&self) -> Option<ElementId> {
         Some(self.id.clone())
@@ -134,6 +174,28 @@ impl Element for Selectable {
         node.set_value(self.text.to_string());
         if self.heading > 0 {
             node.set_level(usize::from(self.heading));
+        }
+    }
+
+    fn a11y_synthetic_children(
+        &mut self,
+        prepared: &mut Self::PrepaintState,
+        builder: &mut A11ySubtreeBuilder,
+    ) {
+        for (at, link) in self.links.iter().enumerate() {
+            let id = builder.synthetic_node_id(at);
+            let words = self.text.get(link.range.clone()).unwrap_or_default();
+            let mut node = accesskit::Node::new(Role::Link);
+            node.set_label(words.to_owned());
+            // The words of a link are the sender's, so the address is told as well.
+            node.set_description(link_hint(&link.target).to_string());
+            node.add_action(Action::Click);
+            if let Some(area) = around(&self.layout, &link.range, prepared.scale) {
+                node.set_bounds(area);
+            }
+            if builder.push_child(id, node) {
+                prepared.nodes.push(id);
+            }
         }
     }
 
@@ -173,7 +235,11 @@ impl Element for Selectable {
                 .with_document_order(self.order);
             handle.register(registration, window, cx);
         }
-        (hitbox, inner)
+        Prepared {
+            inner,
+            scale: window.scale_factor(),
+            nodes: Vec::new(),
+        }
     }
 
     fn paint(
@@ -182,7 +248,7 @@ impl Element for Selectable {
         inspector: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         state: &mut Self::RequestLayoutState,
-        (_, inner): &mut Self::PrepaintState,
+        prepared: &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -204,6 +270,11 @@ impl Element for Selectable {
                 }
             }
         }
+        for (&node, link) in prepared.nodes.iter().zip(&self.links) {
+            let target = link.target.clone();
+            window.on_a11y_action(node, Action::Click, move |_, _, cx| cx.open_url(&target));
+        }
+        let inner = &mut prepared.inner;
         self.inner
             .paint(global, inspector, bounds, state, inner, window, cx);
     }

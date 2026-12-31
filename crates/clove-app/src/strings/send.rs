@@ -42,6 +42,11 @@ pub const BACK: Text = Text::new("Zurück", "Back");
 
 /// Before the seconds left.
 pub const SENDS_IN: Text = Text::new("Wird gesendet in", "Sending in");
+/// What a screen reader says while the seconds count down.
+pub const SENDING_SOON: Text = Text::new(
+    "Wird gleich gesendet. Rückgängig ist möglich.",
+    "Sending shortly. It can be undone.",
+);
 /// The mail is on its way.
 pub const SENDING: Text = Text::new("Wird gesendet …", "Sending …");
 /// The server took it.

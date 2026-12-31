@@ -88,3 +88,11 @@ pub const LINKS_HINT: Text = Text::new(
 );
 /// After F5.
 pub const FETCHING_NOW: Text = Text::new("Mails werden abgerufen …", "Fetching mail …");
+/// Larger text in mails.
+pub const KEY_MAIL_BIGGER: Text = Text::new("Text der Mails größer", "Larger text in mails");
+/// Smaller text in mails.
+pub const KEY_MAIL_SMALLER: Text = Text::new("Text der Mails kleiner", "Smaller text in mails");
+/// The usual size again.
+pub const KEY_MAIL_NORMAL: Text = Text::new("Text der Mails normal", "Usual text in mails");
+/// The menu of the three.
+pub const TEXT_SIZE: Text = Text::new("Textgröße der Mails", "Text size of mails");

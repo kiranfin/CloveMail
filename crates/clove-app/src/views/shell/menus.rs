@@ -2,10 +2,9 @@
 
 use std::rc::Rc;
 
-use clove_core::{LanguageChoice, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
-use super::{FindInMail, SearchMails, Shell, ShowKeys, ShowSettings, ToggleSidebar};
+use super::{Shell, ShowSettings};
 use crate::{
     components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
     shortcuts::{self, Does},
@@ -106,7 +105,7 @@ impl Shell {
         let shell = cx.entity().downgrade();
         let lines = match which {
             Which::File => self.file_lines(&shell, cx),
-            Which::View => self.view_lines(&shell),
+            Which::View => self.view_lines(&shell, cx),
         };
         let menu = OpenMenu::new(
             lines,
@@ -190,63 +189,5 @@ impl Shell {
             })
             .collect();
         MenuLine::Submenu(strings::RULES.into(), Rc::from(lines))
-    }
-
-    fn view_lines(&self, shell: &WeakEntity<Shell>) -> Vec<MenuLine> {
-        let sidebar = MenuItem::new(strings::SIDEBAR_NARROW, |window, cx| {
-            window.dispatch_action(Box::new(ToggleSidebar), cx);
-        })
-        .shortcut(Some(shortcuts::hint(Does::ToggleSidebar)))
-        .checked(self.settings.sidebar_narrow);
-        let motion = MenuItem::new(
-            strings::REDUCE_MOTION,
-            on_shell(shell, |this, _, cx| this.toggle_motion(cx)),
-        )
-        .checked(self.settings.motion == Motion::Reduced);
-        let languages = [
-            (strings::LANGUAGE_SYSTEM.get(), LanguageChoice::System),
-            (strings::LANGUAGE_GERMAN, LanguageChoice::German),
-            (strings::LANGUAGE_ENGLISH, LanguageChoice::English),
-        ]
-        .map(|(label, language)| {
-            let pick = on_shell(shell, move |this, _, cx| this.set_language(language, cx));
-            let item = MenuItem::new(label, pick).checked(self.settings.language == language);
-            MenuLine::Item(item)
-        });
-        let undo = UndoWindow::ALL.map(|undo| {
-            let label = match undo {
-                UndoWindow::Off => strings::UNDO_OFF,
-                UndoWindow::Five => strings::UNDO_FIVE,
-                UndoWindow::Ten => strings::UNDO_TEN,
-                UndoWindow::Thirty => strings::UNDO_THIRTY,
-            };
-            let pick = on_shell(shell, move |this, _, cx| this.set_undo(undo, cx));
-            let item = MenuItem::new(label.get(), pick).checked(self.settings.undo == undo);
-            MenuLine::Item(item)
-        });
-        let search = MenuItem::new(strings::SEARCH, |window, cx| {
-            window.dispatch_action(Box::new(SearchMails), cx);
-        })
-        .shortcut(Some(shortcuts::hint(Does::Search)));
-        let find = MenuItem::new(strings::FIND_IN_MAIL, |window, cx| {
-            window.dispatch_action(Box::new(FindInMail), cx);
-        })
-        .shortcut(Some(shortcuts::hint(Does::Find)));
-        let keys = MenuItem::new(strings::KEYS_TITLE, |window, cx| {
-            window.dispatch_action(Box::new(ShowKeys), cx);
-        })
-        .shortcut(Some(shortcuts::hint(Does::Overview)));
-        vec![
-            MenuLine::Item(search),
-            MenuLine::Item(find),
-            MenuLine::Separator,
-            MenuLine::Item(sidebar),
-            MenuLine::Item(motion),
-            MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),
-            MenuLine::Separator,
-            MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
-            MenuLine::Separator,
-            MenuLine::Item(keys),
-        ]
     }
 }

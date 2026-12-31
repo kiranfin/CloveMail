@@ -52,6 +52,8 @@ filter, and shows what matters today and in a longer mail.
 - Settings (`Ctrl+,`) as a window above the page: addresses, how long a sent mail can be taken
   back, rules and the spam filter, the trash, notifications, "Auf einen Blick", the senders you
   decided about, language and motion.
+- Everything works with the keyboard (`F1` shows the keys) and is told to screen readers. The text
+  of mails grows with `Ctrl` and `+`, and motion follows the setting of Windows.
 - Windows notifications for what is worth an interruption, only while Clove Mail is running. By
   default only important mails, with sender and subject, which Windows keeps in its notification
   center and may show on the lock screen. You can hide both, pick quiet times or turn them off.

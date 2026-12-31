@@ -154,6 +154,10 @@ pub const fn scheme(scheme: clove_core::ColorScheme) -> Text {
 
 /// In place of a picture from the web.
 pub const PICTURE_BLOCKED: Text = Text::new("Bild blockiert", "Picture blocked");
+/// What a screen reader calls a linked picture without words.
+pub const PICTURE: Text = Text::new("Bild", "Picture");
+/// What it calls the part of a mail that quotes another.
+pub const MAIL_QUOTE: Text = Text::new("Zitat", "Quote");
 /// Below a mail that could not be shown as a whole.
 pub const MAIL_CUT: Text = Text::new(
     "Diese Mail wird nicht vollständig angezeigt.",

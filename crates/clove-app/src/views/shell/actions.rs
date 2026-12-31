@@ -17,6 +17,12 @@ actions!(
         ReplyAll,
         /// Forwards the picked mail.
         Forward,
+        /// Draws the text of mails one step larger.
+        MailBigger,
+        /// Draws it one step smaller.
+        MailSmaller,
+        /// Draws it in its usual size.
+        MailNormal,
         /// Closes the draft on screen.
         CloseTab,
         /// Never offers the marked recipient suggestion again.

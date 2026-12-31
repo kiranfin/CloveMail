@@ -169,4 +169,6 @@ fn the_settings_say_which_mails_are_told_and_when_not(cx: &mut TestAppContext) {
 
     come(&mut app, &world, &[important(2, 30)]);
     assert_eq!(shown(&app), []);
+    // Without a message of Windows the app says it to a screen reader itself.
+    assert!(app.tree().contains("Eine neue Mail"));
 }
