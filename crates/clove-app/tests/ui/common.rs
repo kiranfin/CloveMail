@@ -18,8 +18,8 @@ use clove_core::{
 use clove_store::MailStore;
 use clove_sync::SyncState;
 use gpui_kit::{
-    AppContext as _, ElementId, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
-    base::Root, test::TestWindowExt as _,
+    AppContext as _, ElementId, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+    MouseButton, TestAppContext, VisualTestContext, base::Root, test::TestWindowExt as _,
 };
 
 use crate::servers::FakeServers;
@@ -206,6 +206,19 @@ impl App<'_> {
 
     pub fn press(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
+        self.settle();
+    }
+
+    /// Presses the button that has the keyboard. It is pressed when the key comes up again,
+    /// which `press` leaves out.
+    pub fn push_button(&mut self) {
+        let keystroke = Keystroke::parse("enter").unwrap();
+        self.cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        self.cx.simulate_event(KeyUpEvent { keystroke });
         self.settle();
     }
 

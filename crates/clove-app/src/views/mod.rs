@@ -8,6 +8,7 @@ mod drafts;
 mod folder_dialog;
 mod folders;
 mod inbox;
+mod keys_overview;
 mod later;
 mod move_picker;
 mod outbox;
@@ -23,7 +24,7 @@ mod sync_status;
 
 pub(crate) use second_start::SecondStart;
 pub use shell::{
-    AddAddress, CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail,
-    RebuildDatabase, Reply, ReplyAll, SearchMails, SendMail, Shell, ShowRules, ShowSettings,
-    ToggleSidebar,
+    AddAddress, Bold, CloseTab, FetchNow, FindInMail, ForgetSuggestion, Forward, GoTo, MoveMails,
+    NewMail, NextArea, PreviousArea, RebuildDatabase, Reply, ReplyAll, SearchMails, SendMail,
+    Shell, ShowKeys, ShowRules, ShowSettings, TabLeft, TabRight, ToggleSidebar, Undo,
 };

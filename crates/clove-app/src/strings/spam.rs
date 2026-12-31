@@ -6,8 +6,6 @@ use super::Text;
 pub const SPAM: Text = Text::new("Spam", "Spam");
 /// The same for one that is not.
 pub const NOT_SPAM: Text = Text::new("Kein Spam", "Not spam");
-/// The key for both.
-pub const SPAM_KEY: &str = "J";
 /// Said for the sign of a marked mail.
 pub const MARKED_SPAM: Text = Text::new("Sieht nach Spam aus", "Looks like spam");
 /// Above a marked mail, why it is marked.

@@ -8,7 +8,7 @@ use std::{
 
 use clove_core::mail::{AccountId, Action, FolderId, MessageKey};
 use clove_store::{Applied, ListedMail, MailStore};
-use gpui_kit::{Context, ScrollStrategy, Window};
+use gpui_kit::{App, Context, ScrollStrategy, Window};
 
 use super::{Inbox, Load, undo::Said};
 
@@ -65,6 +65,19 @@ impl Inbox {
     /// Puts the keyboard on the list, so that its keys go on after a click elsewhere.
     pub(crate) fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
+    }
+
+    /// Whether the open mail has the keyboard.
+    pub(crate) fn reader_has_keys(&self, window: &Window, cx: &App) -> bool {
+        self.reader.read(cx).has_keys(window, cx)
+    }
+
+    /// Puts the keyboard on the open mail. `false` if none is open.
+    pub(crate) fn focus_reader(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let one = self.picked().is_some();
+        one && self
+            .reader
+            .update(cx, |reader, cx| reader.take_keys(window, cx))
     }
 
     /// Marks the picked mails as read, or back as unread if all are read.

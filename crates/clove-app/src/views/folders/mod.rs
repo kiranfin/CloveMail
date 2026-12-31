@@ -2,6 +2,7 @@
 //! follow from that.
 
 mod draw;
+mod keys;
 mod lines;
 
 use std::collections::HashSet;
@@ -47,6 +48,15 @@ impl Tree {
 }
 
 impl Tree {
+    pub(super) fn has_keys(&self, window: &Window) -> bool {
+        self.focus.is_focused(window)
+    }
+
+    /// Puts the keyboard on the addresses and folders.
+    pub(super) fn take_keys(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
+    }
+
     fn unfold(&mut self, key: RowKey) {
         self.openings += 1;
         self.unfolding = Some((key, self.openings));

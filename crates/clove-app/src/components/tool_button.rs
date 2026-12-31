@@ -1,7 +1,7 @@
 //! A button of the toolbar.
 
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement, Styled as _,
     Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
@@ -151,15 +151,21 @@ impl RenderOnce for ToolButton {
             (true, false, true) => c.accent,
             (true, false, false) => c.text,
         };
+        // The accent would not be seen on the main tool, which has that color itself.
+        let ring = if solid { c.primary_ink } else { c.accent };
         let count = self.count;
         let tip = self.tip();
         Button::new(self.id)
             .accessibility_label(self.label.clone())
-            .focusable(false)
+            // Tab comes to it, but a click leaves the keyboard where it is.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .disabled(!self.enabled)
             .selected(switched_on)
             .h(px(30.))
-            .px(px(if self.icon_only { 7. } else { 10. }))
+            .px(px(if self.icon_only { 6. } else { 9. }))
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(ring))
             .when(count.is_some(), |this| this.pr(px(6.)))
             .gap(px(7.))
             .flex_shrink_0()

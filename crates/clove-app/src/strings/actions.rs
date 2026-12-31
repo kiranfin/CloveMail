@@ -10,12 +10,6 @@ pub const DELETE: Text = Text::new("Löschen", "Delete");
 pub const MARK_READ: Text = Text::new("Als gelesen", "Mark read");
 /// Tool and menu entry.
 pub const MARK_UNREAD: Text = Text::new("Als ungelesen", "Mark unread");
-/// Key that archives.
-pub const ARCHIVE_KEY: &str = "E";
-/// Key that deletes.
-pub const DELETE_KEY: Text = Text::new("Entf", "Del");
-/// Key that marks as read or unread.
-pub const SEEN_KEY: &str = "U";
 /// Why the tools are grey.
 pub const PICK_FIRST: Text = Text::new("Erst eine Mail auswählen", "Pick a mail first");
 /// A change could not be written.

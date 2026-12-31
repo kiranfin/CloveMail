@@ -10,6 +10,7 @@ mod glancing;
 mod instance;
 mod notifications;
 pub mod services;
+mod shortcuts;
 pub mod strings;
 pub mod theme;
 pub mod views;

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Everything can be done with the keyboard. New keys: `F1` shows all of them, `F5` fetches now,
+  `F6` and `Shift+F6` go through the areas of the window, `Ctrl+1` to `9` open the start page and
+  the addresses, `Ctrl+Shift+PageUp` and `PageDown` move a draft tab, `Shift+F10` opens a menu and
+  `Ctrl+B` makes text bold while writing. `Ctrl+Z` takes back the last action from anywhere.
+- The toolbar, the search button and a long mail are reached with the keyboard, and the new
+  button "Links" below a mail lists where it leads. The keyboard stays where it was after a
+  dialog, a menu or the last mail of a list is gone.
+- In the text of a new mail `Tab` now goes to the next control instead of indenting.
 - Fixed: large mailboxes stay quick. Picking all mails of a long list no longer freezes the window, scrolling
   through picked mails stays smooth, and the app rests when nothing happens.
 - A mail over 50 MB is no longer fetched by itself, only when it is opened.

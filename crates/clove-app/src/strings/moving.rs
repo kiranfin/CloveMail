@@ -4,8 +4,6 @@ use super::Text;
 
 /// Tool and menu entry.
 pub const MOVE: Text = Text::new("Verschieben", "Move");
-/// Keys that open the search for a folder.
-pub const MOVE_KEYS: Text = Text::new("Strg+Umschalt+V", "Ctrl+Shift+V");
 /// Why the tool is grey.
 pub const MOVE_ONE_ADDRESS: Text = Text::new(
     "Verschieben geht nur innerhalb einer Adresse",

@@ -171,6 +171,23 @@ impl Shell {
         self.open_draft(id, window, cx);
     }
 
+    /// Takes back the newest mail that still waits to be sent, if there is one.
+    pub(super) fn take_back_waiting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((_, id)) = self.newest_waiting(cx) {
+            self.take_back(id, window, cx);
+        }
+    }
+
+    /// When the newest waiting mail goes out, and which one it is.
+    fn newest_waiting(&self, cx: &App) -> Option<(i64, DraftId)> {
+        let now = self.outbox.clock.now(cx);
+        let waiting = self.outbox.pending().filter_map(|mail| match mail.state {
+            State::Waiting { due, attempts: 0 } if due > now => Some((due, mail.id)),
+            _ => None,
+        });
+        waiting.max_by_key(|(_, id)| id.0)
+    }
+
     /// Sends a mail at once that waits or has stopped.
     pub(crate) fn send_again(&mut self, id: DraftId, window: &mut Window, cx: &mut Context<Self>) {
         if self.move_mail(id, Event::SendNow, cx) {
@@ -203,11 +220,7 @@ impl Shell {
     /// The countdown of the newest waiting mail with its way back, or that one is sent.
     fn leaving_toast(&self, cx: &mut Context<Self>) -> Option<Toast> {
         let now = self.outbox.clock.now(cx);
-        let waiting = self.outbox.pending().filter_map(|mail| match mail.state {
-            State::Waiting { due, attempts: 0 } if due > now => Some((due, mail.id)),
-            _ => None,
-        });
-        if let Some((due, id)) = waiting.max_by_key(|(_, id)| id.0) {
+        if let Some((due, id)) = self.newest_waiting(cx) {
             let text = format!("{} {} s", strings::SENDS_IN, due - now);
             let undo = ActionButton::new("undo-send", strings::UNDO, ButtonKind::Secondary)
                 .small()

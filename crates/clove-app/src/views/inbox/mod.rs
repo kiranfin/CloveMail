@@ -112,7 +112,7 @@ impl Inbox {
         servers: Arc<dyn Servers>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let reader = cx.new(|_| Reader::new(database.clone(), Arc::clone(&servers)));
+        let reader = cx.new(|cx| Reader::new(database.clone(), Arc::clone(&servers), cx));
         // Opening a mail reads it, once its content is on screen.
         cx.subscribe(&reader, |this, _, &Shown(key), cx| {
             this.act_on(&[key], Action::SetSeen(true), cx);

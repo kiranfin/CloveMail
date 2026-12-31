@@ -79,7 +79,7 @@ impl Shell {
         }
     }
 
-    fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+    pub(super) fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
         let tabs = &mut self.writing.tabs;
         if from >= tabs.len() || to >= tabs.len() {
             return;

@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use jiff::{Timestamp, tz::TimeZone};
 
-use super::Composer;
+use super::{super::Bold, Composer};
 use crate::{
     components::{
         CheckRow, Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark,
@@ -84,9 +84,9 @@ impl Composer {
         let theme = theme::current(cx);
         let (line, radius, muted) = (theme.colors.line, theme.radii.control, theme.colors.muted);
         let content = match &self.preview {
-            None => {
-                TextArea::new("compose-text", strings::TEXT_HINT, &self.text).into_any_element()
-            }
+            None => TextArea::new("compose-text", strings::TEXT_HINT, &self.text)
+                .tab_leaves()
+                .into_any_element(),
             Some(read) if read.blocks.is_empty() => said(strings::PREVIEW_EMPTY.get())
                 .p(px(12.))
                 .text_color(muted)
@@ -187,6 +187,9 @@ impl Render for Composer {
             .id("composer")
             .test_support()
             .key_context("Composer")
+            .on_action(cx.listener(|this: &mut Self, _: &Bold, window, cx| {
+                this.bold(window, cx);
+            }))
             .flex_1()
             .min_w_0()
             .h_full()

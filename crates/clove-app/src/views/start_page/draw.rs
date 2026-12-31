@@ -132,8 +132,6 @@ impl StartPage {
         div()
             .id("start-list")
             .test_support()
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(Self::on_key))
             .flex_1()
             .min_h_0()
             .flex()

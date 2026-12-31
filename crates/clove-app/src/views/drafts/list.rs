@@ -10,7 +10,7 @@ use clove_core::{
 use gpui_kit::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement as _, KeyDownEvent,
     ParentElement as _, ScrollStrategy, SharedString, Styled as _, Window,
-    base::TestSupportExt as _, div, px, uniform_list,
+    base::TestSupportExt as _, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 use jiff::ZonedDateTime;
 
@@ -19,6 +19,7 @@ use crate::{
     components::{
         Cascade, DRAFT_ROW, DraftRow, PanelHeading, Scrolled, address_mark, notice, panel, said,
     },
+    shortcuts::{self, Does, Place},
     strings, theme,
     views::inbox::{date_label, row_after},
 };
@@ -117,17 +118,14 @@ impl Drafts {
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
-            return;
-        }
         // A key that is held must not open or throw away one draft after the other.
-        match event.keystroke.key.as_str() {
-            "enter" if !event.is_held => self.open_picked(cx),
-            "delete" if !event.is_held => self.discard_picked(cx),
-            key => {
+        match shortcuts::pressed(Place::Drafts, &event.keystroke) {
+            Some(Does::Open) if !event.is_held => self.open_picked(cx),
+            Some(Does::DiscardDraft) if !event.is_held => self.discard_picked(cx),
+            Some(Does::Step) => {
                 let picks = self.picks();
                 let at = picks.iter().position(|&pick| Some(pick) == self.picked);
-                let Some(row) = row_after(key, at, picks.len()) else {
+                let Some(row) = row_after(&event.keystroke.key, at, picks.len()) else {
                     return;
                 };
                 if let Some(&pick) = picks.get(row) {
@@ -135,8 +133,34 @@ impl Drafts {
                     self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
                 }
             }
+            _ => return,
         }
         cx.stop_propagation();
+    }
+
+    /// The body of the panel as what takes the keyboard, also while nothing is listed. A
+    /// ring shows that it does where no row can.
+    fn keyboard(
+        &self,
+        body: AnyElement,
+        empty: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ring = if self.focus.is_focused(window) {
+            theme::current(cx).colors.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
+        div()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .size_full()
+            .flex()
+            .flex_col()
+            .when(empty, |this| this.border_1().border_color(ring))
+            .child(body)
+            .into_any_element()
     }
 
     fn rows_or_state(&self, count: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -151,14 +175,12 @@ impl Drafts {
         div()
             .id("drafts-list")
             .test_support()
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(Self::on_key))
             .size_full()
             .child(list)
             .into_any_element()
     }
 
-    pub(super) fn list_panel(&self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn list_panel(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
         let only = self.accounts.iter().find(|a| Some(a.id) == self.only);
         let place: SharedString = only.map_or_else(
@@ -184,6 +206,7 @@ impl Drafts {
             count => format!("{count} {}", strings::DRAFT_COUNT),
         };
         let body = self.rows_or_state(count, cx);
+        let body = self.keyboard(body, count == 0, window, cx);
         panel("drafts-panel", heading, body, foot, cx)
     }
 }

@@ -1,7 +1,9 @@
 //! The main window: title bar, toolbar, side panel and the page beside it.
 
+mod actions;
 mod addresses;
 mod answer;
+mod areas;
 mod compose;
 mod design;
 mod dialogs;
@@ -10,6 +12,7 @@ mod drafts;
 mod expired;
 mod folder_tasks;
 mod forward;
+mod keys;
 mod later;
 mod leaving;
 mod menus;
@@ -34,6 +37,8 @@ use std::{
     sync::Arc,
 };
 
+pub use actions::*;
+use areas::Area;
 use clove_core::{Settings, Store, UiLanguage, compose::Answer, mail::AccountId};
 use clove_store::MailStore;
 use clove_sync::{Events, SyncState};
@@ -41,7 +46,7 @@ use compose::Writing;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Div, ElementId, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
-    Window, actions, div, px,
+    Window, div, px,
 };
 
 use super::{
@@ -52,6 +57,7 @@ use super::{
     folder_dialog::FolderDialog,
     folders::Tree,
     inbox::{EmptyWanted, Inbox, MoveAsked, Place, RuleWanted},
+    keys_overview::KeysOverview,
     later::Later,
     move_picker::MovePicker,
     outbox::outbox_page,
@@ -67,42 +73,6 @@ use crate::{
     services::Services,
     strings, theme,
 };
-
-actions!(
-    clove,
-    [
-        /// Folds the side panel to its icons, or unfolds it.
-        ToggleSidebar,
-        /// Opens the dialog for a new address.
-        AddAddress,
-        /// Writes a new mail.
-        NewMail,
-        /// Replies to the sender of the picked mail.
-        Reply,
-        /// Replies to everyone of the picked mail.
-        ReplyAll,
-        /// Forwards the picked mail.
-        Forward,
-        /// Closes the draft on screen.
-        CloseTab,
-        /// Never offers the marked recipient suggestion again.
-        ForgetSuggestion,
-        /// Sends the mail on screen.
-        SendMail,
-        /// Searches a folder for the picked mails.
-        MoveMails,
-        /// Searches every address and folder.
-        SearchMails,
-        /// Looks through the open mail.
-        FindInMail,
-        /// Shows the rules of an address.
-        ShowRules,
-        /// Shows the page of settings.
-        ShowSettings,
-        /// Has the damaged database made anew, and closes the app for it.
-        RebuildDatabase
-    ]
-);
 
 pub(super) use folder_tasks::FolderTask;
 use menus::Opened;
@@ -142,6 +112,10 @@ pub struct Shell {
     options: settings::Options,
     /// The calendar, while it is open.
     day_dialog: Option<(Entity<DayDialog>, Subscription)>,
+    /// The page of all keys, while it is open.
+    overview: Option<(Entity<KeysOverview>, Subscription)>,
+    /// What F6 goes through.
+    areas: areas::Areas,
     /// The search for a folder, while it is open.
     picker: Option<(Entity<MovePicker>, Subscription)>,
     settings: Settings,
@@ -176,10 +150,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let focus = cx.focus_handle();
-        focus.focus(window, cx);
-        // What had the keyboard may be gone, such as a closed menu; shortcuts must go on.
-        cx.on_focus_lost(window, Self::keep_keys).detach();
+        let focus = Self::take_focus(window, cx);
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
@@ -210,6 +181,8 @@ impl Shell {
             dialog: None,
             folder_dialog: None,
             day_dialog: None,
+            overview: None,
+            areas: areas::Areas::new(cx),
             picker: None,
             rules: rules::Rules::default(),
             design: None,
@@ -237,6 +210,15 @@ impl Shell {
         this.focus_start(window, cx);
         this.check_database(cx);
         this
+    }
+
+    /// The keyboard for the window as a whole. What had it may be gone later, such as a
+    /// closed menu; shortcuts must go on.
+    fn take_focus(window: &mut Window, cx: &mut Context<Self>) -> FocusHandle {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        cx.on_focus_lost(window, Self::give_back).detach();
+        focus
     }
 
     /// Looks through the whole database beside everything else: damage deep inside it does not
@@ -421,9 +403,22 @@ impl Shell {
 }
 
 impl Shell {
+    /// The side panel and the page beside it, each an area of its own for F6.
+    fn body(&self, panel: impl IntoElement, beside: AnyElement) -> Div {
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .gap(px(8.))
+            .px(px(8.))
+            .pb(px(8.))
+            .child(self.areas.hold(Area::Panel, panel.into_any_element()))
+            .child(self.areas.hold(Area::Page, beside))
+    }
+
     /// The element the whole window is in, which hears what keys and menus ask for.
     fn actions(cx: &mut Context<Self>) -> Div {
-        div()
+        Self::key_actions(div(), cx)
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::move_picked))
             .on_action(cx.listener(Self::show_rules_of_shown))
@@ -475,15 +470,11 @@ impl Render for Shell {
         let (moved, leaving) = (self.moved_toast(cx), self.outbox_toast(cx));
         let left = self.start_toast(cx);
         let tools = self.toolbar(cx);
-        let body = div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .gap(px(8.))
-            .px(px(8.))
-            .pb(px(8.))
-            .child(self.side_panel(window, cx))
-            .child(self.beside_panel(cx));
+        let panel = self.side_panel(window, cx);
+        let beside = self.beside_panel(cx).into_any_element();
+        let body = self.body(panel, beside);
+        let title = self.areas.hold(Area::Title, bar);
+        let tools = self.areas.hold(Area::Tools, tools);
         let root = Self::actions(cx);
         let c = &theme::current(cx).colors;
         let typeface = theme::current(cx).appearance.typeface;
@@ -513,7 +504,7 @@ impl Render for Shell {
             .text_size(px(13.))
             .line_height(px(19.))
             .font_family(typeface.interface_family())
-            .child(bar)
+            .child(title)
             .child(tools)
             .child(body)
             .children(self.address_menu.as_ref().map(OpenMenu::element))

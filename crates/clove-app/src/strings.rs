@@ -7,6 +7,7 @@ mod design;
 mod emptying;
 mod folders;
 mod inbox;
+mod keys;
 mod microsoft;
 mod moving;
 mod notifications;
@@ -30,6 +31,7 @@ pub use design::*;
 pub use emptying::*;
 pub use folders::*;
 pub use inbox::*;
+pub use keys::*;
 pub use microsoft::*;
 pub use moving::*;
 pub use notifications::*;
@@ -80,8 +82,6 @@ pub const QUIT: Text = Text::new("Beenden", "Exit");
 pub const SIDEBAR_NARROW: Text = Text::new("Seitenleiste einklappen", "Fold side panel");
 /// Button of the folded side panel.
 pub const SIDEBAR_WIDE: Text = Text::new("Seitenleiste ausklappen", "Unfold side panel");
-/// Keys that fold the side panel.
-pub const SIDEBAR_KEYS: Text = Text::new("Strg+B", "Ctrl+B");
 /// Menu entry.
 pub const REDUCE_MOTION: Text = Text::new("Weniger Bewegung", "Reduce motion");
 

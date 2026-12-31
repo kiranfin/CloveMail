@@ -12,8 +12,8 @@ use crate::{
 
 const ADDRESS: (&str, u64) = ("address", 1);
 
-struct Folders {
-    inbox: FolderId,
+pub struct Folders {
+    pub inbox: FolderId,
     bills: FolderId,
 }
 
@@ -36,7 +36,7 @@ fn listed_folder(name: &str, role: Option<FolderRole>) -> ListedFolder {
 
 /// The app with three mails in its inbox, the newest last, the folder "Rechnungen", an
 /// archive and a trash, with the address opened.
-fn setup<'a>(world: &World, cx: &'a mut TestAppContext) -> (App<'a>, [MessageKey; 3], Folders) {
+pub fn setup<'a>(world: &World, cx: &'a mut TestAppContext) -> (App<'a>, [MessageKey; 3], Folders) {
     let mut app = started(world, cx);
     let keys = [1, 2, 3].map(|uid| arrives(world, uid, Some("<p>Hallo</p>")));
     let mut store = world.mail_store();

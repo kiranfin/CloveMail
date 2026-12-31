@@ -7,20 +7,15 @@ use std::{
 };
 
 use clove_core::{Appearance, Settings, Store, UiLanguage};
-use gpui_kit::{
-    App, AppContext as _, Bounds, KeyBinding, TitlebarOptions, WindowOptions, px, size,
-};
+use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowOptions, px, size};
 
 use crate::{
     assets,
     data::{SETTINGS, data_folder, database_file, password_service},
     instance::{self, Start},
     services::{Live, Services},
-    strings, theme,
-    views::{
-        CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll,
-        SearchMails, SecondStart, SendMail, Shell, ShowRules, ShowSettings, ToggleSidebar,
-    },
+    shortcuts, strings, theme,
+    views::{SecondStart, Shell},
     window_place,
 };
 
@@ -129,27 +124,7 @@ pub fn init(cx: &mut App) {
     cx.set_app_identity(APP_ID, strings::APP_NAME);
     gpui_kit::init(cx);
     assets::load_fonts(cx);
-    cx.bind_keys([
-        KeyBinding::new("ctrl-b", ToggleSidebar, None),
-        KeyBinding::new("ctrl-n", NewMail, None),
-        KeyBinding::new("ctrl-r", Reply, None),
-        KeyBinding::new("ctrl-shift-r", ReplyAll, None),
-        KeyBinding::new("ctrl-shift-f", Forward, None),
-        KeyBinding::new("ctrl-shift-v", MoveMails, None),
-        KeyBinding::new("ctrl-shift-e", ShowRules, None),
-        KeyBinding::new("ctrl-w", CloseTab, None),
-        KeyBinding::new("ctrl-,", ShowSettings, None),
-        KeyBinding::new("ctrl-k", SearchMails, None),
-        KeyBinding::new("ctrl-f", FindInMail, None),
-        // Ahead of what the fields would make of them.
-        KeyBinding::new("ctrl-k", SearchMails, Some("Input")),
-        KeyBinding::new("ctrl-f", FindInMail, Some("Input")),
-        KeyBinding::new("ctrl-enter", SendMail, None),
-        // Ahead of the line break the fields of a mail would make of it.
-        KeyBinding::new("ctrl-enter", SendMail, Some("Composer > Input")),
-        // Ahead of "cut" in the field, which gets the keys while nothing is offered.
-        KeyBinding::new("shift-delete", ForgetSuggestion, Some("Recipients > Input")),
-    ]);
+    cx.bind_keys(shortcuts::bindings());
     theme::apply(Appearance::default(), cx);
 }
 

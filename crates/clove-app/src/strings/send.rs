@@ -6,9 +6,6 @@ use super::Text;
 
 /// Toolbar button.
 pub const SEND: Text = Text::new("Senden", "Send");
-/// Keys of sending.
-pub const SEND_KEYS: Text = Text::new("Strg+Eingabe", "Ctrl+Enter");
-
 /// There is nobody to send to.
 pub const NEEDS_RECIPIENT: Text = Text::new(
     "Die Mail braucht mindestens einen Empfänger.",

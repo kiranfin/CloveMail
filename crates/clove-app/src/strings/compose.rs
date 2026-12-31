@@ -4,8 +4,6 @@ use super::Text;
 
 /// Toolbar button.
 pub const NEW_MAIL: Text = Text::new("Neue Mail", "New mail");
-/// Keys of a new mail.
-pub const NEW_MAIL_KEYS: Text = Text::new("Strg+N", "Ctrl+N");
 /// Why there is no new mail yet.
 pub const ADD_ADDRESS_FIRST: Text =
     Text::new("Erst eine Adresse hinzufügen", "Add an address first");
@@ -112,16 +110,10 @@ pub const NO_RECIPIENT: Text = Text::new("Ohne Empfänger", "No recipient");
 
 /// Toolbar button.
 pub const REPLY: Text = Text::new("Antworten", "Reply");
-/// Keys of a reply.
-pub const REPLY_KEYS: Text = Text::new("Strg+R", "Ctrl+R");
 /// Toolbar button.
 pub const REPLY_ALL: Text = Text::new("Allen antworten", "Reply to all");
-/// Keys of a reply to all.
-pub const REPLY_ALL_KEYS: Text = Text::new("Strg+Umschalt+R", "Ctrl+Shift+R");
 /// Toolbar button.
 pub const FORWARD: Text = Text::new("Weiterleiten", "Forward");
-/// Keys of forwarding.
-pub const FORWARD_KEYS: Text = Text::new("Strg+Umschalt+F", "Ctrl+Shift+F");
 /// Above a quote, before the date.
 pub const QUOTE_DATE: Text = Text::new("Am", "On");
 /// Above a quote, between the date and who wrote it.

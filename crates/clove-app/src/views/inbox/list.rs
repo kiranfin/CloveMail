@@ -132,8 +132,6 @@ impl Inbox {
         div()
             .id("mail-list")
             .test_support()
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(Self::on_key))
             .size_full()
             .flex()
             .flex_col()
@@ -239,7 +237,7 @@ impl Inbox {
 }
 
 impl Render for Inbox {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (body, foot) = if let Some(search) = &self.search {
             (self.results(search, cx), Self::result_texts(search).1)
         } else {
@@ -255,6 +253,7 @@ impl Render for Inbox {
             (body, self.foot())
         };
         let heading = self.heading(cx);
+        let body = self.keyboard(body, window, cx);
         let list = panel("inbox-panel", heading, body, foot, cx);
         div()
             .id("inbox-page")

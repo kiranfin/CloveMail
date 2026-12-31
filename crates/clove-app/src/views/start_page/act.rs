@@ -7,7 +7,11 @@ use clove_store::{MailStore, Snooze};
 use gpui_kit::{App, ClipboardItem, Context, KeyDownEvent, Window};
 
 use super::{Asked, Folding, Load, StartPage, draw::local, words};
-use crate::{components::NORMAL, strings};
+use crate::{
+    components::NORMAL,
+    shortcuts::{self, Does, Place},
+    strings,
+};
 
 /// How long the word about what was done stands.
 const OFFERED: Duration = Duration::from_secs(8);
@@ -224,23 +228,16 @@ impl StartPage {
         if !self.focus.is_focused(window) {
             return;
         }
-        let held = event.keystroke.modifiers;
-        let key = event.keystroke.key.as_str();
-        if key == "z" && held.control {
-            self.take_back(cx);
-            return cx.stop_propagation();
-        }
-        if held.modified() {
-            return;
-        }
         let open = self.open_line();
-        match (key, open) {
-            ("up", _) => self.step(-1, cx),
-            ("down", _) => self.step(1, cx),
-            ("home", _) => self.step(isize::MIN, cx),
-            ("end", _) => self.step(isize::MAX, cx),
-            ("enter", Some(mail)) => Self::read(mail, cx),
-            ("space", Some(mail)) => self.tick_off(mail, cx),
+        match (shortcuts::pressed(Place::Start, &event.keystroke), open) {
+            (Some(Does::Step), _) => match event.keystroke.key.as_str() {
+                "up" => self.step(-1, cx),
+                "down" => self.step(1, cx),
+                "home" => self.step(isize::MIN, cx),
+                _ => self.step(isize::MAX, cx),
+            },
+            (Some(Does::Open), Some(mail)) => Self::read(mail, cx),
+            (Some(Does::TickOff), Some(mail)) => self.tick_off(mail, cx),
             _ => return,
         }
         cx.stop_propagation();

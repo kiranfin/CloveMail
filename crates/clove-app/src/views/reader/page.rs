@@ -193,6 +193,7 @@ impl Reader {
                         .gap(px(8.))
                         .children(Self::chips(&opened.letter.files, cx))
                         .children(original)
+                        .children(self.links_button(opened, cx))
                         .child(div().child(rule)),
                 ),
             )
@@ -242,8 +243,17 @@ impl Render for Reader {
         let content = self.content(window, cx);
         let find = self.find_bar(cx);
         let theme = theme::current(cx);
+        let ring = if self.focus.is_focused(window) {
+            theme.colors.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
         div()
             .id("reader")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .border_1()
+            .border_color(ring)
             .size_full()
             .flex()
             .flex_col()

@@ -6,9 +6,6 @@ use super::Text;
 pub const SETTINGS: Text = Text::new("Einstellungen", "Settings");
 /// Entry of the "File" menu.
 pub const SETTINGS_MENU: Text = Text::new("Einstellungen …", "Settings …");
-/// Keys that open the page.
-pub const SETTINGS_KEYS: Text = Text::new("Strg+,", "Ctrl+,");
-
 /// Section of the settings.
 pub const SECTION_READING: Text = Text::new("Lesen", "Reading");
 /// Section of the settings.

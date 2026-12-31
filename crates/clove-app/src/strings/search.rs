@@ -4,8 +4,6 @@ use super::Text;
 
 /// The button that opens the search, and the name of its field.
 pub const SEARCH: Text = Text::new("Suchen", "Search");
-/// Keys of the search.
-pub const SEARCH_KEYS: Text = Text::new("Strg+K", "Ctrl+K");
 /// The cross of the search field.
 pub const END_SEARCH: Text = Text::new("Suche beenden", "End search");
 /// Heading of the list before there is a result.
@@ -86,8 +84,6 @@ pub const LAST_YEAR: Text = Text::new("Letztes Jahr", "Last year");
 
 /// Menu entry and name of the field that looks through the open mail.
 pub const FIND_IN_MAIL: Text = Text::new("In der Mail suchen", "Find in mail");
-/// Keys of it.
-pub const FIND_KEYS: Text = Text::new("Strg+F", "Ctrl+F");
 /// Between the number of a match and how many there are.
 pub const FIND_OF: Text = Text::new("von", "of");
 /// The words are not in the mail.

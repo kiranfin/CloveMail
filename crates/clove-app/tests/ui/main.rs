@@ -17,6 +17,7 @@ mod expired;
 mod folders;
 mod glance;
 mod inbox;
+mod keyboard;
 mod later;
 mod look;
 mod mail;

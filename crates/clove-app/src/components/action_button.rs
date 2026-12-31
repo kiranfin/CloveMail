@@ -143,6 +143,8 @@ impl RenderOnce for ActionButton {
         let (c, radius) = (theme.colors.clone(), theme.radii.control);
         let (background, text) = self.kind.colors(&c);
         let solid = matches!(self.kind, ButtonKind::Primary | ButtonKind::Danger);
+        // The accent would not be seen on a button of that color.
+        let ring = if solid { text } else { c.accent };
         let button = Button::new(self.id);
         let button = match &self.focus {
             Some(focus) => button.track_focus(focus),
@@ -160,7 +162,7 @@ impl RenderOnce for ActionButton {
             })
             .border_2()
             .border_color(gpui_kit::transparent_black())
-            .focus_visible(move |style| style.border_color(c.accent))
+            .focus_visible(move |style| style.border_color(ring))
             .disabled(!self.enabled)
             .when(!self.enabled, |this| this.opacity(0.45))
             .bg(background)

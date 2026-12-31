@@ -5,9 +5,10 @@ use std::rc::Rc;
 use clove_core::{LanguageChoice, Motion, UndoWindow};
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, WeakEntity, Window};
 
-use super::{FindInMail, SearchMails, Shell, ShowSettings, ToggleSidebar};
+use super::{FindInMail, SearchMails, Shell, ShowKeys, ShowSettings, ToggleSidebar};
 use crate::{
     components::{MenuItem, MenuLine, MenuTitle, OpenMenu},
+    shortcuts::{self, Does},
     strings,
     views::settings::Section,
 };
@@ -98,8 +99,10 @@ impl Shell {
     }
 
     fn open_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
-        // The keyboard goes back to the window first, so that the new menu returns it there.
-        self.focus.focus(window, cx);
+        // With another menu open the keyboard is in that one, which is about to go.
+        if self.opened.menu.is_some() {
+            self.focus.focus(window, cx);
+        }
         let shell = cx.entity().downgrade();
         let lines = match which {
             Which::File => self.file_lines(&shell, cx),
@@ -125,7 +128,7 @@ impl Shell {
         let settings = MenuItem::new(strings::SETTINGS_MENU, |window, cx| {
             window.dispatch_action(Box::new(ShowSettings), cx);
         })
-        .shortcut(Some(strings::SETTINGS_KEYS.into()));
+        .shortcut(Some(shortcuts::hint(Does::Settings)));
         let settings = MenuLine::Item(settings);
         if self.book.broken().is_some() {
             return vec![settings, quit];
@@ -193,7 +196,7 @@ impl Shell {
         let sidebar = MenuItem::new(strings::SIDEBAR_NARROW, |window, cx| {
             window.dispatch_action(Box::new(ToggleSidebar), cx);
         })
-        .shortcut(Some(strings::SIDEBAR_KEYS.into()))
+        .shortcut(Some(shortcuts::hint(Does::ToggleSidebar)))
         .checked(self.settings.sidebar_narrow);
         let motion = MenuItem::new(
             strings::REDUCE_MOTION,
@@ -224,11 +227,15 @@ impl Shell {
         let search = MenuItem::new(strings::SEARCH, |window, cx| {
             window.dispatch_action(Box::new(SearchMails), cx);
         })
-        .shortcut(Some(strings::SEARCH_KEYS.into()));
+        .shortcut(Some(shortcuts::hint(Does::Search)));
         let find = MenuItem::new(strings::FIND_IN_MAIL, |window, cx| {
             window.dispatch_action(Box::new(FindInMail), cx);
         })
-        .shortcut(Some(strings::FIND_KEYS.into()));
+        .shortcut(Some(shortcuts::hint(Does::Find)));
+        let keys = MenuItem::new(strings::KEYS_TITLE, |window, cx| {
+            window.dispatch_action(Box::new(ShowKeys), cx);
+        })
+        .shortcut(Some(shortcuts::hint(Does::Overview)));
         vec![
             MenuLine::Item(search),
             MenuLine::Item(find),
@@ -238,6 +245,8 @@ impl Shell {
             MenuLine::Submenu(strings::UNDO_MENU.into(), Rc::from(undo)),
             MenuLine::Separator,
             MenuLine::Submenu(strings::LANGUAGE.into(), Rc::from(languages)),
+            MenuLine::Separator,
+            MenuLine::Item(keys),
         ]
     }
 }

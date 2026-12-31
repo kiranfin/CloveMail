@@ -22,7 +22,7 @@ use clove_sync::SyncState;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, EventEmitter, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, ScrollHandle, Styled as _, Window,
-    base::TestSupportExt as _, div, px,
+    base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
 };
 use jiff::tz::TimeZone;
 
@@ -266,6 +266,13 @@ impl StartPage {
 impl Render for StartPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (content, side) = self.page(window, cx);
+        // Without a line to mark, a ring shows that the page has the keyboard.
+        let empty = self.listed().is_empty();
+        let ring = if empty && self.focus.is_focused(window) {
+            theme::current(cx).colors.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
         let theme = theme::current(cx);
         let main = div()
             .flex_1()
@@ -279,6 +286,9 @@ impl Render for StartPage {
             .child(content);
         div()
             .id("start-page")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .when(empty, |this| this.border_1().border_color(ring))
             .test_support()
             .flex_1()
             .min_w_0()
