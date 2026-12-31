@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashMap};
 use clove_core::mail::{Action, FolderId, FolderRole, folder_for, new_folder_name};
 use clove_store::{Folder, MailStore, PendingAction};
 
-use crate::{ConnectError, Session, SyncError};
+use crate::{ConnectError, Session, SyncError, SyncState};
 
 /// The names of the folders that have a use, looked up once.
 #[derive(Default)]
@@ -41,10 +41,35 @@ impl Targets {
     }
 }
 
+/// What the server would not take of the user's changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Turned {
+    /// How many it refused.
+    pub(crate) refused: usize,
+    /// Whether one of them had no room in the mailbox.
+    pub(crate) full: bool,
+}
+
+impl Turned {
+    pub(crate) fn add(&mut self, more: Self) {
+        self.refused += more.refused;
+        self.full |= more.full;
+    }
+
+    /// What is to be said about it, if anything. A full mailbox says why.
+    pub(crate) fn state(self) -> Option<SyncState> {
+        match self {
+            Self { full: true, .. } => Some(SyncState::Full),
+            Self { refused: 0, .. } => None,
+            Self { refused, .. } => Some(SyncState::Refused(refused)),
+        }
+    }
+}
+
 /// What a push leaves to do.
 #[derive(Default)]
 struct Rest {
-    refused: usize,
+    turned: Turned,
     /// Folders where the user meanwhile did something with a mail that just arrived.
     follow: BTreeSet<i64>,
 }
@@ -133,8 +158,11 @@ impl Push<'_> {
                 self.rest.follow.extend(follow.map(|f| f.0));
             }
             Ok(_) => self.store.finish_action(pending.id)?,
-            Err(SyncError::Connect(ConnectError::Refused)) => {
-                self.rest.refused += 1;
+            Err(SyncError::Connect(why @ (ConnectError::Refused | ConnectError::Full))) => {
+                self.rest.turned.add(Turned {
+                    refused: 1,
+                    full: why == ConnectError::Full,
+                });
                 if pending.action.moves() {
                     self.store.refuse_move(&pending)?;
                 } else {
@@ -155,12 +183,12 @@ impl Push<'_> {
 }
 
 /// Sends what waits for `folder`, which has to be open for writing and is open again after.
-/// Returns how many the server refused.
+/// Returns what the server would not take.
 pub(crate) async fn push(
     session: &mut Session,
     store: &mut MailStore,
     folder: &Folder,
-) -> Result<usize, SyncError> {
+) -> Result<Turned, SyncError> {
     let mut push = Push {
         session,
         store,
@@ -183,7 +211,7 @@ pub(crate) async fn push(
     if !follow.is_empty() {
         push.session.open(&folder.name, true).await?;
     }
-    Ok(push.rest.refused)
+    Ok(push.rest.turned)
 }
 
 #[cfg(test)]

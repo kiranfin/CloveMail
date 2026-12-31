@@ -23,6 +23,8 @@ struct Running {
     news: Events,
     account: Account,
     scratch: Scratch,
+    /// Told as if the PC had slept.
+    disturbed: Arc<Notify>,
 }
 
 /// Starts the thread on an account of the fake server, which has one mail.
@@ -44,6 +46,7 @@ async fn running(
     let id = scratch.store().add_account(&settings).unwrap();
     let account = Account { id, settings };
     let (events, news) = events();
+    let disturbed = Arc::<Notify>::default();
     let syncer = Syncer::with(Surroundings {
         database: scratch.database(),
         connector: Some(Arc::new(connector(FOR_A_TEST))),
@@ -51,11 +54,13 @@ async fn running(
             poll: SOON,
             idle: FOR_A_TEST,
             retry: SOON,
+            settle: SOON,
             filed: SOON,
             sweep: Duration::from_mins(15),
         },
         events,
         slots: Slots::default(),
+        disturbed: Arc::clone(&disturbed),
     });
     syncer.watch(account.clone(), proof);
     Running {
@@ -64,6 +69,7 @@ async fn running(
         news,
         account,
         scratch,
+        disturbed,
     }
 }
 
@@ -280,4 +286,58 @@ async fn an_opened_folder_is_looked_at_without_waiting_for_the_next_round() {
     let answer = time::timeout(FOR_A_TEST, answer).await.expect("in time");
     assert_eq!(answer.expect("answered"), Ok(()));
     assert_eq!(store.uids(bills).unwrap(), [1]);
+}
+
+/// Whether anything was said that the user would read as an error.
+fn failed(heard: &[SyncState]) -> bool {
+    heard.iter().any(|s| matches!(s, SyncState::Failed(_)))
+}
+
+#[tokio::test]
+async fn after_a_sleep_the_inbox_is_fetched_anew_without_an_error() {
+    let mut running = running(true, None, PASSWORD).await;
+    running.until(mails(1)).await;
+
+    running.disturbed.notify_waiters();
+
+    let mut heard = running.until(SyncState::Connecting).await;
+    heard.extend(running.until(mails(1)).await);
+    assert!(!failed(&heard), "{heard:?}");
+}
+
+#[tokio::test]
+async fn a_good_line_that_breaks_is_made_anew_without_an_error() {
+    let mut running = running(true, None, PASSWORD).await;
+    running.until(mails(1)).await;
+    // The list of folders and what is in them, so that only the watching is left.
+    running.until(SyncState::FoldersChanged).await;
+    running.until(SyncState::FoldersChanged).await;
+    running.inbox.lock().unwrap().hang_up_on = Some("UID SEARCH");
+
+    running.arrives(2);
+
+    let heard = running.until(mails(2)).await;
+    assert!(!failed(&heard), "{heard:?}");
+    assert!(heard.contains(&SyncState::Connecting), "{heard:?}");
+}
+
+#[tokio::test]
+async fn a_server_that_says_nothing_does_not_hold_up_another_address() {
+    let mut running = running(true, None, PASSWORD).await;
+    let (port, _) = fake_server::start(Mood::Silent).await;
+    let settings = account(port, Tls::Direct);
+    let id = running.scratch.store().add_account(&settings).unwrap();
+    running.syncer.watch(Account { id, settings }, PASSWORD);
+
+    running.arrives(2);
+
+    let waiting = async {
+        while let Some(event) = running.news.recv().await {
+            if event.account == running.account.id && event.state == mails(2) {
+                return true;
+            }
+        }
+        false
+    };
+    assert_eq!(time::timeout(FOR_A_TEST / 2, waiting).await, Ok(true));
 }

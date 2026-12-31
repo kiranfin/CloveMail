@@ -118,11 +118,13 @@ async fn started(
             poll: SOON,
             idle: FOR_A_TEST,
             retry: SOON,
+            settle: SOON,
             filed: SOON,
             sweep: Duration::from_mins(15),
         },
         events,
         slots: Slots::default(),
+        disturbed: Arc::default(),
     });
     syncer.watch(account.clone(), Proof::from(proof));
     (syncer, news, account)

@@ -14,11 +14,12 @@ use gpui_kit::{
 use crate::{
     assets,
     data::{SETTINGS, data_folder, database_file, password_service},
+    instance::{self, Start},
     services::{Live, Services},
     strings, theme,
     views::{
         CloseTab, FindInMail, ForgetSuggestion, Forward, MoveMails, NewMail, Reply, ReplyAll,
-        SearchMails, SendMail, Shell, ShowRules, ShowSettings, ToggleSidebar,
+        SearchMails, SecondStart, SendMail, Shell, ShowRules, ShowSettings, ToggleSidebar,
     },
     window_place,
 };
@@ -30,6 +31,8 @@ const APP_ID: &str = "kiranfin.CloveMail";
 const DEFAULT_SIZE: (f32, f32) = (1440., 900.);
 /// Smallest size the layout is designed for.
 const MINIMUM_SIZE: (f32, f32) = (1100., 760.);
+/// The window of a second start.
+const NOTICE_SIZE: (f32, f32) = (480., 260.);
 /// From this size on a log is put aside at the next start, so that it cannot fill the disk.
 const LOG_LIMIT: u64 = 5 * 1024 * 1024;
 
@@ -84,13 +87,40 @@ pub fn system_language() -> UiLanguage {
 /// Runs the app until its main window is closed.
 pub fn run() {
     start_log();
+    // Kept until the app ends.
+    let start = instance::claim(&database_file());
+    let second = matches!(start, Start::Second);
     gpui_kit::application()
         .with_assets(assets::Assets)
-        .run(|cx| {
+        .run(move |cx| {
             init(cx);
-            open_main_window(Store::new(data_folder()), cx);
+            if second {
+                open_second_window(cx);
+            } else {
+                open_main_window(Store::new(data_folder()), cx);
+            }
             cx.activate(true);
         });
+    drop(start);
+}
+
+/// Says that Clove Mail runs already, and nothing else: nothing of the data is touched.
+fn open_second_window(cx: &mut App) {
+    strings::speak(system_language());
+    let bounds = Bounds::centered(None, size(px(NOTICE_SIZE.0), px(NOTICE_SIZE.1)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some(strings::APP_NAME.into()),
+            ..TitlebarOptions::default()
+        }),
+        ..WindowOptions::default()
+    };
+    gpui_kit::open_window(options, cx, |_, cx| {
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        cx.new(|_| SecondStart)
+    })
+    .detach();
 }
 
 /// Prepares the UI toolkit, the bundled fonts, the shortcuts and the default theme.
@@ -148,6 +178,10 @@ fn open_main_window(store: Store, cx: &mut App) {
     gpui_kit::open_window(options, cx, |window, cx| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let database = database_file();
+        // Before anything has the file open.
+        if let Err(error) = clove_store::rebuild_if_asked(&database) {
+            tracing::warn!(%error, "the database was not made anew");
+        }
         let services = Services {
             servers: Arc::new(Live::new(password_service(), database.clone())),
             database,

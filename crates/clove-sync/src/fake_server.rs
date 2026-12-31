@@ -47,6 +47,8 @@ pub(crate) enum Mood {
     Goodbye,
     /// Takes the connection and never says a word.
     Silent,
+    /// Answers with a web page, as the login of a hotel network does.
+    Portal,
 }
 
 /// What the server heard: each line, and whether it was encrypted.
@@ -95,6 +97,7 @@ async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard, inbox: &Mutex<Inbox>) 
             let _open = tcp;
             std::future::pending::<()>().await;
         }
+        Mood::Portal => portal(tcp, heard).await,
         Mood::StartTls | Mood::NoStartTls => {
             let mut plain = BufStream::new(tcp);
             say(&mut plain, "* OK ready").await;
@@ -124,6 +127,19 @@ async fn serve(mood: Mood, tcp: TcpStream, heard: &Heard, inbox: &Mutex<Inbox>) 
             say(&mut stream, "* OK ready").await;
             commands(stream, heard, inbox).await;
         }
+    }
+}
+
+/// Sends its page at once and writes down whatever it is told.
+async fn portal(mut tcp: TcpStream, heard: &Heard) {
+    let page = b"HTTP/1.1 302 Found\r\nLocation: http://login.example.net/\r\n\r\n";
+    if tcp.write_all(page).await.is_err() {
+        return;
+    }
+    let mut told = [0; 4096];
+    while let Ok(length @ 1..) = tcp.read(&mut told).await {
+        let told = String::from_utf8_lossy(&told[..length]).into_owned();
+        heard.lock().unwrap().push((false, told));
     }
 }
 
@@ -246,8 +262,13 @@ async fn take<S: AsyncRead + AsyncWrite + Unpin>(
     let mut mail = vec![0; length + 2];
     stream.read_exact(&mut mail).await.ok()?;
     let mail = String::from_utf8_lossy(&mail[..length]).into_owned();
-    inbox.lock().unwrap().append(folder, mail);
-    say(stream, &format!("{tag} OK done")).await;
+    let full = inbox.lock().unwrap().full;
+    if full {
+        say(stream, &format!("{tag} NO [OVERQUOTA] no room")).await;
+    } else {
+        inbox.lock().unwrap().append(folder, mail);
+        say(stream, &format!("{tag} OK done")).await;
+    }
     Some(())
 }
 

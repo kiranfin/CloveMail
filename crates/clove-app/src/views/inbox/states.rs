@@ -33,7 +33,11 @@ impl Inbox {
     fn failures(&self, besides: Option<SyncState>) -> Vec<SharedString> {
         let failed = self.shown().filter_map(|(account, state)| {
             let wrong = |s: &SyncState| {
-                matches!(s, SyncState::Failed(_) | SyncState::Refused(_)) && Some(*s) != besides
+                let said = matches!(
+                    s,
+                    SyncState::Failed(_) | SyncState::Refused(_) | SyncState::Full
+                );
+                said && Some(*s) != besides
             };
             let state = state.filter(wrong)?;
             let status = sync_status(Some(state));
@@ -47,7 +51,7 @@ impl Inbox {
         self.shown().any(|(_, state)| {
             !matches!(
                 state,
-                Some(SyncState::UpToDate { .. } | SyncState::Refused(_))
+                Some(SyncState::UpToDate { .. } | SyncState::Refused(_) | SyncState::Full)
             )
         })
     }

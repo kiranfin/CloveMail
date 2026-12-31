@@ -116,7 +116,9 @@ pub(crate) fn reason(error: SyncError) -> strings::Text {
     match error {
         SyncError::Connect(ConnectError::Rejected) | SyncError::NoPassword => strings::MAIL_LOGIN,
         SyncError::Connect(ConnectError::Expired) => strings::LOGIN_EXPIRED,
+        SyncError::Connect(ConnectError::Full) => strings::MAILBOX_FULL,
         SyncError::Connect(_) => strings::MAIL_OFFLINE,
+        SyncError::DiskFull => strings::DISK_FULL,
         SyncError::Database | SyncError::Unwritable => strings::MAIL_UNREADABLE,
         SyncError::Gone => strings::MAIL_GONE,
     }

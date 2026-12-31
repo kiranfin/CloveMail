@@ -98,7 +98,9 @@ actions!(
         /// Shows the rules of an address.
         ShowRules,
         /// Shows the page of settings.
-        ShowSettings
+        ShowSettings,
+        /// Has the damaged database made anew, and closes the app for it.
+        RebuildDatabase
     ]
 );
 
@@ -233,7 +235,38 @@ impl Shell {
         Self::listen(news, cx);
         preferences::remember_window_on_close(window, cx);
         this.focus_start(window, cx);
+        this.check_database(cx);
         this
+    }
+
+    /// Looks through the whole database beside everything else: damage deep inside it does not
+    /// show when it is opened.
+    fn check_database(&self, cx: &mut Context<Self>) {
+        let database = self.database.clone();
+        let check = cx.background_spawn(async move { clove_store::is_damaged(&database) });
+        cx.spawn(async move |shell, cx| {
+            if !check.await {
+                return;
+            }
+            tracing::warn!("the database is damaged");
+            // The window is closing if the shell is gone.
+            let _ = shell.update(cx, |this, cx| {
+                this.book.note_damaged();
+                this.inform_inbox(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn rebuild_database(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match clove_store::ask_rebuild(&self.database) {
+            Ok(()) => self.quit_from_menu(window, cx),
+            Err(error) => {
+                tracing::warn!(%error, "the rebuild cannot be noted");
+                self.tell(strings::ACTION_FAILED, cx);
+            }
+        }
     }
 
     /// Removes what an earlier run left on the disk.
@@ -415,6 +448,9 @@ impl Shell {
             }))
             .on_action(cx.listener(|this, _: &Forward, window, cx| {
                 this.answer_picked(Answer::Forward, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &RebuildDatabase, window, cx| {
+                this.rebuild_database(window, cx);
             }))
             .on_action(cx.listener(|this, _: &SendMail, window, cx| {
                 this.send_front(window, cx);

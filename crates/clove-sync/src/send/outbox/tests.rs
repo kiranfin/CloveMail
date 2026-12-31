@@ -110,11 +110,13 @@ fn surroundings(database: &Path, connector: Connector) -> Surroundings {
             poll: PATIENCE,
             idle: PATIENCE,
             retry: PATIENCE,
+            settle: PATIENCE,
             filed: SHORT,
             sweep: Duration::from_mins(15),
         },
         events: events().0,
         slots: Slots::default(),
+        disturbed: Arc::default(),
     }
 }
 

@@ -35,7 +35,11 @@ pub enum BookError {
 pub enum Broken {
     /// A newer Clove Mail wrote it.
     Newer,
-    /// It cannot be read.
+    /// Parts of the file are unreadable. It can be made anew.
+    Damaged,
+    /// It could not be brought up to this version.
+    NotUpgraded,
+    /// It cannot be used for another reason, such as a full disk.
     Unreadable,
 }
 
@@ -88,6 +92,8 @@ impl AccountBook {
                 tracing::warn!(%error, "the database cannot be used");
                 let broken = match error {
                     StoreError::Newer => Broken::Newer,
+                    StoreError::Damaged => Broken::Damaged,
+                    StoreError::Upgrade(_) => Broken::NotUpgraded,
                     _ => Broken::Unreadable,
                 };
                 (None, (Vec::new(), HashMap::new()), Some(broken))
@@ -143,6 +149,11 @@ impl AccountBook {
     #[must_use]
     pub fn broken(&self) -> Option<Broken> {
         self.broken
+    }
+
+    /// Takes in that a look through the whole file found it damaged.
+    pub(crate) fn note_damaged(&mut self) {
+        self.broken = Some(Broken::Damaged);
     }
 
     /// The servers, for a connection test.

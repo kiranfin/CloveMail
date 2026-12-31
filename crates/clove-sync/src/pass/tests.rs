@@ -253,7 +253,7 @@ async fn a_refused_change_is_dropped_and_the_mail_comes_back() {
 
     let look = setup.take_look().await.unwrap();
 
-    assert_eq!((look.mails, look.refused), (1, 1));
+    assert_eq!((look.mails, look.turned.refused), (1, 1));
     assert_eq!(setup.subjects(), ["eins"]);
     assert_eq!(setup.waiting(), 0);
 }
@@ -303,7 +303,7 @@ async fn sent_mails_and_drafts_are_taken_over_where_there_are_folders_for_them()
 
     let refused = others(&mut session, &mut setup.store, setup.account, now).await;
 
-    assert_eq!(refused, Ok(0));
+    assert_eq!(refused, Ok(Turned::default()));
     let sent = setup
         .store
         .folder(setup.account, FolderRole::Sent, "Gesendet");

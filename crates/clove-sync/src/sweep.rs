@@ -15,6 +15,7 @@ use crate::{
     ConnectError, Proof, Session, SyncError, SyncState,
     empty::clear_due,
     pass::{RECENT, look},
+    push::Turned,
     worker::Surroundings,
 };
 
@@ -82,10 +83,10 @@ pub(crate) async fn check(
         return Ok(());
     };
     let mut session = surroundings.session(&account, &proof).await?;
-    let refused = visit(&mut session, &mut store, &folder, now()).await?;
+    let turned = visit(&mut session, &mut store, &folder, now()).await?;
     surroundings.report(account.id, SyncState::FoldersChanged);
-    if refused > 0 {
-        surroundings.report(account.id, SyncState::Refused(refused));
+    if let Some(state) = turned.state() {
+        surroundings.report(account.id, state);
     }
     if let Err(error) = session.logout().await {
         tracing::info!(%error, "no goodbye from the server");
@@ -152,23 +153,23 @@ fn listed(there: Vec<ServerFolder>) -> Vec<ListedFolder> {
     .collect()
 }
 
-/// Reads one folder, if the server says it is not as it was. Returns how many of the user's
+/// Reads one folder, if the server says it is not as it was. Returns what of the user's
 /// changes the server would not take.
 async fn visit(
     session: &mut Session,
     store: &mut MailStore,
     folder: &Folder,
     now: i64,
-) -> Result<usize, SyncError> {
+) -> Result<Turned, SyncError> {
     let status = session.status(&folder.name).await?;
     let waiting = !store.pending_actions(folder.id)?.is_empty();
     if !waiting && store.folder_status(folder.id)? == Some(status) {
-        return Ok(0);
+        return Ok(Turned::default());
     }
     let found = look(session, store, folder, now - RECENT, &mut |_, _| {}).await?;
     // As it was before the look, so that what changed meanwhile is read the next time.
     store.set_folder_status(folder.id, status)?;
-    Ok(found.refused)
+    Ok(found.turned)
 }
 
 #[cfg(test)]

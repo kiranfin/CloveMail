@@ -17,7 +17,7 @@ use super::{
     senders::Senders,
     upload::{remove_copy, upload_draft},
 };
-use crate::{ConnectError, Proof, Session, Surroundings, SyncError, push::Targets};
+use crate::{ConnectError, Proof, Session, Surroundings, SyncError, SyncState, push::Targets};
 
 /// How often the sent folder is looked at while the provider may still file a mail.
 const LOOKS: u32 = 5;
@@ -111,6 +111,10 @@ pub(super) async fn file_due(
         tracing::warn!(account = mail.account.0, %error, "the sent folder was not looked at");
         match error {
             SyncError::Connect(ConnectError::Refused) => drop(given_up.insert(mail.draft)),
+            // It is tried again in a while, and no lock: making room is all it takes.
+            SyncError::Connect(ConnectError::Full) => {
+                around.report(mail.account, SyncState::Full);
+            }
             SyncError::Connect(error) => senders.lock_after(mail.account, error),
             _ => {}
         }

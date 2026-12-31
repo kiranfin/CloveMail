@@ -54,5 +54,6 @@ pub(in crate::views) fn connect_text(error: ConnectError) -> Text {
         ConnectError::Rejected => strings::REJECTED,
         ConnectError::Expired => strings::LOGIN_EXPIRED,
         ConnectError::Lost => strings::LOST,
+        ConnectError::Full => strings::MAILBOX_FULL,
     }
 }

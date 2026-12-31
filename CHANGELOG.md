@@ -12,6 +12,14 @@
 - The tooltip of a link warns and names the real host if the address can be taken for another one,
   because of a name before an `@` or letters of another alphabet that look like Latin ones.
 - A mail keeps at most 1000 recipients per field, 100 references and 500 files.
+- After sleep or a change of network every address connects anew within seconds, and a broken line
+  is made anew once before anything is said.
+- A full mailbox and a full disk are named as such.
+- A damaged database can be made anew from the app: addresses, rules, drafts and waiting mails are
+  carried over, the mails come from the server again, and the old file is kept.
+- Clove Mail starts only once per data folder. A second start says so, so that no mail is sent twice.
+- A login page of a hotel network is reported as no secure connection, also on a port with
+  `STARTTLS`.
 
 ## 0.9.0
 

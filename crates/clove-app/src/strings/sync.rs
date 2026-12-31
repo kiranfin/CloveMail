@@ -22,6 +22,16 @@ pub const SYNC_DATABASE: Text = Text::new(
     "The database cannot be written.",
 );
 /// Why mail could not be fetched.
+pub const DISK_FULL: Text = Text::new(
+    "Die Festplatte ist voll. Gespeicherte Mails bleiben lesbar. Schaffe Platz.",
+    "The disk is full. Saved mail can still be read. Make room.",
+);
+/// The server has no room left for an address.
+pub const MAILBOX_FULL: Text = Text::new(
+    "Das Postfach ist voll. Lösche Mails oder leere den Papierkorb.",
+    "The mailbox is full. Delete mail or empty the trash.",
+);
+/// Why mail could not be fetched.
 pub const NO_SAVED_PASSWORD: Text = Text::new(
     "Kein Passwort gespeichert. Öffne die Adresse und gib es ein.",
     "No password saved. Open the address and enter it.",

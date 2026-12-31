@@ -7,6 +7,7 @@ mod clock;
 pub mod components;
 pub mod data;
 mod glancing;
+mod instance;
 mod notifications;
 pub mod services;
 pub mod strings;

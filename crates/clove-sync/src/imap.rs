@@ -10,7 +10,11 @@ use async_imap::imap_proto::{
 use clove_core::mail::Flags;
 use tokio::time::{self, Instant};
 
-use crate::{ConnectError, Session, change::quoted, connect::failure};
+use crate::{
+    ConnectError, Session,
+    change::quoted,
+    connect::{failure, says_full},
+};
 
 /// How long the content of one mail may take.
 const LARGE: Duration = Duration::from_mins(5);
@@ -123,23 +127,38 @@ impl Session {
         loop {
             let end = self.line(patience, |line| match line {
                 Response::Done {
-                    tag: done, status, ..
+                    tag: done,
+                    status,
+                    outcome,
                 } if done == tag => {
                     // The last line may name numbers too.
                     heard(line);
-                    Some(*status == Status::Ok)
+                    let full = || {
+                        let said = outcome.information.as_deref();
+                        said.is_some_and(says_full)
+                    };
+                    Some(match status {
+                        Status::Ok => Ok(()),
+                        _ if full() => Err(ConnectError::Full),
+                        _ => Err(ConnectError::Refused),
+                    })
                 }
                 other => {
                     heard(other);
                     None
                 }
             });
-            match end.await? {
-                Some(true) => return Ok(()),
-                Some(false) => return Err(ConnectError::Refused),
-                None => {}
+            if let Some(end) = end.await? {
+                return end;
             }
         }
+    }
+
+    /// Sends a line that belongs to a command already under way.
+    async fn tell(&mut self, line: &str) -> Result<(), ConnectError> {
+        let sent = time::timeout(self.patience, self.imap.run_command_untagged(line)).await;
+        sent.map_err(|_| ConnectError::Timeout)?
+            .map_err(|error| failure(&error))
     }
 
     /// The next line of the server, given to `take`.
@@ -278,8 +297,7 @@ impl Session {
         let tag = self.sent(first, self.patience).await?;
         for part in more {
             self.go_ahead().await?;
-            let sent = self.imap.run_command_untagged(part).await;
-            sent.map_err(|error| failure(&error))?;
+            self.tell(part).await?;
         }
         let mut uids = Vec::new();
         self.answer(&tag, self.patience, |line| {
@@ -297,8 +315,7 @@ impl Session {
         at_most: Duration,
         woken: impl Future<Output = ()>,
     ) -> Result<(), ConnectError> {
-        let sent = self.imap.run_command("IDLE").await;
-        let tag = sent.map_err(|error| failure(&error))?;
+        let tag = self.sent("IDLE", self.patience).await?;
         self.go_ahead().await?;
         let end = Instant::now() + at_most;
         {
@@ -316,8 +333,7 @@ impl Session {
                 news?;
             }
         }
-        let sent = self.imap.run_command_untagged("DONE").await;
-        sent.map_err(|error| failure(&error))?;
+        self.tell("DONE").await?;
         let answered =
             |line: &Response<'_>| matches!(line, Response::Done { tag: done, .. } if *done == tag);
         while !self.line(self.patience, answered).await? {}

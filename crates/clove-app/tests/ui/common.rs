@@ -48,9 +48,14 @@ impl World {
         }
     }
 
+    /// The file of the mail database.
+    pub fn database_file(&self) -> PathBuf {
+        self.folder.join("mail.db")
+    }
+
     /// The database as the sync would open it.
     pub fn mail_store(&self) -> MailStore {
-        MailStore::open(&self.folder.join("mail.db")).unwrap()
+        MailStore::open(&self.database_file()).unwrap()
     }
 
     /// A file outside the data folder of the app, to attach.
