@@ -83,6 +83,9 @@ impl Shell {
         } else if self.page == Page::Inbox {
             self.inbox
                 .update(cx, |inbox, cx| inbox.take_keys(window, cx));
+        } else if self.page == Page::Drafts {
+            self.drafts
+                .update(cx, |drafts, cx| drafts.take_keys(window, cx));
         }
     }
 }

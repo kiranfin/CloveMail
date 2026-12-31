@@ -24,6 +24,8 @@ pub struct ListedDraft {
     pub to: Vec<Mailbox>,
     /// The subject, empty if there is none.
     pub subject: String,
+    /// The first words of the text, empty while the content was never loaded.
+    pub preview: String,
     /// When the server received it, in seconds since 1970.
     pub changed: i64,
 }
@@ -47,7 +49,7 @@ impl MailStore {
     pub fn server_drafts(&self) -> Result<Vec<ListedDraft>> {
         let mut query = self.db.prepare(
             "SELECT messages.id, folders.account, messages.uid, folders.uidvalidity,
-                    recipients, subject, received
+                    recipients, subject, received, preview
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE folders.role = ?1 AND messages.uid > 0
                AND NOT EXISTS (SELECT 1 FROM drafts WHERE drafts.account = folders.account
@@ -68,9 +70,24 @@ impl MailStore {
                 to: split(&row.get::<_, String>(4)?),
                 subject: row.get(5)?,
                 changed: row.get(6)?,
+                preview: row.get(7)?,
             })
         })?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Throws away a draft that only the server has: it is not listed any more, and its copy
+    /// is noted for removal.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails.
+    pub fn discard_listed(&mut self, account: AccountId, copy: ServerDraft) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO discarded_drafts (account, uid, uidvalidity) VALUES (?1, ?2, ?3)",
+            params![account.0, copy.uid, copy.uidvalidity],
+        )?;
+        self.forget_listed(account, copy)
     }
 
     /// Forgets what is listed of a copy that was removed from the server, so that it does
@@ -124,5 +141,23 @@ mod tests {
 
         store.forget_listed(account, listed[0].copy).unwrap();
         assert_eq!(store.server_drafts().unwrap(), []);
+    }
+
+    #[test]
+    fn a_discarded_server_draft_is_noted_and_stays_away_when_seen_again() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (account, _) = inbox(&mut store);
+        let folder = store.folder(account, FolderRole::Drafts, "Drafts").unwrap();
+        store.set_uidvalidity(folder.id, 7).unwrap();
+        save(&mut store, folder.id, &envelope(2, "Elsewhere"));
+        let copy = store.server_drafts().unwrap()[0].copy;
+
+        store.discard_listed(account, copy).unwrap();
+        // The sync may list it again before the server has removed it.
+        save(&mut store, folder.id, &envelope(2, "Elsewhere"));
+
+        assert_eq!(store.server_drafts().unwrap(), []);
+        assert_eq!(store.discarded_drafts().unwrap()[0].copy, copy);
     }
 }

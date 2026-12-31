@@ -15,6 +15,11 @@ Polish before 1.0.0.
   what is on top, and the settings open where they were left.
 - "Regel aus Mail" opens only the editor, above the list of mails.
 - While settings or rules are open, keys no longer send, close or move what lies below them.
+- "Entwürfe" is a list with a preview, like the inbox. A click shows a draft, a double click,
+  `Enter` or "Weiterschreiben" goes on writing, and `Del` or "Verwerfen" throws it away after the
+  question.
+- Drafts that only the server has can be previewed and discarded too. Pictures from the web stay
+  blocked in them.
 
 ## 0.8.0
 

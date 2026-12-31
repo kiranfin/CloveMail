@@ -76,6 +76,7 @@ fn what_is_typed_is_there_after_the_app_was_killed(cx: &mut TestAppContext) {
 
     next.click("nav-drafts");
     next.click(("draft", 1_u64));
+    next.click("draft-continue");
     assert!(next.shows("composer"));
     next.type_into("compose-text", " soon");
     later(&mut next, 2);
@@ -163,7 +164,8 @@ fn a_draft_is_discarded_from_the_list(cx: &mut TestAppContext) {
     app.press("ctrl-w");
     app.click("nav-drafts");
 
-    app.click(("discard-draft", 1_u64));
+    app.click(("draft", 1_u64));
+    app.click("draft-discard");
     app.click("discard-yes");
 
     assert!(app.shows("drafts-page") && !app.shows(("draft", 1_u64)));

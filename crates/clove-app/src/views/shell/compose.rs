@@ -7,12 +7,15 @@ use clove_core::{
     compose::{Draft, DraftId, new_mail_sender, resigned},
     mail::AccountId,
 };
-use clove_store::{ListedDraft, MailStore, SavedDraft};
+use clove_store::MailStore;
 use clove_sync::DraftUpload;
 use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, ScrollHandle, Subscription, Window};
 
 use super::{
-    super::composer::{Closed, Composer, ComposerEvent},
+    super::{
+        composer::{Closed, Composer, ComposerEvent},
+        drafts::Drafts,
+    },
     Page, Shell,
     discard::Question,
     server_draft::Taking,
@@ -35,10 +38,6 @@ pub(super) struct Writing {
     /// The tab on screen; `None` while a page of the side panel is.
     pub(super) front: Option<usize>,
     pub(super) scroll: ScrollHandle,
-    /// The saved drafts, `None` if they cannot be read.
-    pub(super) drafts: Option<Vec<SavedDraft>>,
-    /// The drafts only the server has.
-    pub(super) elsewhere: Vec<ListedDraft>,
     /// Such a draft while the user is asked whether to open it.
     pub(super) taking: Option<Taking>,
     /// The draft the user is asked about, and where the keyboard of the question is.
@@ -121,8 +120,7 @@ impl Shell {
             Ok(None) => self.reload_drafts(cx),
             Err(error) => {
                 tracing::warn!(%error, "a draft cannot be opened");
-                self.writing.drafts = None;
-                cx.notify();
+                self.drafts.update(cx, Drafts::unreadable);
             }
         }
     }
@@ -207,6 +205,14 @@ impl Shell {
         }
     }
 
+    /// Keeps what is written when the app ends: "Exit" in the menu closes no window first.
+    pub(super) fn save_on_quit(cx: &mut Context<Self>) -> Subscription {
+        cx.on_app_quit(|this, cx| {
+            this.save_drafts(cx);
+            async {}
+        })
+    }
+
     /// Writes all open drafts, for a window that closes.
     pub(super) fn save_drafts(&mut self, cx: &mut Context<Self>) {
         for tab in &self.writing.tabs {
@@ -251,15 +257,7 @@ impl Shell {
     }
 
     pub(super) fn reload_drafts(&mut self, cx: &mut Context<Self>) {
-        let read = MailStore::open(&self.database)
-            .and_then(|store| Ok((store.drafts()?, store.server_drafts()?)));
-        let read = read.inspect_err(|error| tracing::warn!(%error, "the drafts cannot be read"));
-        let (drafts, elsewhere) = match read {
-            Ok((drafts, elsewhere)) => (Some(drafts), elsewhere),
-            Err(_) => (None, Vec::new()),
-        };
-        self.writing.drafts = drafts;
-        self.writing.elsewhere = elsewhere;
+        self.drafts.update(cx, Drafts::reload);
         cx.notify();
     }
 

@@ -286,6 +286,7 @@ fn a_draft_of_another_device_is_written_on(cx: &mut TestAppContext) {
     let (mut app, row) = elsewhere(&world, cx, PLAIN);
 
     app.click(("server-draft", row));
+    app.click("draft-continue");
 
     assert!(app.shows("composer"));
     let saved = drafts(&world).remove(0);
@@ -304,11 +305,12 @@ fn looks_that_would_be_lost_are_asked_about_first(cx: &mut TestAppContext) {
     let (mut app, row) = elsewhere(&world, cx, STYLED);
 
     app.click(("server-draft", row));
+    app.click("draft-continue");
     app.click("as-text-no");
     assert!(!app.shows("composer"));
     assert_eq!(drafts(&world), []);
 
-    app.click(("server-draft", row));
+    app.click("draft-continue");
     app.click("as-text-yes");
     assert!(app.shows("composer"));
     assert_eq!(drafts(&world)[0].draft.text.trim(), "Rot");

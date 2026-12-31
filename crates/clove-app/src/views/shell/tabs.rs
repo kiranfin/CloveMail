@@ -1,7 +1,7 @@
 //! The tabs of the open drafts in the title bar.
 
 use clove_core::mail::AccountId;
-use gpui_kit::{AnyElement, Context};
+use gpui_kit::{AnyElement, App, Context};
 
 use super::{Shell, compose::Tab};
 use crate::{
@@ -16,11 +16,8 @@ impl Shell {
     }
 
     /// How many drafts an address has, here and only on its server.
-    pub(in crate::views) fn drafts_of_account(&self, account: AccountId) -> usize {
-        let written = self.writing.drafts.iter().flatten();
-        let written = written.filter(|saved| saved.draft.account == account);
-        let elsewhere = self.writing.elsewhere.iter();
-        written.count() + elsewhere.filter(|d| d.account == account).count()
+    pub(in crate::views) fn drafts_of_account(&self, account: AccountId, cx: &App) -> usize {
+        self.drafts.read(cx).count_of(account)
     }
 
     /// The tabs of the title bar, if any mail is open.

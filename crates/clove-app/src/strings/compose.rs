@@ -99,6 +99,14 @@ pub const DRAFTS_UNREADABLE: Text = Text::new(
     "Die Entwürfe konnten nicht gelesen werden.",
     "The drafts could not be read.",
 );
+/// Opens the draft that is previewed.
+pub const CONTINUE_WRITING: Text = Text::new("Weiterschreiben", "Continue writing");
+/// The preview while no draft is picked.
+pub const PICK_A_DRAFT: Text = Text::new("Wähle einen Entwurf", "Pick a draft");
+/// The foot of a list with one draft.
+pub const ONE_DRAFT: Text = Text::new("1 Entwurf", "1 draft");
+/// The foot of the list, behind the number.
+pub const DRAFT_COUNT: Text = Text::new("Entwürfe", "drafts");
 /// A draft without a recipient.
 pub const NO_RECIPIENT: Text = Text::new("Ohne Empfänger", "No recipient");
 

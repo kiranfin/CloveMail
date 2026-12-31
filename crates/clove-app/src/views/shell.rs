@@ -6,6 +6,7 @@ mod compose;
 mod design;
 mod dialogs;
 mod discard;
+mod drafts;
 mod expired;
 mod folder_tasks;
 mod forward;
@@ -45,7 +46,7 @@ use super::{
     account::AccountDialog,
     day_dialog::DayDialog,
     design::DesignPage,
-    drafts::drafts_page,
+    drafts::Drafts,
     folder_dialog::FolderDialog,
     folders::Tree,
     inbox::{Inbox, MoveAsked, Place, RuleWanted},
@@ -121,6 +122,7 @@ pub struct Shell {
     pub(super) inbox: Entity<Inbox>,
     pub(super) start: Entity<StartPage>,
     pub(super) later: Entity<Later>,
+    drafts: Entity<Drafts>,
     /// The address whose drafts are shown, `None` for all.
     pub(super) drafts_of: Option<AccountId>,
     pub(super) tree: Tree,
@@ -180,12 +182,9 @@ impl Shell {
         let servers = Arc::clone(&services.servers);
         let start = Self::make_start(database.clone(), window, cx);
         let later = Self::make_later(database.clone(), cx);
+        let drafts = Self::make_drafts(database.clone(), &servers, window, cx);
         let inbox = cx.new(|cx| Inbox::new(database, servers, cx));
-        // "Exit" in the menu closes no window first.
-        let quitting = cx.on_app_quit(|this, cx| {
-            this.save_drafts(cx);
-            async {}
-        });
+        let quitting = Self::save_on_quit(cx);
         Self::hear_inbox(&inbox, window, cx);
         let notifier =
             Self::make_notifier(services.database.clone(), &services.servers, window, cx);
@@ -198,6 +197,7 @@ impl Shell {
             inbox,
             start,
             later,
+            drafts,
             drafts_of: None,
             tree: Tree::new(cx),
             address_menu: None,
@@ -289,6 +289,8 @@ impl Shell {
         self.start.update(cx, |start, cx| start.follow(book, cx));
         self.later.update(cx, |later, cx| later.follow(book, cx));
         self.inbox.update(cx, |inbox, cx| inbox.follow(book, cx));
+        self.drafts
+            .update(cx, |drafts, cx| drafts.follow(book.accounts(), cx));
         self.inform_settings(cx);
     }
 
@@ -296,7 +298,8 @@ impl Shell {
     pub(super) fn show_drafts(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
         self.go_to(Page::Drafts);
         self.drafts_of = only;
-        self.reload_drafts(cx);
+        self.drafts.update(cx, |drafts, cx| drafts.show(only, cx));
+        cx.notify();
     }
 
     /// Shows the inbox of all addresses, or of one.
@@ -332,17 +335,7 @@ impl Shell {
             Page::Start => self.start.clone().into_any_element(),
             Page::Inbox => self.inbox.clone().into_any_element(),
             Page::Later => self.later.clone().into_any_element(),
-            Page::Drafts => {
-                let drafts = self.writing.drafts.as_deref();
-                let accounts = self.book.accounts();
-                drafts_page(
-                    drafts,
-                    &self.writing.elsewhere,
-                    accounts,
-                    self.drafts_of,
-                    cx,
-                )
-            }
+            Page::Drafts => self.drafts.clone().into_any_element(),
             Page::Design => match &self.design {
                 Some((page, _)) => page.clone().into_any_element(),
                 None => div().into_any_element(),

@@ -1,7 +1,7 @@
 //! Throwing a draft away, which is asked about first.
 
-use clove_core::compose::DraftId;
-use clove_store::MailStore;
+use clove_core::{compose::DraftId, mail::AccountId};
+use clove_store::{MailStore, ServerDraft};
 use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
@@ -19,6 +19,8 @@ pub(super) enum Question {
     Tab(usize),
     /// Throw away this one from the list.
     Saved(DraftId),
+    /// Throw away one that only the server has.
+    Listed(AccountId, ServerDraft),
 }
 
 impl Shell {
@@ -40,6 +42,36 @@ impl Shell {
         self.ask(Question::Saved(id), window, cx);
     }
 
+    pub(super) fn ask_discard_listed(
+        &mut self,
+        account: AccountId,
+        copy: ServerDraft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask(Question::Listed(account, copy), window, cx);
+    }
+
+    fn discard_listed(
+        &mut self,
+        account: AccountId,
+        copy: ServerDraft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let gone =
+            MailStore::open(&self.database).and_then(|mut s| s.discard_listed(account, copy));
+        match gone {
+            Ok(()) => self.book.servers().tidy(),
+            Err(error) => {
+                tracing::warn!(%error, "a draft of the server was not discarded");
+                self.tell(strings::DISCARD_FAILED, cx);
+            }
+        }
+        self.reload_drafts(cx);
+        self.give_back(window, cx);
+    }
+
     fn ask(&mut self, question: Question, window: &mut Window, cx: &mut Context<Self>) {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -56,6 +88,10 @@ impl Shell {
     fn discard(&mut self, question: Question, window: &mut Window, cx: &mut Context<Self>) {
         self.writing.asking = None;
         let (id, tab) = match question {
+            Question::Listed(account, copy) => {
+                self.discard_listed(account, copy, window, cx);
+                return;
+            }
             Question::Tab(index) => {
                 let composer = self.writing.tabs[index].composer.clone();
                 composer.update(cx, Composer::save);
@@ -86,7 +122,7 @@ impl Shell {
         }
         match tab {
             Some(index) => self.remove_tab(index, window, cx),
-            None => self.focus.focus(window, cx),
+            None => self.give_back(window, cx),
         }
         self.reload_drafts(cx);
     }

@@ -37,6 +37,14 @@ pub(crate) enum ComposerEvent {
 
 impl EventEmitter<ComposerEvent> for Composer {}
 
+/// The written text as its recipient reads it.
+pub(super) fn written(text: &str) -> Document {
+    match to_html(text) {
+        Some(html) => mail_html::parse(&html),
+        None => mail_html::from_plain(text),
+    }
+}
+
 /// The fields of one mail.
 pub(crate) struct Composer {
     database: PathBuf,
@@ -265,10 +273,7 @@ impl Composer {
     fn toggle_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.preview.take().is_none() {
             let text = self.text.read(cx).value();
-            let read = match to_html(&text) {
-                Some(html) => mail_html::parse(&html),
-                None => mail_html::from_plain(&text),
-            };
+            let read = written(&text);
             self.preview = Some(Rc::new(read));
         } else {
             self.text.read(cx).focus_handle(cx).focus(window, cx);

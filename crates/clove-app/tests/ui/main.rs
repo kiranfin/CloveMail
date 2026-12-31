@@ -11,6 +11,7 @@ mod answer;
 mod attachments;
 mod compose;
 mod design;
+mod drafts;
 mod expired;
 mod folders;
 mod glance;

@@ -19,7 +19,7 @@ impl Shell {
             current: self.current_entry(cx),
             unread: accounts.iter().map(|a| inbox.unread(a.id)).sum(),
             later: self.later.read(cx).count(),
-            drafts: self.writing.drafts.as_ref().map_or(0, Vec::len) + self.writing.elsewhere.len(),
+            drafts: self.drafts.read(cx).count(),
             outgoing: self.outbox.pending().count(),
             list,
         };

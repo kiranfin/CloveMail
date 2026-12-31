@@ -9,7 +9,7 @@ use super::Inbox;
 const PAGE: usize = 10;
 
 /// The row a key leads to from `at`, of `count` rows. `None` for any other key.
-fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
+pub(crate) fn target(key: &str, at: Option<usize>, count: usize) -> Option<usize> {
     let last = count.checked_sub(1)?;
     let at_or = |first: usize, step: fn(usize) -> usize| at.map_or(first, step);
     let row = match key {

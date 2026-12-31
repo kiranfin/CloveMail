@@ -3,8 +3,8 @@
 
 use clove_app::{
     components::{
-        AreaState, DraftRow, FieldState, IconButton, RecipientChip, RecipientField, SenderChip,
-        Suggestion, TextArea, address_mark, area_state, field_state, format_bar,
+        AreaState, DraftRow, FieldState, RecipientChip, RecipientField, SenderChip, Suggestion,
+        TextArea, address_mark, area_state, field_state, format_bar,
     },
     strings,
 };
@@ -60,16 +60,18 @@ impl Showcase {
             "sample-draft",
             address_mark(AddressSymbol::Home, AddressColor::Blau, cx),
             "Max Beispiel",
-            t("Termine nächste Woche", "Dates next week"),
             "08:04",
             |_, _, _| {},
         )
-        .action(IconButton::new(
-            "sample-discard",
-            "trash",
-            strings::DISCARD,
-            |_, _, _| {},
-        ));
+        .below([
+            t("Termine nächste Woche", "Dates next week").into(),
+            t(
+                "Hallo Max, passt dir Dienstag?",
+                "Hi Max, does Tuesday suit you?",
+            )
+            .into(),
+        ])
+        .selected(true, true);
         vec![
             row(chips.into()),
             self.sample_recipients().into_any_element(),

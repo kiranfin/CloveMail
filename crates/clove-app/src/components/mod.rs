@@ -85,7 +85,7 @@ pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};
 pub use cut::{cut_line, cut_small};
 pub use day_grid::{DayCell, DayGrid};
 pub use dialog::Dialog;
-pub use draft_row::DraftRow;
+pub use draft_row::{DRAFT_ROW, DraftRow};
 pub use drag_chip::DragChip;
 pub use filter_chip::FilterChip;
 pub use find_bar::FindBar;

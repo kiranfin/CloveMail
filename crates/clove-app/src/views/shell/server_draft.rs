@@ -42,7 +42,9 @@ impl Shell {
             let _ = shell.update_in(cx, |this, window, cx| {
                 this.writing.fetching = false;
                 match fetched {
-                    Ok(Ok(raw)) if !this.busy() => this.look_at(listed, &raw, window, cx),
+                    Ok(Ok(raw)) if !this.busy() && this.drafts.read(cx).lists(&listed) => {
+                        this.look_at(listed, &raw, window, cx);
+                    }
                     Ok(Ok(_)) => {}
                     Ok(Err(error)) => this.tell(reason(error), cx),
                     // A dropped answer means the sync thread is gone.

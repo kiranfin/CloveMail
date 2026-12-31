@@ -196,7 +196,7 @@ impl Shell {
             label: folder_label(row.role, &row.label),
             detail: None,
             count: if drafts {
-                self.drafts_of_account(account)
+                self.drafts_of_account(account, cx)
             } else {
                 row.unread
             },
