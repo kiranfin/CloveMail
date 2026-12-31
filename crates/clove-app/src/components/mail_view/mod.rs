@@ -10,6 +10,7 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 
 use clove_core::{
     AccentColor, ColorScheme,
+    mail::LinkTarget,
     mail_html::{Align, Block, Button, Cell, Document, Width},
 };
 use gpui_kit::{
@@ -90,6 +91,7 @@ impl RenderOnce for MailView {
             attached: self.attached,
             radius: theme::current(cx).radii.control,
             inert: self.inert,
+            room: picture::Room::default(),
             next: 0,
             paragraph: 0,
             met: self.found.before,
@@ -124,12 +126,23 @@ struct Painter {
     /// Nothing can be followed.
     inert: bool,
     radius: f32,
+    room: picture::Room,
     next: usize,
     /// The number of the paragraph that comes next.
     paragraph: usize,
     found: InMail,
     /// How many matches stand before the one that comes next.
     met: usize,
+}
+
+/// What a tooltip says about a link: where it leads, with a warning above if its address can
+/// be taken for another one.
+fn link_hint(link: &str) -> SharedString {
+    let target = LinkTarget::of(link);
+    match target.real_host {
+        Some(host) => format!("{} {host}\n{}", strings::LINK_REALLY_LEADS, target.address).into(),
+        None => target.address.into(),
+    }
 }
 
 fn rgba(color: AccentColor) -> Rgba {
@@ -301,7 +314,7 @@ impl Painter {
             .focus_visible(move |style| style.border_color(accent))
             .bg(rgba(button.fill))
             .text_color(rgba(words))
-            .tooltip(hint(link.clone().into()))
+            .tooltip(hint(link_hint(&link)))
             .on_click(move |_, _, cx| cx.open_url(&link))
             .child(label);
         aligned(div().flex().flex_col(), button.align)

@@ -74,6 +74,9 @@ idna = "1"
 # Written mails: Markdown becomes the HTML that is sent.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
+# Random input for everything that reads data from outside. Only for tests.
+proptest = { version = "1", default-features = false, features = ["std"] }
+
 # Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
 embed-resource = "3.0"
 

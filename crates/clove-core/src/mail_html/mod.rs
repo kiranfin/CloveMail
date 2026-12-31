@@ -183,12 +183,9 @@ pub fn document(text: Option<&str>, html: Option<&str>) -> Document {
     }
 }
 
-/// Reads the HTML of a mail. Never fails: input that is too deep to read safely comes out as
-/// its bare text.
+/// Reads the HTML of a mail. Never fails: input that is too large, too slow or too deep to
+/// read safely comes out as its bare text.
 #[must_use]
 pub fn parse(html: &str) -> Document {
-    if limits::too_deep(html) {
-        return limits::bare_text(html);
-    }
-    walk::document(html)
+    walk::document(html).unwrap_or_else(|| limits::bare_text(html))
 }

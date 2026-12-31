@@ -18,6 +18,9 @@ pub(super) fn attribute(node: &Handle, wanted: &str) -> Option<String> {
     found.map(|a| a.value.to_string())
 }
 
+/// Longest link that is kept, in bytes.
+const MAX_LINK: usize = 8 * 1024;
+
 /// A link that may be followed.
 pub(super) fn safe_link(address: &str) -> Option<String> {
     let address: String = address.trim().chars().filter(|c| !c.is_control()).collect();
@@ -25,7 +28,8 @@ pub(super) fn safe_link(address: &str) -> Option<String> {
         let head = address.get(..scheme.len());
         head.is_some_and(|head| head.eq_ignore_ascii_case(scheme))
     };
-    (starts("https://") || starts("http://") || starts("mailto:")).then_some(address)
+    let web = starts("https://") || starts("http://") || starts("mailto:");
+    (web && address.len() <= MAX_LINK).then_some(address)
 }
 
 pub(super) fn heading_level(name: &str) -> Option<u8> {

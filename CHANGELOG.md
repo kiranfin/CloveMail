@@ -4,6 +4,14 @@
 
 - Fixed: a screen reader reads the text of a mail. Before, it found only the buttons of a mail, not
   its paragraphs and headings. Links, lists and picture descriptions are still to come.
+- Fixed: a mail made for it can no longer close or freeze the app. Very large, very slow or very
+  deeply nested HTML is shown as bare text, and very long mails are cut, with the original to open
+  in the browser.
+- A picture that would need too much memory is not decoded, and the pictures of one mail share one
+  limit.
+- The tooltip of a link warns and names the real host if the address can be taken for another one,
+  because of a name before an `@` or letters of another alphabet that look like Latin ones.
+- A mail keeps at most 1000 recipients per field, 100 references and 500 files.
 
 ## 0.9.0
 

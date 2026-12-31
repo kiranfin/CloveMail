@@ -11,9 +11,13 @@ workspace = true
 
 [dependencies]
 html5ever.workspace = true
+idna.workspace = true
 jiff.workspace = true
 markup5ever_rcdom.workspace = true
 pulldown-cmark.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

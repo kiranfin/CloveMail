@@ -15,7 +15,9 @@ mod folder_edit;
 mod folder_name;
 mod folder_tree;
 mod folders;
+mod link_target;
 mod message;
+mod picture_size;
 mod preset;
 mod send_settings;
 
@@ -38,9 +40,11 @@ pub use folder_name::{decode_folder_name, encode_folder_name};
 pub use folder_tree::{FolderRow, TreeFolder, folder_rows};
 pub(crate) use folders::usual_folder_names;
 pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
+pub use link_target::LinkTarget;
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, ReplyHeaders, inbox_order,
 };
+pub use picture_size::decoded_pixels;
 pub use preset::{Preset, Provider, microsoft_servers, preset_for, sending_server};
 pub use send_settings::{SendSettings, SendWay, parse_aliases};

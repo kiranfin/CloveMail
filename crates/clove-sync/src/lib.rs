@@ -28,6 +28,8 @@ mod worker;
 #[cfg(test)]
 mod fake_server;
 #[cfg(test)]
+mod log_tests;
+#[cfg(test)]
 mod testing;
 
 pub use connect::{Connector, Session};

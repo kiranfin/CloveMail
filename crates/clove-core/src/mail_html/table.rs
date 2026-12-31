@@ -49,6 +49,9 @@ impl Walker {
         let children = row.children.borrow().clone();
         let mut cells = Vec::new();
         for child in &children {
+            if self.is_full() {
+                break;
+            }
             if matches!(&child.data, NodeData::Element { name, .. }
                 if matches!(&*name.local, "td" | "th"))
             {

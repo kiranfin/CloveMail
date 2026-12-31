@@ -2,17 +2,46 @@
 
 use std::sync::Arc;
 
-use clove_core::mail_html::{Picture, PictureSource};
+use clove_core::{
+    mail::decoded_pixels,
+    mail_html::{Picture, PictureSource},
+};
 use gpui_kit::{
     AnyElement, Image, ImageFormat, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, img, px,
 };
 
-use super::Painter;
+use super::{Painter, link_hint};
 use crate::{components::icon::hint, strings};
 
-/// The largest picture that is decoded, so that a mail cannot fill the memory.
+/// The largest file that is decoded, in bytes.
 const LIMIT: usize = 8 * 1024 * 1024;
+/// The most pixels of one picture, all frames of a moving one together. A camera photo fits,
+/// a tiny file made to fill the memory does not.
+const PIXELS: u64 = 24_000_000;
+/// The most pixels of all pictures of one mail that are shown.
+const MAIL_PIXELS: u64 = 64_000_000;
+
+/// How many pixels of pictures one mail may still show.
+pub(super) struct Room(u64);
+
+impl Default for Room {
+    fn default() -> Self {
+        Self(MAIL_PIXELS)
+    }
+}
+
+impl Room {
+    /// Takes the room for a picture, or says that there is not enough left.
+    fn take(&mut self, picture: &[u8]) -> bool {
+        let needed = decoded_pixels(picture).unwrap_or(u64::MAX);
+        let fits = needed <= self.0;
+        if fits {
+            self.0 -= needed;
+        }
+        fits
+    }
+}
 
 /// A picture of a kind that can be shown, told by its first bytes.
 #[must_use]
@@ -38,7 +67,8 @@ pub fn picture_of(bytes: &[u8]) -> Option<Arc<Image>> {
         ] => ImageFormat::Webp,
         _ => return None,
     };
-    (bytes.len() <= LIMIT).then(|| Arc::new(Image::from_bytes(format, bytes.to_vec())))
+    let small = bytes.len() <= LIMIT && decoded_pixels(bytes).is_some_and(|all| all <= PIXELS);
+    small.then(|| Arc::new(Image::from_bytes(format, bytes.to_vec())))
 }
 
 impl Painter {
@@ -50,6 +80,7 @@ impl Painter {
             PictureSource::Inline(bytes) => picture_of(bytes),
             PictureSource::Remote(_) => None,
         });
+        let image = image.filter(|image| self.room.take(&image.bytes));
         let shown = match image {
             Some(image) => {
                 let mut shown = img(image).max_w_full();
@@ -75,7 +106,7 @@ impl Painter {
             .flex()
             .justify_center()
             .cursor_pointer()
-            .tooltip(hint(link.clone().into()))
+            .tooltip(hint(link_hint(&link)))
             .on_click(move |_, _, cx| cx.open_url(&link))
             .child(shown)
             .into_any_element()
@@ -117,5 +148,34 @@ impl Painter {
             .text_center()
             .child(div().w_full().child(words))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn png(wide: u32, high: u32) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        bytes.extend(wide.to_be_bytes());
+        bytes.extend(high.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_tiny_file_of_a_huge_picture_is_not_decoded() {
+        assert!(picture_of(&png(4000, 3000)).is_some());
+        assert!(picture_of(&png(100_000, 100_000)).is_none());
+        assert!(picture_of(b"\x89PNG").is_none());
+    }
+
+    #[test]
+    fn all_pictures_of_a_mail_share_one_room() {
+        let mut room = Room::default();
+        let photo = png(6000, 4000);
+
+        assert!(room.take(&photo) && room.take(&photo));
+        assert!(!room.take(&photo));
+        assert!(room.take(&png(100, 100)), "a small one still fits");
     }
 }

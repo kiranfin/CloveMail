@@ -32,6 +32,8 @@ pub const MAIL_TO: Text = Text::new("An", "To");
 pub const MORE_RECIPIENTS: Text = Text::new("weitere", "more");
 /// The date of a mail of this day.
 pub const TODAY: Text = Text::new("Heute", "Today");
+/// Before the real host of a link whose address can be taken for another one.
+pub const LINK_REALLY_LEADS: Text = Text::new("Achtung, führt zu", "Careful, leads to");
 /// Above a mail with pictures on servers.
 pub const PICTURES_BLOCKED: Text = Text::new(
     "Bilder von außen sind blockiert, damit der Absender nichts erfährt.",

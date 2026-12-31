@@ -227,3 +227,41 @@ async fn graph_that_was_never_agreed_to_is_not_an_expired_login() {
     assert_eq!(answer.err(), Some(TokenError::NotAllowed));
     assert!(test.asked.lock().unwrap()[0].contains("Mail.Send"));
 }
+
+#[tokio::test]
+async fn a_request_without_end_to_the_login_port_is_turned_away() {
+    let (login, url, _) = started(TOKENS).await;
+    let state = parameter(&url, "state");
+    let redirect = Url::parse(&parameter(&url, "redirect_uri")).unwrap();
+    let browser = async {
+        let port = redirect.port().unwrap();
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let endless = format!("GET /?code={} HTTP/1.1\r\n", "x".repeat(20_000));
+        // The listener may hang up before all of it is sent.
+        let _ = stream.write_all(endless.as_bytes()).await;
+        let mut answer = String::new();
+        let _ = stream.read_to_string(&mut answer).await;
+        let right = browse(&url, &format!("/?code=abc&state={state}")).await;
+        [answer, right]
+    };
+
+    let (tokens, answers) = tokio::join!(login.finish(LOGIN_PATIENCE), browser);
+
+    assert!(tokens.is_ok());
+    assert!(!answers[0].contains("200 OK"));
+    assert!(answers[1].starts_with("HTTP/1.1 200"));
+}
+
+#[tokio::test]
+async fn an_answer_of_the_provider_without_end_is_not_taken() {
+    let body = format!(
+        r#"{{"access_token":"{}","token_type":"Bearer"}}"#,
+        "a".repeat(100_000)
+    );
+    let (login, url, _) = started(("200 OK", body.leak())).await;
+    let target = format!("/?code=abc&state={}", parameter(&url, "state"));
+
+    let (tokens, _) = tokio::join!(login.finish(LOGIN_PATIENCE), browse(&url, &target));
+
+    assert!(tokens.is_err());
+}

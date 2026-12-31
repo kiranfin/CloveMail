@@ -9,7 +9,7 @@ use gpui_kit::{
     StyledText, UnderlineStyle, Window, base::TextSelection, combine_highlights, div, px, relative,
 };
 
-use super::{Painter, aligned, rgba, selectable::Selectable};
+use super::{Painter, aligned, link_hint, rgba, selectable::Selectable};
 use crate::components::{Finding, icon::hint, marked::mark};
 
 /// Brings a height in the window into view, for the match that is stepped to.
@@ -169,7 +169,7 @@ impl Painter {
             })
             .tooltip(move |index, window, cx| {
                 let at = shown.iter().position(|range| range.contains(&index))?;
-                Some(hint(hints[at].clone().into())(window, cx))
+                Some(hint(link_hint(&hints[at]))(window, cx))
             });
         let order = u64::try_from(number).unwrap_or(u64::MAX);
         let color = self.paper.selection.into();

@@ -315,8 +315,9 @@ impl Servers for FakeServers {
 
     fn pictures(&self, addresses: &[String]) -> Vec<WebPicture> {
         self.pictures_asked.lock().unwrap().push(addresses.to_vec());
-        // The smallest PNG header is enough to be taken for a picture.
-        let png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        // The header of a PNG of one pixel is enough to be taken for a picture.
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        png.extend([0, 0, 0, 1, 0, 0, 0, 1]);
         let all = addresses.iter();
         all.map(|address| (address.clone(), png.clone())).collect()
     }
