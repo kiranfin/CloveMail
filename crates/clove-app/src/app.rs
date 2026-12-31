@@ -8,6 +8,10 @@ use std::{
 
 use clove_core::{Appearance, Settings, Store, UiLanguage};
 use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowOptions, px, size};
+use tracing::Level;
+use tracing_subscriber::{
+    filter::Targets, fmt::MakeWriter, layer::SubscriberExt as _, util::SubscriberInitExt as _,
+};
 
 use crate::{
     assets,
@@ -42,6 +46,21 @@ fn put_large_log_aside(folder: &Path) -> io::Result<()> {
     fs::rename(&log, folder.join("clove-mail.old.log"))
 }
 
+/// Writes what Clove Mail itself says, and nothing of its libraries: they name what they failed
+/// on, such as the link or the file that could not be opened, which is content of a mail.
+fn log_into<W>(writer: W) -> impl tracing::Subscriber + Send + Sync
+where
+    W: for<'a> MakeWriter<'a> + Send + Sync + 'static,
+{
+    let ours = Targets::new().with_target("clove", Level::INFO);
+    tracing_subscriber::fmt()
+        .with_max_level(Level::INFO)
+        .with_ansi(false)
+        .with_writer(writer)
+        .finish()
+        .with(ours)
+}
+
 /// Writes to `logs/clove-mail.log` in the data folder, or to the console if that fails.
 fn start_log() {
     let folder = data_folder().join("logs");
@@ -54,17 +73,9 @@ fn start_log() {
             .open(folder.join("clove-mail.log"))
     });
     match file {
-        Ok(file) => tracing_subscriber::fmt()
-            // Never below info: libraries may write what mails hold at trace level.
-            .with_max_level(tracing::Level::INFO)
-            .with_ansi(false)
-            .with_writer(Mutex::new(file))
-            .init(),
+        Ok(file) => log_into(Mutex::new(file)).init(),
         Err(error) => {
-            tracing_subscriber::fmt()
-                .with_max_level(tracing::Level::INFO)
-                .with_writer(io::stderr)
-                .init();
+            log_into(io::stderr).init();
             tracing::warn!(%error, "no log file");
         }
     }
@@ -183,6 +194,23 @@ fn open_main_window(store: Store, updates: UpdateServices, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_log_takes_nothing_from_libraries() {
+        let file = std::env::temp_dir().join(format!("clove-filter-{}.log", std::process::id()));
+        let log = log_into(Mutex::new(fs::File::create(&file).unwrap()));
+
+        tracing::subscriber::with_default(log, || {
+            // What the window library says when Windows cannot open a link.
+            tracing::error!(target: "gpui_windows::platform", "Opening url: mailto:jo@example.org");
+            tracing::warn!("own words");
+        });
+
+        let written = fs::read_to_string(&file).unwrap();
+        fs::remove_file(&file).unwrap();
+        assert!(written.contains("own words"), "{written}");
+        assert!(!written.contains("jo@example.org"), "{written}");
+    }
 
     #[test]
     fn a_large_log_is_put_aside_and_replaces_the_one_before() {

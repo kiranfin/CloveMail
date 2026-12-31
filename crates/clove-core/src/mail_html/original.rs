@@ -15,11 +15,14 @@ use super::{
 };
 use crate::mail::InlinePicture;
 
-/// Nothing is loaded from anywhere. Pictures the mail carries in itself are fine.
+/// Nothing is loaded from anywhere. Pictures the mail carries in itself are fine. The browser
+/// is also not to look up the hosts of links ahead of a click, which would tell their owner
+/// that the mail is being read.
 const POLICY: &str = "<!doctype html><meta charset=\"utf-8\"><meta \
     http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; \
     style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">\
-    <meta name=\"referrer\" content=\"no-referrer\">";
+    <meta name=\"referrer\" content=\"no-referrer\">\
+    <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">";
 
 /// Elements that are written out. Others give way to what is inside them.
 const KEPT: &[&str] = &[
@@ -288,6 +291,17 @@ mod tests {
         assert!(!out.contains("steal"), "{out}");
         assert!(
             out.contains('y') && out.contains("go") && out.contains('z'),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn the_browser_is_told_to_look_nothing_up_ahead() {
+        let out = original("<a href=\"https://t.example\">x</a>", &[]);
+
+        let told = out.find("x-dns-prefetch-control\" content=\"off\"");
+        assert!(
+            told.is_some_and(|at| Some(at) < out.find("t.example")),
             "{out}"
         );
     }

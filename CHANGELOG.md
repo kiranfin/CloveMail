@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed after a security review: the log no longer takes lines of libraries, which could name a link
+  or a file of a mail. The original view in the browser is told not to look up linked hosts ahead,
+  and loading pictures refuses further kinds of addresses of the own network.
 - Clove Mail updates itself. At the start it asks GitHub for a newer version and offers it with its
   notes; the installer only runs if its signed checksum fits. A waiting mail is asked about first.
   "Einstellungen", "Updates" searches by hand and can switch the search at the start off. The
