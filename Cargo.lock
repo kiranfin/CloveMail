@@ -1224,6 +1224,7 @@ dependencies = [
  "mail-parser",
  "oauth2",
  "proptest",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "secrecy",

@@ -9,6 +9,7 @@ use clove_core::{
         decoded_pixels, encode_folder_name, preview, safe_file_name,
     },
     mail_html::{self, Block},
+    release::{Release, checksum_of},
     search::SearchQuery,
     shown_line, shown_text,
 };
@@ -195,5 +196,18 @@ proptest! {
 
         picture.splice(0..0, start.iter().copied());
         let _ = decoded_pixels(&picture);
+    }
+
+    #[test]
+    fn a_release_answer_and_its_checksums_can_be_anything(
+        tag in soup(&["v", "1", ".", "0", "-build.", "/", "..", "?", "#", " ", "99999999999999999999"]),
+        sums in soup(&["0a", "  ", " ", "\n", "x.exe", "ß", "+"]),
+    ) {
+        let json = serde_json::json!({ "tag_name": tag, "body": sums }).to_string();
+        if let Some(release) = Release::from_answer(json.as_bytes()) {
+            let address = release.page();
+            prop_assert!(!address.contains("..") && !address.contains(['?', '#', ' ']), "{}", address);
+        }
+        let _ = (Release::from_answer(sums.as_bytes()), checksum_of(&sums, "x.exe"));
     }
 }

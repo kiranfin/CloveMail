@@ -10,6 +10,7 @@ pub mod kinds;
 pub mod mail;
 pub mod mail_html;
 pub mod notify;
+pub mod release;
 pub mod rules;
 #[cfg(test)]
 mod scheme_contrast;
