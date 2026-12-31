@@ -1,4 +1,4 @@
-//! The rules page from the window: opening it, its dialogs, and a rule made from a mail.
+//! The rules of an address in the window: opening their modal, its dialogs, and a rule made from a mail.
 
 use clove_core::{
     mail::{AccountId, MessageKey},
@@ -13,7 +13,7 @@ use crate::{
     views::rules::{CopyDialog, CopyDone, EditorDone, RuleAsked, RuleEditor, RulesPage, Start},
 };
 
-/// The page of rules and what is open above it.
+/// The modal of rules and what is open above it.
 #[derive(Default)]
 pub(super) struct Rules {
     pub(super) page: Option<(Entity<RulesPage>, Subscription)>,
@@ -56,6 +56,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.asked() {
+            return;
+        }
         if let Some(account) = self.rules_address(cx) {
             self.show_rules(account, window, cx);
         }
@@ -79,28 +82,47 @@ impl Shell {
                 &page,
                 window,
                 |this, _, asked: &RuleAsked, window, cx| match asked {
-                    RuleAsked::New => this.edit_rule(Start::New, window, cx),
-                    RuleAsked::Edit(rule) => this.edit_rule(Start::Edit(rule.clone()), window, cx),
+                    RuleAsked::New => this.edit_shown_rule(Start::New, window, cx),
+                    RuleAsked::Edit(rule) => {
+                        this.edit_shown_rule(Start::Edit(rule.clone()), window, cx);
+                    }
                     RuleAsked::Copy => this.copy_rules(window, cx),
+                    RuleAsked::Close => {
+                        this.close_rules();
+                        this.give_back(window, cx);
+                        cx.notify();
+                    }
                 },
             );
+        page.update(cx, |page, cx| page.take_keys(window, cx));
         self.rules.page = Some((page, asked));
-        self.page = Page::Rules;
-        self.writing.leave();
-        self.focus.focus(window, cx);
         cx.notify();
     }
 
-    fn edit_rule(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((page, _)) = &self.rules.page else {
-            return;
-        };
-        let account = page.read(cx).account();
+    pub(super) fn close_rules(&mut self) {
+        self.rules = Rules::default();
+    }
+
+    /// Opens the editor for the address whose rules are shown.
+    fn edit_shown_rule(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((page, _)) = &self.rules.page {
+            let account = page.read(cx).account();
+            self.edit_rule(account, start, window, cx);
+        }
+    }
+
+    fn edit_rule(
+        &mut self,
+        account: AccountId,
+        start: Start,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (database, servers) = (self.database.clone(), self.book.servers());
         let editor = cx.new(|cx| RuleEditor::new(database, servers, account, start, window, cx));
         let done = cx.subscribe_in(&editor, window, |this, _, done: &EditorDone, window, cx| {
             this.rules.editor = None;
-            this.focus.focus(window, cx);
+            this.give_back(window, cx);
             if done.changed {
                 this.rules_changed(cx);
             }
@@ -129,7 +151,7 @@ impl Shell {
         let dialog = cx.new(|cx| CopyDialog::new(database, from, others, window, cx));
         let done = cx.subscribe_in(&dialog, window, |this, _, done: &CopyDone, window, cx| {
             this.rules.copy = None;
-            this.focus.focus(window, cx);
+            this.give_back(window, cx);
             if done.copied {
                 this.tell(strings::COPIED, cx);
             }
@@ -139,7 +161,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens a new rule that fits mails like this one, on the rules page of its address.
+    /// Opens a new rule that fits mails like this one, above the list it was picked in.
     pub(crate) fn rule_from_mail(
         &mut self,
         key: MessageKey,
@@ -156,8 +178,7 @@ impl Shell {
                 return;
             }
         };
-        self.show_rules(mail.account, window, cx);
         let start = like(mail.envelope.list, mail.envelope.from.address());
-        self.edit_rule(Start::FromMail(start), window, cx);
+        self.edit_rule(mail.account, Start::FromMail(start), window, cx);
     }
 }

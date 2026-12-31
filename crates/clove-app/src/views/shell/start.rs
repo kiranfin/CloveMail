@@ -63,8 +63,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.page = Page::Inbox;
-        self.writing.leave();
+        self.go_to(Page::Inbox);
         self.inbox.update(cx, |inbox, cx| {
             inbox.reveal(key, cx);
             inbox.take_keys(window, cx);
@@ -73,8 +72,7 @@ impl Shell {
     }
 
     pub(in crate::views) fn show_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.page = Page::Start;
-        self.writing.leave();
+        self.go_to(Page::Start);
         self.start.update(cx, |start, cx| {
             start.refresh(cx);
             start.take_keys(window, cx);

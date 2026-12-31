@@ -15,7 +15,9 @@ use clove_core::mail::{
     Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider,
     SendSettings, SignIn, Tls, preset_for,
 };
-use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window};
+use gpui_kit::{
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
+};
 
 use crate::{
     accounts::{BookError, NewSecret},
@@ -312,5 +314,11 @@ impl AccountDialog {
         self.own_server = true;
         self.running = None;
         cx.notify();
+    }
+}
+
+impl Focusable for AccountDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

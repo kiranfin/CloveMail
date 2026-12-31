@@ -137,6 +137,7 @@ fn the_filter_learns_from_what_is_there_and_forgets_after_asking(cx: &mut TestAp
     app.click("spam-forget");
 
     assert_eq!(learned(&world), Tally::default());
+    app.press("escape");
     app.click("nav-start");
     assert!(!app.shows("spam-learned"));
 }

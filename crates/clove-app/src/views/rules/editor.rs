@@ -8,7 +8,7 @@ use clove_core::{
     rules::{Compare, Matching, Rule, RuleDefinition, RuleId},
 };
 use clove_store::{Folder, MailStore};
-use gpui_kit::{AppContext as _, Context, EventEmitter, FocusHandle, Window};
+use gpui_kit::{App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, Window};
 
 use super::{
     editor_rows::{ConditionRow, DeedRow},
@@ -283,5 +283,11 @@ impl RuleEditor {
                 cx.notify();
             }
         }
+    }
+}
+
+impl Focusable for RuleEditor {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

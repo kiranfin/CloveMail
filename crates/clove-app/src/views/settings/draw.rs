@@ -1,13 +1,13 @@
-//! The frame of the page: the sections at the left, and the picked one with its heading.
+//! The frame of the settings: the sections at the left, and the picked one with its heading.
 
 use gpui_kit::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
 
-use super::{Section, SettingsPage};
+use super::{Section, SettingsAsk, SettingsPage};
 use crate::{
-    components::{NavEntry, OpenMenu, Scrolled, icon, said},
+    components::{Modal, NavEntry, OpenMenu, Scrolled, icon, said},
     strings::{self, Text},
     theme,
 };
@@ -94,16 +94,9 @@ impl SettingsPage {
             .flex_col()
             .gap(px(2.))
             .px(px(10.))
-            .pt(px(18.))
+            .pt(px(12.))
             .border_r_1()
             .border_color(c.line)
-            .child(
-                said(strings::SETTINGS.get())
-                    .px(px(10.))
-                    .pb(px(12.))
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
             .children(entries)
             .into_any_element()
     }
@@ -153,20 +146,22 @@ impl Render for SettingsPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sections = self.sections(cx);
         let picked = self.picked(cx);
-        let theme = theme::current(cx);
-        div()
+        let page = div()
             .id("settings-page")
             .test_support()
-            .track_focus(&self.focus)
             .flex_1()
             .min_w_0()
             .min_h_0()
             .flex()
-            .overflow_hidden()
-            .rounded(px(theme.radii.panel))
-            .bg(theme.colors.panel)
             .child(sections)
             .child(picked)
-            .children(self.menu.as_ref().map(OpenMenu::element))
+            .children(self.menu.as_ref().map(OpenMenu::element));
+        let asks = cx.entity().downgrade();
+        let close = move |_: &mut Window, cx: &mut App| {
+            // The window is closing if the page is gone.
+            let _ = asks.update(cx, |_, cx| cx.emit(SettingsAsk::Close));
+        };
+        let modal = Modal::new(strings::SETTINGS, &self.focus, close).child(page);
+        div().absolute().inset_0().child(modal)
     }
 }

@@ -49,10 +49,7 @@ impl Shell {
 
     fn answered(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.writing.asking = None;
-        match self.writing.front {
-            Some(front) => self.show_tab(front, window, cx),
-            None => self.focus.focus(window, cx),
-        }
+        self.give_back(window, cx);
         cx.notify();
     }
 

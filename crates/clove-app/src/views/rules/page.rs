@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use super::lines::entry;
 use crate::{
-    components::{ActionButton, ButtonKind, Scrolled, said, state_screen},
+    components::{ActionButton, ButtonKind, Modal, Scrolled, said, state_screen},
     strings, theme,
 };
 use clove_core::{
@@ -13,9 +13,9 @@ use clove_core::{
 };
 use clove_store::{Folder, Logged, MailStore};
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, EventEmitter, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window,
-    base::TestSupportExt as _, div, px,
+    AnyElement, App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
+    Window, base::TestSupportExt as _, div, px,
 };
 
 /// How many entries of the log are listed.
@@ -26,6 +26,7 @@ pub(crate) enum RuleAsked {
     New,
     Edit(Rule),
     Copy,
+    Close,
 }
 
 impl EventEmitter<RuleAsked> for RulesPage {}
@@ -50,6 +51,7 @@ pub(crate) struct RulesPage {
     state: State,
     /// Counts the reads, so that a late one is dropped.
     turn: u64,
+    focus: FocusHandle,
     trouble: Option<strings::Text>,
 }
 
@@ -75,10 +77,16 @@ impl RulesPage {
             others,
             state: State::Loading,
             turn: 0,
+            focus: cx.focus_handle(),
             trouble: None,
         };
         page.reload(cx);
         page
+    }
+
+    /// Puts the keyboard at the start of the modal.
+    pub(crate) fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.focus(window, cx);
     }
 
     pub(crate) fn account(&self) -> AccountId {
@@ -142,11 +150,6 @@ impl RulesPage {
             .items_center()
             .gap(px(8.))
             .px(px(18.))
-            .child(
-                said(strings::RULES.get())
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
             .child(said(name).flex_1().min_w_0().truncate().text_color(muted))
             .children(copy)
             .child(new)
@@ -233,19 +236,31 @@ impl Render for RulesPage {
             said(text.get()).px(px(18.)).text_color(bad)
         });
         let heading = self.heading(cx);
-        let theme = theme::current(cx);
-        div()
+        let page = div()
             .id("rules-page")
             .test_support()
-            .size_full()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
             .flex()
             .flex_col()
             .gap(px(8.))
             .py(px(12.))
-            .rounded(px(theme.radii.panel))
-            .bg(theme.colors.panel)
             .child(heading)
             .children(trouble)
-            .child(content)
+            .child(content);
+        let asks = cx.entity().downgrade();
+        let close = move |_: &mut Window, cx: &mut App| {
+            // The window is closing if the page is gone.
+            let _ = asks.update(cx, |_, cx| cx.emit(RuleAsked::Close));
+        };
+        let modal = Modal::new(strings::RULES, &self.focus, close).child(page);
+        div().absolute().inset_0().child(modal)
+    }
+}
+
+impl Focusable for RulesPage {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

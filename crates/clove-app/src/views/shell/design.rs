@@ -22,8 +22,7 @@ impl Shell {
             }
         });
         self.design = Some((page, asked));
-        self.page = Page::Design;
-        self.writing.leave();
+        self.go_to(Page::Design);
         cx.notify();
     }
 }

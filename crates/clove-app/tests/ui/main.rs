@@ -19,6 +19,7 @@ mod later;
 mod look;
 mod mail;
 mod microsoft;
+mod modals;
 mod moving;
 mod notifications;
 mod reader;

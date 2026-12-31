@@ -30,8 +30,7 @@ impl Shell {
         let narrowed = match self.page {
             Page::Inbox => *self.inbox.read(cx).place() != Place::All,
             Page::Drafts => self.drafts_of.is_some(),
-            Page::Start | Page::Outbox | Page::Later | Page::Design | Page::Settings => false,
-            Page::Rules => true,
+            Page::Start | Page::Outbox | Page::Later | Page::Design => false,
         };
         (!narrowed && !self.composing()).then_some(self.page)
     }

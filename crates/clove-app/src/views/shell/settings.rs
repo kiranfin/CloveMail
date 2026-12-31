@@ -1,19 +1,40 @@
-//! Opening the page of settings, keeping it up to date and doing what it asks for.
+//! Opening the settings, keeping it up to date and doing what it asks for.
 
-use gpui_kit::{AppContext as _, Context, Entity, Window};
+use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 
-use super::{Page, Shell};
+use super::{Shell, ShowSettings};
 use crate::views::settings::{Section, SettingsAsk, SettingsPage};
 
+/// The modal of settings.
+#[derive(Default)]
+pub(super) struct Options {
+    /// Kept after closing, so that they open where they were left.
+    pub(super) view: Option<(Entity<SettingsPage>, Subscription)>,
+    pub(super) open: bool,
+}
+
 impl Shell {
-    /// Shows the page: at `section`, else where it was left.
+    pub(super) fn show_settings_by_key(
+        &mut self,
+        _: &ShowSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.asked() {
+            self.open_settings(None, window, cx);
+        }
+    }
+
+    /// Shows the settings: at `section`, else where it was left.
     pub(super) fn open_settings(
         &mut self,
         section: Option<Section>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let page = match &self.options {
+        // The rules lie above the settings.
+        self.close_rules();
+        let page = match &self.options.view {
             Some((page, _)) => page.clone(),
             None => self.make_settings(window, cx),
         };
@@ -22,8 +43,7 @@ impl Shell {
             page.show(section, cx);
             page.take_keys(window, cx);
         });
-        self.page = Page::Settings;
-        self.writing.leave();
+        self.options.open = true;
         cx.notify();
     }
 
@@ -37,7 +57,7 @@ impl Shell {
         let asked = cx.subscribe_in(&page, window, |this, _, ask, window, cx| {
             this.on_settings(ask, window, cx);
         });
-        self.options = Some((page.clone(), asked));
+        self.options.view = Some((page.clone(), asked));
         page
     }
 
@@ -52,12 +72,17 @@ impl Shell {
             SettingsAsk::Glance => self.toggle_glance(cx),
             SettingsAsk::Notify(ref chosen) => self.set_notifications(chosen.clone(), cx),
             SettingsAsk::SpamChanged => self.inform_inbox(cx),
+            SettingsAsk::Close => {
+                self.options.open = false;
+                self.give_back(window, cx);
+                cx.notify();
+            }
         }
     }
 
     /// Hands the page the settings and addresses as they are now.
     pub(super) fn inform_settings(&self, cx: &mut Context<Self>) {
-        if let Some((page, _)) = &self.options {
+        if let Some((page, _)) = &self.options.view {
             page.update(cx, |page, cx| page.follow(&self.settings, &self.book, cx));
         }
     }

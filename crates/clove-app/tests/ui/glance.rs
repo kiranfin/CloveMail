@@ -279,6 +279,7 @@ fn the_switch_takes_the_sentences_from_both_places_and_brings_them_back(cx: &mut
     app.click("settings-glance");
 
     assert_eq!(world.saved_settings().glance, Glance::Hidden);
+    app.press("escape");
     app.click("nav-start");
     assert!(app.label("task-opening").starts_with("Seit vielen Jahren"));
     app.click("task-read");
@@ -286,6 +287,7 @@ fn the_switch_takes_the_sentences_from_both_places_and_brings_them_back(cx: &mut
 
     app.press("ctrl-,");
     app.click("settings-glance");
+    app.press("escape");
     app.click("nav-start");
     assert_eq!(app.label("task-opening"), format!("„{DUE}“"));
 }

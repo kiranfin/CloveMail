@@ -19,7 +19,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.page != Page::Inbox || self.composing() {
+        if self.page != Page::Inbox || self.composing() || self.covered() {
             return;
         }
         let keys = self.inbox.read(cx).picked_keys();

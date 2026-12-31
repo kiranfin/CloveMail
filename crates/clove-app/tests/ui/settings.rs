@@ -45,7 +45,7 @@ fn an_address_is_edited_and_its_rules_are_opened_from_here(cx: &mut TestAppConte
 
     app.click("section-rules");
     app.click(("settings-rules", 1_u64));
-    assert!(!app.shows("settings-page"));
+    assert!(app.shows("rules-page"));
 }
 
 #[gpui_kit::test]

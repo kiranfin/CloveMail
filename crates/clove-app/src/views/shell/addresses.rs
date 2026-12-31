@@ -100,8 +100,8 @@ impl Shell {
             Ok(()) => {
                 self.dialog = None;
                 self.inform_inbox(cx);
-                self.focus.focus(window, cx);
                 self.follow_accounts(window, cx);
+                self.give_back(window, cx);
             }
             Err(error) => dialog.update(cx, |dialog, cx| dialog.fail(error, cx)),
         }

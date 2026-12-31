@@ -1,4 +1,4 @@
-//! The page of settings: the sections at the left, the picked one beside them. The window
+//! The settings: a modal with the sections at the left, the picked one beside them. The window
 //! keeps the settings and does what the page asks for.
 
 mod draw;
@@ -15,7 +15,10 @@ use clove_core::{
     mail::{Account, AccountId},
     notify::Notifications,
 };
-use gpui_kit::{AppContext as _, Context, Entity, EventEmitter, FocusHandle, Subscription, Window};
+use gpui_kit::{
+    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription,
+    Window,
+};
 use spam::{SpamChanged, SpamSettings};
 
 use crate::{
@@ -47,6 +50,7 @@ pub(crate) enum SettingsAsk {
     Notify(Notifications),
     /// Marks or mails may look different now.
     SpamChanged,
+    Close,
 }
 
 /// The page, as long as it was opened once.
@@ -119,6 +123,7 @@ impl SettingsPage {
     pub(crate) fn show(&mut self, section: Section, cx: &mut Context<Self>) {
         self.section = section;
         self.not_saved = false;
+        self.menu = None;
         match section {
             Section::Rules => self.spam.update(cx, SpamSettings::look_again),
             Section::Start => self.read_senders(),
@@ -138,5 +143,11 @@ impl SettingsPage {
 
     pub(crate) fn section(&self) -> Section {
         self.section
+    }
+}
+
+impl Focusable for SettingsPage {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

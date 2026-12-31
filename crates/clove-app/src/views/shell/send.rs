@@ -23,13 +23,13 @@ use crate::{
 pub(super) struct SendAnyway {
     composer: Entity<Composer>,
     about: Vec<Question>,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
 }
 
 impl Shell {
     /// Sends the mail on screen, after at most one question.
     pub(super) fn send_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() {
+        if self.busy() || self.covered() {
             return;
         }
         let Some(composer) = self.writing.composer().cloned() else {

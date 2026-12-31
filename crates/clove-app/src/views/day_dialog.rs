@@ -5,8 +5,8 @@ use clove_core::{
     snooze::{month_days, on_day},
 };
 use gpui_kit::{
-    App, Context, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div,
+    App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div,
 };
 use jiff::{ToSpan as _, ZonedDateTime, civil::Date};
 
@@ -149,5 +149,11 @@ impl Render for DayDialog {
         .child(grid)
         .child(said(strings::PICK_DATE_NOTE.get()).text_color(muted))
         .buttons([remind, cancel])
+    }
+}
+
+impl Focusable for DayDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

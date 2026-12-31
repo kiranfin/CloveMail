@@ -7,10 +7,10 @@ use clove_core::mail::{
 };
 use clove_store::Folder;
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, ScrollStrategy, SharedString, Styled as _,
-    Subscription, UniformListScrollHandle, Window, base::TestSupportExt as _, div, px,
-    uniform_list,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, ScrollStrategy,
+    SharedString, Styled as _, Subscription, UniformListScrollHandle, Window,
+    base::TestSupportExt as _, div, px, uniform_list,
 };
 
 use crate::{
@@ -214,7 +214,7 @@ impl Render for MovePicker {
             count => format!("{count} {}", strings::MOVE_MANY),
         };
         let close = cx.entity().downgrade();
-        let cancel = move |_: &mut Window, cx: &mut gpui_kit::App| {
+        let cancel = move |_: &mut Window, cx: &mut App| {
             // The window is closing if the picker is gone.
             let _ = close.update(cx, |_, cx| cx.emit(Picked(None)));
         };
@@ -230,5 +230,11 @@ impl Render for MovePicker {
             .child(self.list(cx))
             .child(hint);
         div().absolute().inset_0().child(dialog)
+    }
+}
+
+impl Focusable for MovePicker {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

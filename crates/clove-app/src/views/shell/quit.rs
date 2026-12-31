@@ -69,10 +69,7 @@ impl Shell {
 
     fn stay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quit = None;
-        match self.writing.front {
-            Some(front) => self.show_tab(front, window, cx),
-            None => self.focus.focus(window, cx),
-        }
+        self.give_back(window, cx);
         cx.notify();
     }
 
@@ -127,8 +124,7 @@ impl Shell {
         let any = !moving.is_empty();
         if broken {
             self.stay(window, cx);
-            self.page = super::Page::Outbox;
-            self.writing.leave();
+            self.go_to(super::Page::Outbox);
         } else if !any && self.outbox.mails.is_some() {
             self.close_window(window, cx);
         }

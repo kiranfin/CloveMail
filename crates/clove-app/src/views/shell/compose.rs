@@ -106,6 +106,7 @@ impl Shell {
             .iter()
             .position(|tab| tab.composer.read(cx).id() == Some(id));
         if let Some(index) = open {
+            self.close_modals();
             self.show_tab(index, window, cx);
             return;
         }
@@ -142,6 +143,7 @@ impl Shell {
             ComposerEvent::Changed => this.reload_drafts(cx),
             ComposerEvent::Upload(id) => this.upload(*id, Some(composer), cx),
         });
+        self.close_modals();
         self.writing.tabs.push(Tab {
             composer,
             _heard: heard,
@@ -196,7 +198,11 @@ impl Shell {
 
     /// Ctrl+W.
     pub(super) fn close_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(front) = self.writing.front.filter(|_| !self.busy()) {
+        if let Some(front) = self
+            .writing
+            .front
+            .filter(|_| !self.busy() && !self.covered())
+        {
             self.close_tab(front, window, cx);
         }
     }

@@ -11,6 +11,10 @@ Polish before 1.0.0.
   Where it does not fit in full height, it is left out.
 - A dialog without buttons has no empty room below it.
 - The tools for mails stay on every page. Beside the list of mails they are grey.
+- Settings and rules open as a large window above the page instead of replacing it. `Escape` closes
+  what is on top, and the settings open where they were left.
+- "Regel aus Mail" opens only the editor, above the list of mails.
+- While settings or rules are open, keys no longer send, close or move what lies below them.
 
 ## 0.8.0
 

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clove_core::mail::{Account, AccountId};
 use clove_store::MailStore;
 use gpui_kit::{
-    Context, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Window, base::TestSupportExt as _, div, px,
+    App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
 
 use crate::{
@@ -72,7 +72,7 @@ impl CopyDialog {
 impl Render for CopyDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let close = cx.entity().downgrade();
-        let cancel = move |_: &mut Window, cx: &mut gpui_kit::App| {
+        let cancel = move |_: &mut Window, cx: &mut App| {
             // The window is closing if the dialog is gone.
             let _ = close.update(cx, |_, cx| cx.emit(CopyDone { copied: false }));
         };
@@ -112,5 +112,11 @@ impl Render for CopyDialog {
             dialog = dialog.child(line.text_color(bad));
         }
         div().absolute().inset_0().child(dialog.buttons([yes, no]))
+    }
+}
+
+impl Focusable for CopyDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }

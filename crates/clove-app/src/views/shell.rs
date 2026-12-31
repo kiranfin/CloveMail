@@ -11,6 +11,7 @@ mod folder_tasks;
 mod forward;
 mod later;
 mod menus;
+mod modals;
 mod moving;
 mod notifying;
 mod outgoing;
@@ -52,7 +53,6 @@ use super::{
     move_picker::MovePicker,
     outbox::outbox_page,
     reader::forget_opened,
-    settings::SettingsPage,
     start_page::StartPage,
 };
 use crate::{
@@ -110,9 +110,7 @@ pub(crate) enum Page {
     Later,
     Drafts,
     Outbox,
-    Rules,
     Design,
-    Settings,
 }
 
 /// The main window.
@@ -135,8 +133,7 @@ pub struct Shell {
     rules: rules::Rules,
     /// The page that changes the look, once it was opened.
     design: Option<(Entity<DesignPage>, Subscription)>,
-    /// The page of settings, once it was opened.
-    options: Option<(Entity<SettingsPage>, Subscription)>,
+    options: settings::Options,
     /// The calendar, while it is open.
     day_dialog: Option<(Entity<DayDialog>, Subscription)>,
     /// The search for a folder, while it is open.
@@ -174,8 +171,7 @@ impl Shell {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         // What had the keyboard may be gone, such as a closed menu; shortcuts must go on.
-        cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx))
-            .detach();
+        cx.on_focus_lost(window, Self::keep_keys).detach();
         let (settings, trouble) = preferences::read(&store);
         let news = services.servers.events();
         let database = services.database.clone();
@@ -211,7 +207,7 @@ impl Shell {
             picker: None,
             rules: rules::Rules::default(),
             design: None,
-            options: None,
+            options: settings::Options::default(),
             settings,
             notifier,
             system,
@@ -298,9 +294,8 @@ impl Shell {
 
     /// Shows the drafts of all addresses, or of one.
     pub(super) fn show_drafts(&mut self, only: Option<AccountId>, cx: &mut Context<Self>) {
-        self.page = Page::Drafts;
+        self.go_to(Page::Drafts);
         self.drafts_of = only;
-        self.writing.leave();
         self.reload_drafts(cx);
     }
 
@@ -311,8 +306,7 @@ impl Shell {
 
     /// Shows the list of the mails at `place`.
     pub(super) fn show_mails(&mut self, place: Place, cx: &mut Context<Self>) {
-        self.page = Page::Inbox;
-        self.writing.leave();
+        self.go_to(Page::Inbox);
         self.inbox.update(cx, |inbox, cx| inbox.show(place, cx));
         cx.notify();
     }
@@ -349,15 +343,7 @@ impl Shell {
                     cx,
                 )
             }
-            Page::Rules => match &self.rules.page {
-                Some((page, _)) => page.clone().into_any_element(),
-                None => div().into_any_element(),
-            },
             Page::Design => match &self.design {
-                Some((page, _)) => page.clone().into_any_element(),
-                None => div().into_any_element(),
-            },
-            Page::Settings => match &self.options {
                 Some((page, _)) => page.clone().into_any_element(),
                 None => div().into_any_element(),
             },
@@ -390,9 +376,7 @@ impl Shell {
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::move_picked))
             .on_action(cx.listener(Self::show_rules_of_shown))
-            .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
-                this.open_settings(None, window, cx);
-            }))
+            .on_action(cx.listener(Self::show_settings_by_key))
             .on_action(cx.listener(|this, _: &SearchMails, window, cx| {
                 this.open_search(window, cx);
             }))
@@ -458,6 +442,10 @@ impl Render for Shell {
             Some(_) => TOASTS_OVER_COMPOSER,
             None => TOASTS_LOW,
         };
+        let toasts = toasts(
+            [notice, note, moved, left, leaving].into_iter().flatten(),
+            above,
+        );
         let content = root
             .id("shell")
             .track_focus(&self.focus)
@@ -473,13 +461,10 @@ impl Render for Shell {
             .child(bar)
             .child(tools)
             .child(body)
-            .child(toasts(
-                [notice, note, moved, left, leaving].into_iter().flatten(),
-                above,
-            ))
-            .children(questions.into_iter().flatten())
             .children(self.address_menu.as_ref().map(OpenMenu::element))
-            .children(self.dialogs());
+            .children(self.dialogs())
+            .children(questions.into_iter().flatten())
+            .child(toasts);
         SmoothScroll::new(content)
     }
 }

@@ -141,7 +141,7 @@ impl Shell {
     }
 
     pub(crate) fn show_outbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.page = Page::Outbox;
+        self.go_to(Page::Outbox);
         self.writing.leave();
         self.look_at_outbox(window, cx);
     }

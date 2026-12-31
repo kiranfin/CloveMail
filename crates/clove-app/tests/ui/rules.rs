@@ -93,9 +93,10 @@ fn a_rule_from_a_mail_shows_what_fits_and_applies_to_it(cx: &mut TestAppContext)
             value: "post@example.org".to_owned(),
         }]
     );
-    assert!(app.shows(("logged", 0_usize)) && app.shows(("logged", 1_usize)));
-    assert!(!app.shows("rule-save"));
+    assert!(!app.shows("rule-save") && !app.shows("rules-page"));
     assert_eq!(*world.servers.pushed.lock().unwrap().last().unwrap(), 1);
+    app.press("ctrl-shift-e");
+    assert!(app.shows(("logged", 0_usize)) && app.shows(("logged", 1_usize)));
 }
 
 /// Presses and releases Enter: a button acts when the key is let go.

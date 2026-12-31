@@ -29,8 +29,7 @@ impl Shell {
     }
 
     pub(in crate::views) fn show_later(&mut self, cx: &mut Context<Self>) {
-        self.page = Page::Later;
-        self.writing.leave();
+        self.go_to(Page::Later);
         self.later.update(cx, Later::refresh);
         cx.notify();
     }

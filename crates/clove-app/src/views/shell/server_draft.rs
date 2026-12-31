@@ -20,7 +20,7 @@ use crate::{
 pub(super) struct Taking {
     listed: ListedDraft,
     found: ForeignDraft,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
 }
 
 impl Shell {
