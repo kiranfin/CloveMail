@@ -86,6 +86,11 @@ pub const DID_NOT_IMPORTANT: Text =
 pub const DID_STAR: Text = Text::new("mit Stern markiert", "marked with a star");
 /// In the log.
 pub const DID_TRASH: Text = Text::new("in den Papierkorb verschoben", "moved to the trash");
+/// In the log, before the days of a deadline.
+pub const DID_TRASH_BEFORE: Text = Text::new(
+    "in den Papierkorb verschoben, wird gelöscht nach ",
+    "moved to the trash, deleted after ",
+);
 /// In front of the number of a rule.
 pub const RULE_NUMBER: Text = Text::new("Regel", "Rule");
 /// The number of a rule that is gone.

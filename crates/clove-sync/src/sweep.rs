@@ -1,5 +1,6 @@
 //! The look through every folder that is not watched: the list of them, then the contents of
-//! those that changed. A trash whose time has come is emptied at the end.
+//! those that changed. At the end, a trash or a mail in it whose time has come is
+//! deleted for good.
 
 use std::{
     rc::Rc,
@@ -12,7 +13,7 @@ use tokio::time;
 
 use crate::{
     ConnectError, Proof, Session, SyncError, SyncState,
-    empty::empty_due,
+    empty::clear_due,
     pass::{RECENT, look},
     worker::Surroundings,
 };
@@ -43,7 +44,7 @@ async fn once(
     surroundings.report(account.id, SyncState::FoldersChanged);
     visit_all(&mut session, &mut store, account.id, now()).await?;
     // Told of also after a failure: part of it may have happened.
-    let emptied = empty_due(&mut session, &mut store, account.id, now()).await;
+    let emptied = clear_due(&mut session, &mut store, account.id, now()).await;
     surroundings.report(account.id, SyncState::FoldersChanged);
     emptied?;
     if let Err(error) = session.logout().await {
@@ -103,7 +104,7 @@ pub(crate) async fn sweep(
 ) -> Result<(), SyncError> {
     take_list(session, store, account).await?;
     visit_all(session, store, account, now).await?;
-    empty_due(session, store, account, now).await
+    clear_due(session, store, account, now).await
 }
 
 async fn visit_all(

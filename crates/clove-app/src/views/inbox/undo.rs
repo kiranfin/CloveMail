@@ -69,7 +69,7 @@ impl Inbox {
         };
         let said = match action {
             Action::Archive => format!("{what} {}", strings::WERE_ARCHIVED),
-            Action::Trash => format!("{what} {}", strings::WERE_TRASHED),
+            Action::Trash | Action::TrashFor(_) => format!("{what} {}", strings::WERE_TRASHED),
             Action::MoveTo(folder) => {
                 let account = undo.back.first().map(|(_, account, _)| *account)?;
                 let folders = self.folders(account).iter();

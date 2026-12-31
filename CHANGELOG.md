@@ -25,6 +25,8 @@ Polish before 1.0.0.
 - The settings have a section "Papierkorb": each address can empty its trash by itself, every one
   day to 52 weeks, off by default. It happens while Clove Mail runs, and switches itself off if
   another folder becomes the trash.
+- A rule can move mails to the trash and delete them for good after 1 to 365 days there. A mail
+  that is taken out of the trash before then stays.
 
 ## 0.8.0
 

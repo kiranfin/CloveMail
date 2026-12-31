@@ -9,6 +9,7 @@ use rusqlite::{Connection, Row, params};
 use crate::{
     Applied, MailStore, Result, StoreError,
     actions::perform,
+    deadlines,
     rows::{action_number, action_of, role_number, unreadable},
 };
 
@@ -96,14 +97,21 @@ pub(crate) fn log(
         Action::MoveTo(folder) => Some(folder.0),
         _ => None,
     };
+    let days = match action {
+        Action::TrashFor(days) => Some(days),
+        _ => None,
+    };
     db.execute(
         "INSERT INTO rule_log
-             (account, rule, message, message_id, received, action, target, at)
-         SELECT folders.account, ?2, messages.id, message_id, received, ?3, ?4, ?5
+             (account, rule, message, message_id, received, action, target, at, days)
+         SELECT folders.account, ?2, messages.id, message_id, received, ?3, ?4, ?5, ?6
          FROM messages JOIN folders ON folders.id = messages.folder
          WHERE messages.id = ?1",
-        params![key.0, rule.0, action_number(action), target, at],
+        params![key.0, rule.0, action_number(action), target, at, days],
     )?;
+    if let Some(days) = days {
+        deadlines::set(db, key, days, at)?;
+    }
     Ok(())
 }
 
@@ -216,12 +224,15 @@ impl MailStore {
     /// If the database fails.
     pub fn rule_log(&self, account: AccountId) -> Result<Vec<Logged>> {
         let mut query = self.db.prepare(
-            "SELECT rule, message, action, target, at FROM rule_log WHERE account = ?1
+            "SELECT rule, message, action, target, at, days FROM rule_log WHERE account = ?1
              ORDER BY at DESC, id DESC",
         )?;
         let found = query.query_map([account.0], |row| {
             let target = row.get::<_, Option<i64>>(3)?.map(FolderId);
-            let action = action_of(row.get(2)?).or(target.map(Action::MoveTo));
+            let kept = row.get::<_, Option<u16>>(5)?.map(Action::TrashFor);
+            let action = action_of(row.get(2)?)
+                .or(target.map(Action::MoveTo))
+                .or(kept);
             Ok(Logged {
                 rule: RuleId(row.get(0)?),
                 message: MessageKey(row.get(1)?),

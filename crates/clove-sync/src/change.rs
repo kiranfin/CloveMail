@@ -1,6 +1,7 @@
 //! The IMAP commands for folders and for changing something on the server. Nothing is ever
 //! expunged but the original of a mail that was just copied elsewhere, the copy of a draft
-//! that was replaced or sent, and what a trash holds when it is emptied.
+//! that was replaced or sent, what a trash holds when it is emptied, and a mail in the trash
+//! whose deadline from a rule has passed.
 
 use std::time::Duration;
 

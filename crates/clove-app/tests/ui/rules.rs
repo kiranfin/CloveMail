@@ -220,7 +220,7 @@ fn a_rule_can_say_that_mails_are_important(cx: &mut TestAppContext) {
     app.click("rule-from-mail");
 
     app.click(("deed-kind", 2_u64));
-    for _ in 0..4 {
+    for _ in 0..5 {
         app.press("down");
     }
     app.press("enter");
@@ -229,4 +229,39 @@ fn a_rule_can_say_that_mails_are_important(cx: &mut TestAppContext) {
     let store = world.mail_store();
     let rules = store.rules(AccountId(1)).unwrap();
     assert_eq!(rules[0].definition.deeds, [Deed::Important]);
+}
+
+#[gpui_kit::test]
+fn a_rule_with_a_deadline_is_written_applied_and_logged(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, [_, newest], _) = setup(&world, cx);
+    let store = world.mail_store();
+    let there = [
+        listed("INBOX", Some(FolderRole::Inbox)),
+        listed("Papierkorb", Some(FolderRole::Trash)),
+    ];
+    world
+        .mail_store()
+        .set_folders(AccountId(1), &there)
+        .unwrap();
+    world.servers.tell(1, SyncState::FoldersChanged);
+    app.settle();
+    pick(&mut app, newest);
+    app.click("rule-from-mail");
+
+    app.click(("deed-kind", 2_u64));
+    for _ in 0..4 {
+        app.press("down");
+    }
+    app.press("enter");
+
+    assert!(app.shows(("deed-days", 2_u64)) && app.shows(("deed-note", 2_u64)));
+    assert!(app.shows("preview-deletes"));
+    app.click("rule-apply");
+    let rules = store.rules(AccountId(1)).unwrap();
+    assert_eq!(rules[0].definition.deeds, [Deed::TrashFor(30)]);
+    let trash = store.trash(AccountId(1)).unwrap().unwrap();
+    assert_eq!(in_folder(&store, trash), 2);
+    app.press("ctrl-shift-e");
+    assert!(app.shows(("logged", 0_usize)) && app.shows(("logged", 1_usize)));
 }

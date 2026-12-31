@@ -102,7 +102,10 @@ pub enum Matching {
     Any,
 }
 
-/// What a rule does with a mail. Nothing deletes for good.
+/// The longest a rule can keep a mail in the trash before it is deleted, in days.
+pub const MOST_KEEP_DAYS: u16 = 365;
+
+/// What a rule does with a mail. Only [`Deed::TrashFor`] ever deletes one for good.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Deed {
     /// Move it to a folder of the address.
@@ -113,6 +116,9 @@ pub enum Deed {
     Star,
     /// Move it to the trash.
     Trash,
+    /// Move it to the trash and delete it for good after so many days there, from 1 to
+    /// [`MOST_KEEP_DAYS`].
+    TrashFor(u16),
     /// Count it as important.
     Important,
     /// Count it as not important.

@@ -33,6 +33,15 @@ pub(super) struct Preview {
 }
 
 impl Preview {
+    /// After how many days applying would have the mails deleted for good, if it would.
+    pub(super) fn deletes_after(&self) -> Option<u16> {
+        let mut actions = self.fits.iter().flat_map(|(_, actions)| actions);
+        actions.find_map(|action| match *action {
+            Action::TrashFor(days) => Some(days),
+            _ => None,
+        })
+    }
+
     /// How many mails applying would change.
     pub(super) fn changes(&self) -> usize {
         self.fits.iter().filter(|(_, a)| !a.is_empty()).count()

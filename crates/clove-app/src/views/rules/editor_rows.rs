@@ -36,6 +36,8 @@ pub(super) struct DeedRow {
     pub(super) folder: Option<FolderId>,
     pub(super) what_choice: Choice<Do>,
     pub(super) folder_choice: Choice<Option<FolderId>>,
+    pub(super) days: Entity<FieldState>,
+    _typed: Subscription,
 }
 
 /// The folders a rule can move to.
@@ -82,6 +84,23 @@ fn compare_choice(
     Choice::new(&compares, &chosen, pick, window, cx).full_width()
 }
 
+/// A field of a line that has the rule tried again as it is typed in.
+fn line_field(
+    name: strings::Text,
+    value: String,
+    window: &mut Window,
+    cx: &mut Context<RuleEditor>,
+) -> (Entity<FieldState>, Subscription) {
+    let field = field_state(name, false, window, cx);
+    field.update(cx, |field, cx| field.set_value(value, window, cx));
+    let typed = cx.subscribe(&field, |this: &mut RuleEditor, _, event, cx| {
+        if matches!(event, FieldEvent::Change) {
+            this.changed(cx);
+        }
+    });
+    (field, typed)
+}
+
 impl RuleEditor {
     pub(super) fn add_condition(
         &mut self,
@@ -93,13 +112,7 @@ impl RuleEditor {
         let id = self.next;
         let kind_choice = kind_choice(id, line.kind, window, cx);
         let compare_choice = compare_choice(id, line.compare, window, cx);
-        let value = field_state(strings::VALUE, false, window, cx);
-        value.update(cx, |field, cx| field.set_value(line.value, window, cx));
-        let typed = cx.subscribe(&value, |this: &mut Self, _, event, cx| {
-            if matches!(event, FieldEvent::Change) {
-                this.changed(cx);
-            }
-        });
+        let (value, typed) = line_field(strings::VALUE, line.value, window, cx);
         self.conditions.push(ConditionRow {
             id,
             kind: line.kind,
@@ -146,12 +159,15 @@ impl RuleEditor {
             cx,
         )
         .full_width();
+        let (days, typed) = line_field(strings::KEEP_DAYS_NAME, line.days, window, cx);
         self.deeds.push(DeedRow {
             id,
             what: line.what,
             folder,
             what_choice,
             folder_choice,
+            days,
+            _typed: typed,
         });
     }
 }

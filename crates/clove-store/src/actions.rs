@@ -4,7 +4,7 @@ use clove_core::mail::{Action, FolderId, MessageKey};
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 use crate::{
-    MailStore, Result, moves,
+    MailStore, Result, deadlines, moves,
     rows::{action_number, action_of, unreadable},
     rules,
 };
@@ -115,6 +115,8 @@ pub(crate) fn perform(db: &Connection, key: MessageKey, action: Action) -> Resul
             )?;
             Applied::Marked
         }
+        // The deadline is kept apart, the move itself is like any other to the trash.
+        Action::TrashFor(_) => moves::move_mail(db, key, at, Action::Trash)?,
         _ => moves::move_mail(db, key, at, action)?,
     })
 }
@@ -129,9 +131,14 @@ impl MailStore {
     /// If the database fails.
     pub fn apply(&mut self, key: MessageKey, action: Action) -> Result<Applied> {
         let change = self.db.transaction()?;
+        // A mail the user moves loses the deadline a rule gave it. Read while it is here.
+        let deadline = deadlines::of(&change, key)?;
         let applied = perform(&change, key, action)?;
         if action.moves() {
             rules::done(&change, key)?;
+        }
+        if matches!(applied, Applied::Moved { .. } | Applied::Gone) {
+            deadlines::forget(&change, deadline)?;
         }
         change.commit()?;
         Ok(applied)

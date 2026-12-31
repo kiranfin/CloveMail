@@ -99,6 +99,8 @@ pub(crate) const fn action_number(action: Action) -> u8 {
         Action::Star => 5,
         Action::SetImportant(true) => 6,
         Action::SetImportant(false) => 7,
+        // Only in the log of the rules, with the days beside it.
+        Action::TrashFor(_) => 8,
     }
 }
 

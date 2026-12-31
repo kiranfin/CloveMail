@@ -103,6 +103,7 @@ pub fn evaluate(rules: &[Rule], facts: &Facts<'_>, folders: &[FolderId]) -> Vec<
             let action = match *deed {
                 Deed::MoveTo(folder) => Action::MoveTo(folder),
                 Deed::Trash => Action::Trash,
+                Deed::TrashFor(days) => Action::TrashFor(days),
                 Deed::MarkRead => Action::SetSeen(true),
                 Deed::Star => Action::Star,
                 Deed::Important => Action::SetImportant(true),

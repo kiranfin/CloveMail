@@ -81,6 +81,16 @@ pub(super) fn folder_name(rule: &RuleDefinition, to: FolderId, folders: &[Folder
     }
 }
 
+/// "1 Tag" or "30 Tagen", as it stands behind "nach".
+pub(super) fn day_count(days: u16) -> String {
+    let unit = if days == 1 {
+        strings::ONE_DAY
+    } else {
+        strings::MANY_DAYS
+    };
+    format!("{days}{unit}")
+}
+
 fn deed(rule: &RuleDefinition, one: Deed, folders: &[Folder]) -> Vec<Run> {
     let done = |text: strings::Text| vec![strong(text.get())];
     match one {
@@ -92,6 +102,11 @@ fn deed(rule: &RuleDefinition, one: Deed, folders: &[Folder]) -> Vec<Run> {
         Deed::MarkRead => done(strings::DO_READ),
         Deed::Star => done(strings::DO_STAR),
         Deed::Trash => done(strings::DO_TRASH),
+        Deed::TrashFor(days) => vec![strong(format!(
+            "{}{}",
+            strings::DO_TRASH_AFTER,
+            day_count(days)
+        ))],
         Deed::Important => done(strings::DO_IMPORTANT),
         Deed::NotImportant => done(strings::DO_NOT_IMPORTANT),
         Deed::Stop => done(strings::DO_STOP),

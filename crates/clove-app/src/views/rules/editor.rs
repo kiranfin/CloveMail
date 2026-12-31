@@ -74,10 +74,7 @@ fn first_lines(
     definition: Option<&RuleDefinition>,
     from_mail: bool,
 ) -> (Vec<ConditionLine>, Vec<DeedLine>) {
-    let unmoved = DeedLine {
-        what: Do::Move,
-        folder: None,
-    };
+    let unmoved = DeedLine::new(Do::Move);
     let Some(definition) = definition else {
         let condition = ConditionLine {
             kind: Kind::Sender,
@@ -179,6 +176,7 @@ impl RuleEditor {
             .map(|row| DeedLine {
                 what: row.what,
                 folder: row.folder,
+                days: row.days.read(cx).value().to_string(),
             })
             .collect();
         let none = RuleDefinition::default();

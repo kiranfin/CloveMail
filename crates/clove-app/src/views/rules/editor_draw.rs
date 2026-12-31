@@ -75,6 +75,27 @@ fn deed_row(row: &DeedRow, cx: &mut Context<RuleEditor>) -> AnyElement {
     let what = row
         .what_choice
         .element(number("deed-kind", id), strings::DEED);
+    let line = div().flex().items_center().gap(px(8.));
+    // The words of a deadline need the room the folder would take.
+    if row.what == Do::TrashAfter {
+        let line = line
+            .child(div().flex_1().min_w_0().child(what))
+            .child(days_field(row, cx))
+            .child(remove);
+        let muted = theme::current(cx).colors.muted;
+        let note = said(strings::DEADLINE_NOTE.get())
+            .id(number("deed-note", id))
+            .test_support()
+            .text_size(px(12.))
+            .text_color(muted);
+        return div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(line)
+            .child(note)
+            .into_any_element();
+    }
     let folder = div().flex_1().min_w_0();
     let folder = if row.what == Do::Move {
         let choice = row
@@ -84,13 +105,29 @@ fn deed_row(row: &DeedRow, cx: &mut Context<RuleEditor>) -> AnyElement {
     } else {
         folder
     };
-    div()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .child(div().w(px(200.)).flex_shrink_0().child(what))
+    line.child(div().w(px(200.)).flex_shrink_0().child(what))
         .child(folder)
         .child(remove)
+        .into_any_element()
+}
+
+fn days_field(row: &DeedRow, cx: &Context<RuleEditor>) -> AnyElement {
+    let unit = if row.days.read(cx).value().trim() == "1" {
+        strings::ONE_DAY
+    } else {
+        strings::MANY_DAYS
+    };
+    let field = div()
+        .id(number("deed-days", row.id))
+        .test_support()
+        .w(px(64.))
+        .child(TextField::new("rule-days", strings::KEEP_DAYS_NAME, &row.days).bare());
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .child(field)
+        .child(said(unit.get()))
         .into_any_element()
 }
 
@@ -188,10 +225,7 @@ impl RuleEditor {
 
     fn add_deed_button(cx: &mut Context<Self>) -> ActionButton {
         let act = cx.listener(|this: &mut Self, _, window, cx| {
-            let line = DeedLine {
-                what: Do::Read,
-                folder: None,
-            };
+            let line = DeedLine::new(Do::Read);
             this.add_deed(line, window, cx);
             this.changed(cx);
         });

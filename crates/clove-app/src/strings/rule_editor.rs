@@ -48,6 +48,15 @@ pub const DO_READ: Text = Text::new("markiere als gelesen", "mark as read");
 pub const DO_STAR: Text = Text::new("markiere mit Stern", "mark with a star");
 /// Deed in the sentence.
 pub const DO_TRASH: Text = Text::new("verschiebe in den Papierkorb", "move to the trash");
+/// Deed with a deadline in the sentence, before the number of days.
+pub const DO_TRASH_AFTER: Text = Text::new(
+    "verschiebe in den Papierkorb und lösche endgültig nach ",
+    "move to the trash and delete for good after ",
+);
+/// Behind the number of days, for one.
+pub const ONE_DAY: Text = Text::new(" Tag", " day");
+/// Behind the number of days, for more.
+pub const MANY_DAYS: Text = Text::new(" Tagen", " days");
 /// Deed in the sentence.
 pub const DO_STOP: Text = Text::new("keine weiteren Regeln", "no further rules");
 /// Deed in the sentence.
@@ -65,6 +74,20 @@ pub const PICK_READ: Text = Text::new("Markiere als gelesen", "Mark as read");
 pub const PICK_STAR: Text = Text::new("Markiere mit Stern", "Mark with a star");
 /// Choice of a deed.
 pub const PICK_TRASH: Text = Text::new("In den Papierkorb", "Move to the trash");
+/// Choice of a deed, followed by the field of the days.
+pub const PICK_TRASH_AFTER: Text = Text::new(
+    "In den Papierkorb und endgültig löschen nach",
+    "To the trash and delete for good after",
+);
+/// Name of the field of the days, for screen readers.
+pub const KEEP_DAYS_NAME: Text = Text::new("Tage", "Days");
+/// Below a deed with a deadline.
+pub const DEADLINE_NOTE: Text = Text::new(
+    "Mails, die du vorher aus dem Papierkorb holst, bleiben. Wird der ganze Papierkorb früher \
+     geleert, gehen sie mit.",
+    "Mails you take out of the trash before then stay. If the whole trash is emptied earlier, \
+     they go with it.",
+);
 /// Choice of a deed.
 pub const PICK_IMPORTANT: Text = Text::new("Ist wichtig", "Is important");
 /// Choice of a deed.
@@ -121,6 +144,11 @@ pub const NEEDS_VALUE: Text = Text::new("Ein Wert fehlt.", "A value is missing."
 /// Why a rule cannot be saved.
 pub const NEEDS_SIZE: Text = Text::new("Gib die Größe als Zahl an.", "Give the size as a number.");
 /// Why a rule cannot be saved.
+pub const NEEDS_DAYS: Text = Text::new(
+    "Gib die Tage als Zahl von 1 bis 365 an.",
+    "Give the days as a number from 1 to 365.",
+);
+/// Why a rule cannot be saved.
 pub const NEEDS_DEED: Text = Text::new(
     "Die Regel braucht eine Aktion.",
     "The rule needs an action.",
@@ -156,6 +184,11 @@ pub const PREVIEW_MANY_BEFORE: Text = Text::new("Vorschau: ", "Preview: ");
 /// After the count of several.
 pub const PREVIEW_MANY_AFTER: Text =
     Text::new(" vorhandene Mails passen", " mails that are there fit");
+/// Under the preview of a rule with a deadline, before the number of days.
+pub const APPLIED_DELETES: Text = Text::new(
+    "Angewendet, werden diese Mails endgültig gelöscht nach ",
+    "Once applied, these mails are deleted for good after ",
+);
 /// After the count of mails a rule above moves.
 pub const TAKEN: Text = Text::new(
     "davon verschiebt oder stoppt schon eine Regel weiter oben.",

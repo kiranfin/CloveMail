@@ -53,6 +53,9 @@ pub enum Action {
     Archive,
     /// Move to the trash.
     Trash,
+    /// Move to the trash, to be deleted for good after so many days there. Only a rule
+    /// does this; what waits for the server is a plain move to the trash.
+    TrashFor(u16),
     /// Move to a folder of the same account.
     MoveTo(FolderId),
     /// Say whether it is important. Only known on this PC.
@@ -72,7 +75,7 @@ impl Action {
         match self {
             Self::SetSeen(_) | Self::Star | Self::MoveTo(_) | Self::SetImportant(_) => None,
             Self::Archive => Some(FolderRole::Archive),
-            Self::Trash => Some(FolderRole::Trash),
+            Self::Trash | Self::TrashFor(_) => Some(FolderRole::Trash),
         }
     }
 
@@ -95,7 +98,11 @@ impl Action {
                 flagged: true,
                 ..flags
             },
-            Self::Archive | Self::Trash | Self::MoveTo(_) | Self::SetImportant(_) => flags,
+            Self::Archive
+            | Self::Trash
+            | Self::TrashFor(_)
+            | Self::MoveTo(_)
+            | Self::SetImportant(_) => flags,
         }
     }
 }

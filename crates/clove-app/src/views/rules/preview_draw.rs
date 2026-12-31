@@ -9,6 +9,7 @@ use jiff::ZonedDateTime;
 use super::{
     editor::{Looked, RuleEditor},
     preview::{Preview, Sample},
+    sentence::day_count,
 };
 use crate::{components::said, strings, theme, views::inbox::date_label};
 
@@ -96,6 +97,10 @@ impl RuleEditor {
                     .test_support(),
             )
             .children(samples.map(|(at, one)| sample(one, at, muted)));
+        if let Some(days) = found.deletes_after() {
+            let text = format!("{}{}.", strings::APPLIED_DELETES, day_count(days));
+            block = block.child(line(text.into()).id("preview-deletes").test_support());
+        }
         if found.taken > 0 {
             let text = format!("{} {}", found.taken, strings::TAKEN);
             block = block.child(line(text.into()).id("preview-taken").test_support());

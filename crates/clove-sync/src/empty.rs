@@ -1,5 +1,6 @@
-//! Emptying a trash on the server: the one place where mails are deleted for good on purpose.
-//! Only a folder that is the trash is ever emptied, and only of what it holds when asked.
+//! Emptying a trash on the server: the one place where mails are deleted for good on purpose,
+//! all of them or those whose deadline from a rule has passed. Only a folder that is the
+//! trash is ever touched, and only what it holds when asked.
 
 use clove_core::mail::{AccountId, FolderId, FolderRole};
 use clove_store::{Folder, MailStore};
@@ -16,16 +17,7 @@ pub(crate) async fn empty(
     account: AccountId,
     folder: &Folder,
 ) -> Result<(), SyncError> {
-    if folder.role != Some(FolderRole::Trash) {
-        return Err(ConnectError::Refused.into());
-    }
-    let opened = session.open(&folder.name, true).await?;
-    store.set_uidvalidity(folder.id, opened.uidvalidity)?;
-    // A mail that was just taken out has to leave first. If the server keeps it, nothing is
-    // deleted.
-    if push(session, store, folder).await? > 0 {
-        return Err(ConnectError::Refused.into());
-    }
+    open_trash(session, store, folder).await?;
     let there = session.all_uids().await?;
     for batch in there.chunks(BATCH) {
         let batch = still_here(store, folder.id, batch)?;
@@ -39,6 +31,25 @@ pub(crate) async fn empty(
     Ok(store.note_emptied(account, now())?)
 }
 
+/// Opens a trash that something is to be deleted from, after sending what waits for it: a
+/// mail that was just taken out has to leave first. If the server keeps it, nothing is
+/// deleted.
+async fn open_trash(
+    session: &mut Session,
+    store: &mut MailStore,
+    folder: &Folder,
+) -> Result<(), SyncError> {
+    if folder.role != Some(FolderRole::Trash) {
+        return Err(ConnectError::Refused.into());
+    }
+    let opened = session.open(&folder.name, true).await?;
+    store.set_uidvalidity(folder.id, opened.uidvalidity)?;
+    if push(session, store, folder).await? > 0 {
+        return Err(ConnectError::Refused.into());
+    }
+    Ok(())
+}
+
 /// Those of `batch` that the user has not taken out while the others were deleted.
 fn still_here(store: &MailStore, folder: FolderId, batch: &[u32]) -> Result<Vec<u32>, SyncError> {
     let waiting = store.pending_actions(folder)?;
@@ -46,8 +57,50 @@ fn still_here(store: &MailStore, folder: FolderId, batch: &[u32]) -> Result<Vec<
     Ok(batch.iter().copied().filter(|&uid| !leaving(uid)).collect())
 }
 
+/// Deletes the mails of the trash whose deadline has passed. A server that cannot expunge
+/// single mails only gets them marked.
+async fn delete_expired(
+    session: &mut Session,
+    store: &mut MailStore,
+    account: AccountId,
+    now: i64,
+) -> Result<(), SyncError> {
+    store.settle_deadlines(account, now)?;
+    if store.expired(account, now)?.is_empty() {
+        return Ok(());
+    }
+    let Some(id) = store.trash(account)? else {
+        return Ok(());
+    };
+    let Some(folder) = store.folder_by_id(account, id)? else {
+        return Ok(());
+    };
+    open_trash(session, store, &folder).await?;
+    // Asked again: sending what waited may have changed what is there.
+    for batch in store.expired(account, now)?.chunks(BATCH) {
+        let batch = still_here(store, folder.id, batch)?;
+        if batch.is_empty() {
+            continue;
+        }
+        session.delete_for_good(&batch).await?;
+        store.remove_expired(folder.id, &batch)?;
+    }
+    Ok(())
+}
+
+/// Deletes what is due by now: first a whole trash, then single mails.
+pub(crate) async fn clear_due(
+    session: &mut Session,
+    store: &mut MailStore,
+    account: AccountId,
+    now: i64,
+) -> Result<(), SyncError> {
+    empty_due(session, store, account, now).await?;
+    delete_expired(session, store, account, now).await
+}
+
 /// Empties the trash of an address whose time has come.
-pub(crate) async fn empty_due(
+async fn empty_due(
     session: &mut Session,
     store: &mut MailStore,
     account: AccountId,
@@ -62,5 +115,7 @@ pub(crate) async fn empty_due(
     }
 }
 
+#[cfg(test)]
+mod deadline_tests;
 #[cfg(test)]
 mod tests;

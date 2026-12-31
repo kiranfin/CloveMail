@@ -8,6 +8,7 @@ mod preview;
 
 pub use evaluate::{Facts, evaluate};
 pub use model::{
-    Addressed, Compare, Condition, Deed, Matching, Part, Rule, RuleDefinition, RuleError, RuleId,
+    Addressed, Compare, Condition, Deed, MOST_KEEP_DAYS, Matching, Part, Rule, RuleDefinition,
+    RuleError, RuleId,
 };
 pub use preview::{Tried, try_rule};
