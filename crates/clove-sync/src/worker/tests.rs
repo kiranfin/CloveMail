@@ -143,11 +143,11 @@ async fn a_rejected_password_is_not_tried_again() {
 
 #[tokio::test]
 async fn a_login_that_runs_out_shows_although_the_connection_stands() {
-    let good = Duration::from_millis(500);
     let settings = account(993, Tls::Direct);
-    let keeper = TokenKeeper::expiring(fake_server::TOKEN, good, settings);
-    let mut running = running(false, None, Proof::Login(Arc::new(keeper))).await;
+    let keeper = Arc::new(TokenKeeper::holding(fake_server::TOKEN, settings));
+    let mut running = running(false, None, Proof::Login(Arc::clone(&keeper))).await;
     running.until(mails(1)).await;
+    keeper.run_out().await;
 
     let expired = SyncState::Failed(ConnectError::Expired.into());
     running.until(expired).await;
