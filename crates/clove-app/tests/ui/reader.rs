@@ -87,6 +87,36 @@ fn a_saved_mail_is_shown_without_asking_the_server(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_mail_can_be_shown_light_in_a_dark_scheme_until_the_next_one(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = started(&world, cx);
+    let first = arrives(&world, 1, Some("<p>Hallo</p>"));
+    let second = arrives(&world, 2, Some("<p>Noch eine</p>"));
+    open_inbox(&mut app, &world);
+
+    pick(&mut app, first);
+    assert!(app.label("mail-light").contains("hellem"));
+    app.click("mail-light");
+    assert!(app.label("mail-light").contains("abdunkeln"));
+
+    pick(&mut app, second);
+    assert!(app.label("mail-light").contains("hellem"));
+}
+
+#[gpui_kit::test]
+fn a_light_scheme_offers_no_light_switch(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_settings(r#"{"appearance": {"scheme": "Hell"}}"#);
+    let mut app = started(&world, cx);
+    let key = arrives(&world, 1, Some("<p>Hallo</p>"));
+    open_inbox(&mut app, &world);
+
+    pick(&mut app, key);
+
+    assert!(app.shows("reader-mail") && !app.shows("mail-light"));
+}
+
+#[gpui_kit::test]
 fn a_mail_without_content_is_fetched_when_it_is_opened(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = started(&world, cx);
@@ -160,10 +190,13 @@ fn every_made_up_mail_opens_without_asking_for_anything(cx: &mut TestAppContext)
         .collect();
     open_inbox(&mut app, &world);
 
-    for key in keys.into_iter().rev() {
-        pick(&mut app, key);
+    // The newest is on top. The arrow key reaches the rows the list has not drawn yet.
+    pick(&mut app, keys[keys.len() - 1]);
+    for key in keys.iter().rev().skip(1) {
+        app.press("down");
         assert!(app.shows("reader-mail"), "{key:?}");
     }
+    assert!(app.shows(("mail", u64::try_from(keys[0].0).unwrap())));
 
     assert_eq!(world.servers.pictures_asked.lock().unwrap().len(), 0);
 }

@@ -49,7 +49,7 @@ fn a_newsletter_keeps_its_words_in_order_and_hides_the_preview_line() {
 
 fn widest(blocks: &[Block]) -> usize {
     let inner = |block: &Block| match block {
-        Block::Table(rows) => rows.iter().map(Vec::len).max().unwrap_or(0),
+        Block::Table(table) => table.rows.iter().map(Vec::len).max().unwrap_or(0),
         Block::Frame(cell) => widest(&cell.blocks),
         _ => 0,
     };

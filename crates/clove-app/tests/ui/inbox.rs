@@ -3,7 +3,9 @@
 use clove_core::mail::{AccountId, Envelope, Flags, FolderRole, Mailbox};
 use clove_store::NewMessage;
 use clove_sync::{ConnectError, SyncState};
-use gpui_kit::TestAppContext;
+use gpui_kit::{
+    Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, test::TestWindowExt as _,
+};
 
 use crate::common::{App, World};
 
@@ -143,6 +145,64 @@ fn a_removed_address_takes_its_mails_off_the_list(cx: &mut TestAppContext) {
     app.click("remove-confirm");
 
     assert!(app.shows("inbox-no-address") && !app.shows(("mail", 1_u64)));
+}
+
+#[gpui_kit::test]
+fn a_second_click_closes_the_mail_and_the_keys_go_on_from_it(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app, "jo@gmx.de");
+    fetch(&world, 1, 1..=3);
+    up_to_date(&mut app, &world, 1);
+    app.click("nav-inbox");
+
+    app.click(("mail", 2_u64));
+    assert!(!app.shows("reader-none"));
+    app.click(("mail", 2_u64));
+    assert!(app.shows("reader-none"));
+
+    app.press("down");
+    assert!(!app.shows("reader-none"));
+    // Newest first, so the one below the second mail is the first.
+    app.click(("mail", 1_u64));
+    assert!(app.shows("reader-none"));
+
+    app.click(("mail", 1_u64));
+    app.press("escape");
+    assert!(app.shows("reader-none"));
+}
+
+#[gpui_kit::test]
+fn a_double_click_opens_a_mail_and_keeps_it_open(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app, "jo@gmx.de");
+    fetch(&world, 1, 1..=1);
+    up_to_date(&mut app, &world, 1);
+    app.click("nav-inbox");
+
+    let row = ("mail", 1_u64);
+    let middle = app
+        .cx
+        .update(|window, _| window.find(row).bounds().center());
+    for click_count in [1, 2] {
+        app.cx.simulate_event(MouseDownEvent {
+            position: middle,
+            button: MouseButton::Left,
+            modifiers: Modifiers::none(),
+            click_count,
+            first_mouse: false,
+        });
+        app.cx.simulate_event(MouseUpEvent {
+            position: middle,
+            button: MouseButton::Left,
+            modifiers: Modifiers::none(),
+            click_count,
+        });
+        app.settle();
+    }
+
+    assert!(!app.shows("reader-none"));
 }
 
 #[gpui_kit::test]

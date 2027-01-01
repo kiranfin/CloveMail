@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use clove_core::mail::{AccountId, MessageKey};
-use gpui_kit::{Context, Modifiers, ScrollStrategy};
+use gpui_kit::{ClickEvent, Context, Modifiers, ScrollStrategy};
 
 use super::{Inbox, Load, Place};
 
@@ -16,6 +16,8 @@ pub(super) struct Selection {
     pub(super) marked: HashSet<MessageKey>,
     /// Where a range starts.
     anchor: Option<MessageKey>,
+    /// The one that was closed again, so that the keys go on from it.
+    closed: Option<MessageKey>,
 }
 
 impl Selection {
@@ -31,7 +33,26 @@ impl Selection {
     pub(super) fn only(&mut self, key: Option<MessageKey>) {
         self.cursor = key;
         self.anchor = key;
+        self.closed = None;
         self.marked.clear();
+    }
+
+    /// Whether this one is picked and no other.
+    fn is_only(&self, key: MessageKey) -> bool {
+        self.marked.is_empty() && self.cursor == Some(key)
+    }
+
+    /// Lets go of the picked mail and remembers its place.
+    fn close(&mut self) {
+        let at = self.cursor;
+        self.only(None);
+        self.anchor = at;
+        self.closed = at;
+    }
+
+    /// The mail the keys stand on, also after it was closed.
+    pub(super) fn place(&self) -> Option<MessageKey> {
+        self.cursor.or(self.closed)
     }
 
     /// Picks everything from the anchor to `to`, in the order of `listed`.
@@ -79,6 +100,7 @@ impl Selection {
     pub(super) fn keep(&mut self, listed: &[MessageKey]) {
         let there: HashSet<MessageKey> = listed.iter().copied().collect();
         self.marked.retain(|key| there.contains(key));
+        self.closed = self.closed.filter(|key| there.contains(key));
         if self.cursor.is_some_and(|key| !there.contains(&key)) {
             self.cursor = self.marked.iter().copied().max();
         }
@@ -104,6 +126,29 @@ impl Inbox {
         } else {
             self.selection.only(Some(key));
         }
+        self.open_picked(cx);
+        cx.notify();
+    }
+
+    /// A click on a row. One on the open mail closes it again, unless it is the second
+    /// half of a double click.
+    pub(super) fn click_row(
+        &mut self,
+        key: MessageKey,
+        click: &ClickEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let held = click.modifiers();
+        if held.shift || held.control || !self.selection.is_only(key) {
+            self.select(key, held, cx);
+        } else if click.click_count() < 2 {
+            self.close_picked(cx);
+        }
+    }
+
+    /// Closes the open mail.
+    pub(super) fn close_picked(&mut self, cx: &mut Context<Self>) {
+        self.selection.close();
         self.open_picked(cx);
         cx.notify();
     }
@@ -206,6 +251,21 @@ mod tests {
         selection.toggle(MessageKey(2));
         assert_eq!(marked(&selection), [] as [i64; 0]);
         assert_eq!(selection.cursor, Some(MessageKey(3)));
+    }
+
+    #[test]
+    fn a_closed_mail_keeps_its_place_until_it_is_gone() {
+        let mut selection = Selection::default();
+        selection.only(Some(MessageKey(2)));
+
+        selection.close();
+        assert_eq!(
+            (selection.cursor, selection.place()),
+            (None, Some(MessageKey(2)))
+        );
+
+        selection.keep(&keys(&[1, 3]));
+        assert_eq!(selection.place(), None);
     }
 
     #[test]

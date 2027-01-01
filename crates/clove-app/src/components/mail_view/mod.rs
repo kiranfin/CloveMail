@@ -1,9 +1,12 @@
 //! A read mail, drawn from its blocks. One with HTML stands on paper of its own, as mails
-//! bring their colors with them and count on a light page below. One of plain text brings
-//! none and takes those of the app.
+//! bring their colors with them and count on a light page below. In a dark scheme those
+//! colors are turned. One of plain text brings none and takes those of the app.
 
+mod boxes;
+mod measure;
 mod picture;
 mod selectable;
+mod table;
 mod text;
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
@@ -11,22 +14,27 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 use clove_core::{
     AccentColor, ColorScheme,
     mail::LinkTarget,
-    mail_html::{Align, Block, Button, Cell, Document, Width},
+    mail_html::{Align, Block, Document, Shade},
 };
 use gpui_kit::{
-    AnyElement, App, Div, Image, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    base::Button as BaseButton, div, prelude::FluentBuilder as _, px, relative,
+    AnyElement, App, Div, ElementId, Image, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, Rgba, Role, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 
 pub use picture::picture_of;
 pub use text::{InMail, Reveal, Spot};
 
-use super::icon::hint;
+use boxes::Ground;
+use measure::{Measured, Ruler};
+
 use crate::{
     strings, text_size,
-    theme::{self, Palette},
+    theme::{self, Palette, opaque},
 };
+
+/// The room a mail is taken to have where nothing of it says a width, in pixels.
+const USUAL_ROOM: f32 = 700.;
 
 /// The pictures of a mail that can be shown: those it brought along by their `Content-ID`,
 /// those fetched from the web by their address.
@@ -39,6 +47,7 @@ pub struct MailView {
     attached: Rc<Attached>,
     plain: bool,
     inert: bool,
+    light: bool,
     found: InMail,
 }
 
@@ -51,6 +60,7 @@ impl MailView {
             attached,
             plain: false,
             inert: false,
+            light: false,
             found: InMail::default(),
         }
     }
@@ -69,6 +79,13 @@ impl MailView {
         self
     }
 
+    /// Keeps the light paper in a dark scheme, for a mail that looks wrong in dark.
+    #[must_use]
+    pub fn light(mut self, light: bool) -> Self {
+        self.light = light;
+        self
+    }
+
     /// For a mail of plain text: in the colors of the app and without paper.
     #[must_use]
     pub fn plain(mut self) -> Self {
@@ -78,20 +95,34 @@ impl MailView {
 }
 
 impl RenderOnce for MailView {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let accent = theme::current(cx).appearance.accent;
-        let paper = if self.plain {
-            theme::current(cx).colors.clone()
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = theme::current(cx);
+        let accent = theme.appearance.accent;
+        let dark = !theme.colors.is_light() && !self.light && !self.plain;
+        let paper = if self.plain || dark {
+            theme.colors.clone()
         } else {
             Palette::load(ColorScheme::Hell, accent)
         };
+        let family = theme.appearance.typeface.interface_family();
+        let zoom = text_size::factor(cx);
+        let ruler = ruler(&self.mail, family.into(), zoom, window, cx);
+        let theme = theme::current(cx);
         let mut painter = Painter {
-            ink: paper.text,
+            shade: dark.then(|| Shade::new(opaque(paper.panel))),
+            ground: Ground {
+                ink: paper.text,
+                fill: opaque(paper.panel),
+                turned: dark,
+            },
+            ruler,
+            across: USUAL_ROOM,
+            tables: 0,
             paper,
             attached: self.attached,
-            radius: theme::current(cx).radii.control,
+            radius: theme.radii.control,
             inert: self.inert,
-            zoom: text_size::factor(cx),
+            zoom,
             room: picture::Room::default(),
             next: 0,
             paragraph: 0,
@@ -118,11 +149,40 @@ impl RenderOnce for MailView {
     }
 }
 
+/// What measures the parts of `mail`, which remembers what it found while the mail is shown.
+fn ruler(
+    mail: &Rc<Document>,
+    family: SharedString,
+    zoom: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Ruler {
+    let key = ElementId::from(("mail-widths", Rc::as_ptr(mail).addr()));
+    let kept = window.use_keyed_state(key, cx, |_, _| Rc::new(Measured::new(mail.clone(), zoom)));
+    if !kept.read(cx).is_of(mail, zoom) {
+        kept.update(cx, |kept, _| {
+            *kept = Rc::new(Measured::new(mail.clone(), zoom));
+        });
+    }
+    Ruler {
+        system: Rc::clone(window.text_system()),
+        family,
+        measured: Rc::clone(kept.read(cx)),
+    }
+}
+
 /// What is needed to draw one mail.
 struct Painter {
     paper: Palette,
-    /// Color of text that brings none, which depends on what is behind it.
-    ink: Rgba,
+    /// What is behind what is drawn.
+    ground: Ground,
+    /// Turns the colors of the mail, in a dark scheme.
+    shade: Option<Shade>,
+    ruler: Ruler,
+    /// The room from left to right, as far as the mail says.
+    across: f32,
+    /// How many tables were drawn, to name their cells.
+    tables: usize,
     attached: Rc<Attached>,
     /// Nothing can be followed.
     inert: bool,
@@ -211,7 +271,7 @@ impl Painter {
                 .pl(px(12.))
                 .child(self.column(blocks))
                 .into_any_element(),
-            Block::Table(rows) => self.table(rows),
+            Block::Table(table) => self.table(table),
             Block::Frame(cell) => self.area(cell).into_any_element(),
             Block::Picture(picture) => self.picture(picture),
             Block::Button(button) => self.button(button),
@@ -254,89 +314,6 @@ impl Painter {
             .flex_col()
             .gap(px(4.))
             .children(entries)
-            .into_any_element()
-    }
-
-    fn table(&mut self, rows: &[Vec<Cell>]) -> AnyElement {
-        let rows: Vec<Div> = rows
-            .iter()
-            .map(|cells| {
-                let cells: Vec<Div> = cells.iter().map(|cell| self.cell(cell)).collect();
-                div().w_full().flex().gap(px(4.)).children(cells)
-            })
-            .collect();
-        div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .children(rows)
-            .into_any_element()
-    }
-
-    /// An area as a column of a row: it takes the share it asks for.
-    fn cell(&mut self, cell: &Cell) -> Div {
-        let area = self.area(cell);
-        let area = area.min_w_0().flex_shrink_1();
-        match cell.frame.width {
-            Some(Width::Pixels(wide)) => area.flex_grow_1().flex_basis(px(f32::from(wide))),
-            Some(Width::Percent(share)) => area
-                .flex_grow_0()
-                .flex_basis(relative(f32::from(share) / 100.)),
-            None => area.flex_1(),
-        }
-    }
-
-    /// Blocks with their fill, padding and width, in the middle of the room.
-    fn area(&mut self, cell: &Cell) -> Div {
-        let frame = cell.frame;
-        let outer = self.ink;
-        if let Some(fill) = frame.background {
-            self.ink = rgba(fill.ink());
-        }
-        let ink = self.ink;
-        let content = self.column(&cell.blocks);
-        self.ink = outer;
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .mx_auto()
-            .when_some(frame.width, |this, width| match width {
-                Width::Pixels(wide) => this.max_w(px(f32::from(wide))),
-                Width::Percent(share) => this.w(relative(f32::from(share) / 100.)),
-            })
-            .when_some(frame.background, |this, fill| {
-                this.bg(rgba(fill)).text_color(ink)
-            })
-            .p(px(f32::from(frame.padding)))
-            .child(content)
-    }
-
-    fn button(&mut self, button: &Button) -> AnyElement {
-        let words = button.ink.unwrap_or_else(|| button.fill.ink());
-        let link = button.link.clone();
-        let label: SharedString = button.label.clone().into();
-        if self.inert {
-            return aligned(div(), button.align).child(label).into_any_element();
-        }
-        let accent = self.paper.accent;
-        let pressable = BaseButton::new(("mail-button", self.id()))
-            .accessibility_label(label.clone())
-            .px(px(20.))
-            .py(px(8.))
-            .rounded(px(self.radius))
-            .border_1()
-            .border_color(gpui_kit::transparent_black())
-            .focus_visible(move |style| style.border_color(accent))
-            .bg(rgba(button.fill))
-            .text_color(rgba(words))
-            .tooltip(hint(link_hint(&link)))
-            .on_click(move |_, _, cx| cx.open_url(&link))
-            .child(label);
-        aligned(div().flex().flex_col(), button.align)
-            .when(button.align == Align::Left, gpui_kit::Styled::items_start)
-            .child(pressable)
             .into_any_element()
     }
 }

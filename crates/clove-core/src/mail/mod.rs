@@ -49,7 +49,7 @@ pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, ReplyHeaders, inbox_order,
 };
-pub use picture_size::decoded_pixels;
+pub use picture_size::{decoded_pixels, may_be_see_through};
 pub use preset::{
     Preset, Provider, microsoft_servers, preset_as, preset_for, provider_of, sending_server,
     sending_server_as,

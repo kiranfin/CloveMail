@@ -218,6 +218,9 @@ fn read_mail(cx: &App) -> Vec<AnyElement> {
         <img src=\"https://example.com/a.png\" alt=\"Bild\">\
         <a href=\"https://example.com\" style=\"background:#2f6f4f\">Button</a>";
     let view = |document| MailView::new(Rc::new(document), Rc::new(Attached::new()));
+    let table = "<style>td { border-top: 1px solid #d1d9e0; padding: 6px } .sum { text-align: right }\
+        </style><table width=\"100%\" cellspacing=\"0\"><tr><td>Notebook</td><td class=sum>9,80</td></tr>\
+        <tr><td>Fountain pen</td><td class=sum>24,00</td></tr></table>";
     let plain = "Text, https://example.com\n> Zitat";
     vec![
         avatar("Stadtwerke Lindenau", cx),
@@ -235,6 +238,10 @@ fn read_mail(cx: &App) -> Vec<AnyElement> {
         div()
             .id("html-mail")
             .child(view(mail_html::parse(html)))
+            .into_any_element(),
+        div()
+            .id("table-mail")
+            .child(view(mail_html::parse(table)))
             .into_any_element(),
         div()
             .id("plain-mail")

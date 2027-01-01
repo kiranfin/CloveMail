@@ -53,12 +53,14 @@ impl Inbox {
         true
     }
 
-    /// Escape lets go of the selection, then closes the search.
+    /// Escape lets go of the selection, then closes the search, then the open mail.
     fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if !self.selection.marked.is_empty() {
             self.clear_selection(cx);
         } else if self.search.is_some() {
             self.close_search(window, cx);
+        } else if self.selection.cursor.is_some() {
+            self.close_picked(cx);
         } else {
             return false;
         }
@@ -68,7 +70,7 @@ impl Inbox {
     /// The menu of the row the keys are on, beside that row.
     fn open_menu_at_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let listed = self.listed_keys();
-        let cursor = self.selection.cursor;
+        let cursor = self.selection.place();
         let Some(row) = listed.iter().position(|&key| Some(key) == cursor) else {
             return;
         };
@@ -102,7 +104,7 @@ impl Inbox {
             return;
         }
         let listed = self.listed_keys();
-        let cursor = self.selection.cursor;
+        let cursor = self.selection.place();
         let at = listed.iter().position(|&key| Some(key) == cursor);
         let Some(row) = target(&event.keystroke.key, at, listed.len()) else {
             return;

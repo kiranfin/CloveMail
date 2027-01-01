@@ -268,7 +268,7 @@ pub(crate) fn opaque(color: Rgba) -> AccentColor {
 
 #[cfg(test)]
 mod tests {
-    use clove_core::Hsv;
+    use clove_core::{Hsv, mail_html::Shade};
 
     use super::*;
 
@@ -279,6 +279,39 @@ mod tests {
             for (palette, accent) in colors.iter().zip(Accent::BUILT_IN) {
                 assert!(palette.accent.a > 0., "{scheme:?} {accent:?}");
                 assert!(palette.selection.a > 0., "{scheme:?} {accent:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_colors_of_a_mail_can_be_read_in_every_dark_scheme() {
+        let inks = [
+            AccentColor::BLACK,
+            AccentColor::new(0x1f, 0x23, 0x28),
+            AccentColor::new(0x59, 0x63, 0x6e),
+            AccentColor::new(0x00, 0x00, 0xff),
+            AccentColor::new(0x88, 0x88, 0x88),
+        ];
+        let fills = [
+            AccentColor::WHITE,
+            AccentColor::new(0xf2, 0xf2, 0xf2),
+            AccentColor::new(0xe6, 0xf4, 0xee),
+            AccentColor::new(0xff, 0xf3, 0xb0),
+        ];
+        for scheme in ColorScheme::ALL {
+            let palette = Palette::load(scheme, Accent::Blau);
+            if palette.is_light() {
+                continue;
+            }
+            let panel = opaque(palette.panel);
+            let shade = Shade::new(panel);
+            for fill in fills {
+                let ground = shade.fill(fill);
+                for color in inks {
+                    let ratio = shade.ink(color, ground).contrast(ground);
+                    let name = (color.text(), fill.text());
+                    assert!(ratio >= READABLE, "{scheme:?} {name:?}: {ratio}");
+                }
             }
         }
     }

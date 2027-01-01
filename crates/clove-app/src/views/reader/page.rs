@@ -90,7 +90,12 @@ fn web_line(opened: &Opened, cx: &mut Context<Reader>) -> Option<AnyElement> {
 }
 
 /// The mail itself.
-fn body(opened: &Opened, inert: bool, found: InMail, cx: &Context<Reader>) -> AnyElement {
+fn body(
+    opened: &Opened,
+    (inert, light): (bool, bool),
+    found: InMail,
+    cx: &Context<Reader>,
+) -> AnyElement {
     if opened.document.blocks.is_empty() {
         let muted = theme::current(cx).colors.muted;
         return said(strings::NO_TEXT.get())
@@ -104,7 +109,7 @@ fn body(opened: &Opened, inert: bool, found: InMail, cx: &Context<Reader>) -> An
         Rc::clone(&opened.attached)
     };
     let view = MailView::new(Rc::clone(&opened.document), attached);
-    let view = view.found(found).inert(inert);
+    let view = view.found(found).inert(inert).light(light);
     if opened.letter.html.is_some() {
         view.into_any_element()
     } else {
@@ -147,6 +152,21 @@ impl Reader {
         Some(banner("spam-line", "spam", text.get(), Some(no), cx))
     }
 
+    /// Switches a mail with colors of its own between light and dark, in a dark scheme.
+    fn light_button(&self, opened: &Opened, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if opened.letter.html.is_none() || theme::current(cx).colors.is_light() {
+            return None;
+        }
+        let (text, hint) = if self.light {
+            (strings::SHOW_DARK, strings::SHOW_DARK_HINT)
+        } else {
+            (strings::SHOW_LIGHT, strings::SHOW_LIGHT_HINT)
+        };
+        let switch = cx.listener(|this: &mut Self, _, _, cx| this.switch_light(cx));
+        let button = TextButton::new("mail-light", text.get(), hint.get(), switch).icon("look");
+        Some(div().child(button).into_any_element())
+    }
+
     fn page(
         &self,
         opened: &Opened,
@@ -181,7 +201,10 @@ impl Reader {
             .children((!inert).then(|| web_line(opened, cx)).flatten())
             .children(trouble)
             .children(self.glance_card(opened, cx).map(|card| parts.part(4, card)))
-            .child(parts.part(6, body(opened, inert, self.text_marks(opened, cx), cx)))
+            .child(parts.part(
+                6,
+                body(opened, (inert, self.light), self.text_marks(opened, cx), cx),
+            ))
             .children(self.saving_line(cx))
             .child(
                 parts.part(
@@ -192,6 +215,7 @@ impl Reader {
                         .items_center()
                         .gap(px(8.))
                         .children(Self::chips(&opened.letter.files, cx))
+                        .children(self.light_button(opened, cx))
                         .children(original)
                         .children(self.links_button(opened, cx))
                         .child(div().child(rule)),

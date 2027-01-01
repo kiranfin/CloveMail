@@ -32,7 +32,7 @@ pub struct Hsv {
 }
 
 /// A share of full as a byte.
-fn byte(share: f32) -> u8 {
+pub(crate) fn byte(share: f32) -> u8 {
     // Clamped to what a byte holds.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let byte = (share.clamp(0., 1.) * 255.).round() as u8;
@@ -132,7 +132,7 @@ impl AccentColor {
             .unwrap_or(away)
     }
 
-    fn towards(self, other: Self, share: f32) -> Self {
+    pub(crate) fn towards(self, other: Self, share: f32) -> Self {
         let mix = |from: u8, to: u8| {
             let (from, to) = (f32::from(from) / 255., f32::from(to) / 255.);
             byte(from + (to - from) * share)

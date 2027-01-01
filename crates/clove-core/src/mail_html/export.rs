@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use super::{Block, Cell, Document, Paragraph, PictureSource, Span};
+use super::{Block, Document, Paragraph, PictureSource, Span, Table};
 
 /// The same mail without layout and colors: everything one below the other.
 #[must_use]
@@ -18,8 +18,9 @@ fn flat(blocks: &[Block]) -> Vec<Block> {
     let mut found = Vec::new();
     for block in blocks {
         match block {
-            Block::Table(rows) => {
-                found.extend(rows.iter().flatten().flat_map(|cell| flat(&cell.blocks)));
+            Block::Table(table) => {
+                let cells = table.rows.iter().flatten();
+                found.extend(cells.flat_map(|cell| flat(&cell.blocks)));
             }
             Block::Frame(cell) => found.extend(flat(&cell.blocks)),
             Block::Text(paragraph) => found.push(Block::Text(bare(paragraph))),
@@ -88,7 +89,7 @@ fn write_block(html: &mut String, block: &Block) {
             });
         }
         Block::Quote(blocks) => around(html, "blockquote", |html| write_blocks(html, blocks)),
-        Block::Table(rows) => write_table(html, rows),
+        Block::Table(table) => write_table(html, table),
         Block::Frame(cell) => around(html, "div", |html| write_blocks(html, &cell.blocks)),
         Block::Picture(picture) => write_picture(html, picture),
         Block::Button(button) => {
@@ -103,12 +104,18 @@ fn write_block(html: &mut String, block: &Block) {
     }
 }
 
-fn write_table(html: &mut String, rows: &[Vec<Cell>]) {
+fn write_table(html: &mut String, table: &Table) {
     around(html, "table", |html| {
-        for row in rows {
+        for row in &table.rows {
             around(html, "tr", |html| {
                 for cell in row {
-                    around(html, "td", |html| write_blocks(html, &cell.blocks));
+                    let span = match cell.columns() {
+                        1 => String::new(),
+                        columns => format!(" colspan=\"{columns}\""),
+                    };
+                    let _ = write!(html, "<td{span}>");
+                    write_blocks(html, &cell.blocks);
+                    html.push_str("</td>");
                 }
             });
         }

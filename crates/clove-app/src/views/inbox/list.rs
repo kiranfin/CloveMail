@@ -74,7 +74,7 @@ impl Inbox {
         let pick = cx.listener(
             move |this: &mut Self, event: &ClickEvent, window: &mut Window, cx| {
                 this.focus.focus(window, cx);
-                this.select(key, event.modifiers(), cx);
+                this.click_row(key, event, cx);
             },
         );
         let number = u64::try_from(key.0).unwrap_or_default();
@@ -87,10 +87,8 @@ impl Inbox {
             .unread(!mail.seen, strings::UNREAD)
             .starred(mail.flagged, strings::STARRED)
             .spam(mail.spam, strings::MARKED_SPAM)
-            .selected(
-                self.selection.contains(key),
-                cursor && self.selection.cursor == Some(key),
-            )
+            .selected(self.selection.contains(key), false)
+            .ringed(cursor && self.selection.place() == Some(key))
             .carried(dragged, words);
         self.found_row(row, key)
     }

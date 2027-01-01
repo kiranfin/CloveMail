@@ -152,6 +152,13 @@ impl MailRow {
         self.cursor = selected && cursor;
         self
     }
+
+    /// Rings the row the keys stand on, also while it is not picked.
+    #[must_use]
+    pub fn ringed(mut self, ringed: bool) -> Self {
+        self.cursor = ringed;
+        self
+    }
 }
 
 /// The text of a line, which gives way to what stands at its right.

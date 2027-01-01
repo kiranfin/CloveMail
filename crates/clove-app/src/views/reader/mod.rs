@@ -96,6 +96,8 @@ pub(crate) struct Reader {
     /// The picked mail and the address it came to.
     shown: Option<(MessageKey, Account)>,
     spam: SpamState,
+    /// The open mail is shown on light paper although the scheme is dark.
+    light: bool,
     state: State,
     /// Counts what was asked for, so that a late answer cannot replace a newer mail.
     asked: u64,
@@ -189,6 +191,7 @@ impl Reader {
             servers,
             shown: None,
             spam: SpamState::Clean,
+            light: false,
             state: State::Nothing,
             asked: 0,
             trouble: None,
@@ -226,6 +229,7 @@ impl Reader {
         self.trouble = None;
         self.saving = None;
         self.find = None;
+        self.light = false;
         self.jump = None;
         self.links = None;
         // A handle of its own for each mail, so that every one starts at its top.
@@ -250,6 +254,11 @@ impl Reader {
             });
         })
         .detach();
+        cx.notify();
+    }
+
+    fn switch_light(&mut self, cx: &mut Context<Self>) {
+        self.light = !self.light;
         cx.notify();
     }
 

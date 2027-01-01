@@ -50,6 +50,20 @@ pub const PICTURES_MISSING: Text = Text::new(
 );
 /// A mail without any words.
 pub const NO_TEXT: Text = Text::new("Diese Mail hat keinen Text.", "This mail has no text.");
+/// Shows a mail of a dark scheme on light paper.
+pub const SHOW_LIGHT: Text = Text::new("Hell anzeigen", "Show light");
+/// What that does.
+pub const SHOW_LIGHT_HINT: Text = Text::new(
+    "Diese Mail auf hellem Grund zeigen, wie sie gestaltet ist",
+    "Show this mail on a light ground, as it was designed",
+);
+/// The way back from that.
+pub const SHOW_DARK: Text = Text::new("Dunkel anzeigen", "Show dark");
+/// What that does.
+pub const SHOW_DARK_HINT: Text = Text::new(
+    "Die Farben der Mail wieder abdunkeln",
+    "Turn the colors of the mail dark again",
+);
 /// Below a mail of HTML.
 pub const OPEN_ORIGINAL: Text = Text::new("Original im Browser öffnen", "Open original in browser");
 /// What that does.

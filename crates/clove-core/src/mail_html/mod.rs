@@ -2,14 +2,20 @@
 //! a few looks, tables, pictures and links to the web or to an address. Scripts, style sheets
 //! and everything that could load something are left out.
 
+mod columns;
+mod css;
 mod element;
 mod export;
+mod frame;
 mod image;
 mod inline;
 mod limits;
 mod links;
 mod original;
+mod pieces;
 mod plain;
+mod shade;
+mod sheet;
 mod sources;
 mod style;
 mod table;
@@ -20,12 +26,17 @@ mod walk;
 pub use text::readable;
 
 #[cfg(test)]
+mod styled_tests;
+#[cfg(test)]
 mod tests;
 
+pub use columns::{Column, MAX_COLUMNS, Wanted, columns, total as columns_total};
 pub use export::{simplified, to_html};
+pub use frame::{Cell, Frame, Sides, Table, VAlign, Width};
 pub use image::{Picture, PictureSource};
 pub use original::original;
 pub use plain::from_plain;
+pub use shade::Shade;
 
 use crate::AccentColor;
 
@@ -55,7 +66,7 @@ pub enum Block {
     /// Quoted text.
     Quote(Vec<Block>),
     /// Rows of cells, mostly used by mails to lay things out.
-    Table(Vec<Vec<Cell>>),
+    Table(Table),
     /// Blocks that share a background, a width or a padding.
     Frame(Cell),
     /// A picture.
@@ -64,43 +75,6 @@ pub enum Block {
     Button(Button),
     /// A line across.
     Rule,
-}
-
-/// Blocks with the looks around them.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Cell {
-    /// Looks of the area.
-    pub frame: Frame,
-    /// What is in it.
-    pub blocks: Vec<Block>,
-}
-
-/// The looks of an area.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Frame {
-    /// Fill behind it.
-    pub background: Option<AccentColor>,
-    /// Room inside, in pixels.
-    pub padding: u8,
-    /// How wide it wants to be.
-    pub width: Option<Width>,
-}
-
-impl Frame {
-    /// Whether drawing it changes anything.
-    #[must_use]
-    pub fn is_plain(&self) -> bool {
-        *self == Self::default()
-    }
-}
-
-/// A wish for a width.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Width {
-    /// So many pixels.
-    Pixels(u16),
-    /// So much of the room around it.
-    Percent(u8),
 }
 
 /// Where lines stand.
