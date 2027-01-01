@@ -102,7 +102,7 @@ fn most_mails_to_adjust_with_get_their_sentences() {
 }
 
 #[test]
-#[ignore = "15 of 28 are met and 2 are wrong, the goal is 18 and 1: see the plan of 0.8.0"]
+#[ignore = "15 of 28 are met and 2 are wrong: the goal of 18 and 1 was given up, real use counts"]
 fn most_mails_held_back_get_their_sentences() {
     let outcome = judged(&PROOF);
 
