@@ -81,13 +81,32 @@ pub struct Release {
 struct Answer {
     tag_name: String,
     body: Option<String>,
+    #[serde(default)]
+    draft: bool,
 }
 
 impl Release {
-    /// Reads the answer of `releases/latest`.
+    /// Reads one release as GitHub describes it.
     #[must_use]
     pub fn from_answer(json: &[u8]) -> Option<Self> {
-        let answer: Answer = serde_json::from_slice(json).ok()?;
+        Self::read(serde_json::from_slice(json).ok()?)
+    }
+
+    /// The highest version of the list of releases, the newest build of it. Pre-releases count:
+    /// everything below 1.0.0 is one, and `releases/latest` of GitHub leaves those out.
+    #[must_use]
+    pub fn newest_of_list(json: &[u8]) -> Option<Self> {
+        let answers: Vec<Answer> = serde_json::from_slice(json).ok()?;
+        let releases = answers.into_iter().filter(|answer| !answer.draft);
+        // GitHub lists the newest first, and `max_by_key` keeps the last of equal versions.
+        let releases: Vec<Self> = releases.filter_map(Self::read).collect();
+        releases
+            .into_iter()
+            .rev()
+            .max_by_key(|release| release.version)
+    }
+
+    fn read(answer: Answer) -> Option<Self> {
         let version = Version::of_tag(&answer.tag_name)?;
         Some(Self {
             tag: answer.tag_name,
