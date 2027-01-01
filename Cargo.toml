@@ -3,11 +3,11 @@ resolver = "3"
 members = ["crates/clove-core", "crates/clove-store", "crates/clove-sync", "crates/clove-app"]
 
 [workspace.package]
-version = "0.9.3"
+version = "0.9.4"
 edition = "2024"
 rust-version = "1.100"
 publish = false
-license = "MIT"
+license-file = "LICENSE"
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }

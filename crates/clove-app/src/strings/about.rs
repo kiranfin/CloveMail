@@ -13,8 +13,8 @@ pub const ABOUT_NOTE: Text = Text::new(
 pub const MADE_BY: Text = Text::new("Entwickelt von kiranfin", "Made by kiranfin");
 /// Under which license.
 pub const MADE_BY_NOTE: Text = Text::new(
-    "Freie Software unter der MIT-Lizenz.",
-    "Free software under the MIT license.",
+    "Frei nutzbar, aber nicht zum Verkauf: MIT-Lizenz mit Commons Clause.",
+    "Free to use, not to sell: MIT license with the Commons Clause.",
 );
 /// Button that opens the page of the project.
 pub const PROJECT: Text = Text::new("Auf GitHub ansehen", "View on GitHub");

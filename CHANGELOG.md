@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4
+
+- Clove Mail may no longer be sold: the Commons Clause now comes on top of the MIT license. Using,
+  changing and sharing it stays free. Versions up to 0.9.3 stay under the plain MIT license.
+
 ## 0.9.3
 
 - Fixed: pictures from the web were fetched after "Bilder laden" but never shown, their boxes
