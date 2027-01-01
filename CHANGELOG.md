@@ -20,6 +20,7 @@
   font sizes in points, as Word writes them, count.
 - In a dark scheme mails are dark too. "Hell anzeigen" below a mail shows it on light paper, for the
   ones that look wrong.
+- Fixed: the sign of the address on a sender's circle had colored pixels around its dark ring.
 
 ## 0.9.2
 
