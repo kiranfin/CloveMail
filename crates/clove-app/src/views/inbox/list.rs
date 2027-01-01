@@ -79,7 +79,10 @@ impl Inbox {
         );
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
+        let ticked = self.selection.picking;
+        let ticked = ticked.then(|| self.selection.contains(key));
         let row = MailRow::new(("mail", number), lines, pick)
+            .tickable(ticked)
             .on_menu(move |position, window, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
@@ -138,6 +141,7 @@ impl Inbox {
             .flex_col()
             .children(self.trouble(cx))
             .children(self.trash_tools(cx))
+            .children(self.all_box(cx))
             .child(list.flex_1().min_h_0())
             .into_any_element()
     }
@@ -158,7 +162,7 @@ impl Inbox {
         Some(row.child(button).into_any_element())
     }
 
-    fn heading(&self, cx: &Context<Self>) -> PanelHeading {
+    fn heading(&self, cx: &mut Context<Self>) -> PanelHeading {
         let muted = theme::current(cx).colors.muted;
         let only = self.place.account();
         let only = self.accounts.iter().find(|a| Some(a.id) == only);
@@ -173,13 +177,14 @@ impl Inbox {
                 icon: "search",
                 title: Self::result_texts(search).0,
                 active: true,
-                tools: vec![
+                tools: self.tools(
                     place
                         .min_w_0()
                         .truncate()
                         .text_color(muted)
                         .into_any_element(),
-                ],
+                    cx,
+                ),
             };
         }
         let (icon, title) = match &self.place {
@@ -194,7 +199,7 @@ impl Inbox {
             icon,
             title,
             active: true,
-            tools: vec![place.into_any_element()],
+            tools: self.tools(place.into_any_element(), cx),
         }
     }
 
@@ -218,7 +223,10 @@ impl Inbox {
             strings::SELECTED_HINT.into(),
             strings::SELECTION_KEYS.into(),
         ];
-        let heading = format!("{count} {}", strings::SELECTED);
+        let heading = match count {
+            1 => strings::ONE_SELECTED.get().to_owned(),
+            count => format!("{count} {}", strings::SELECTED),
+        };
         let screen = state_screen("selection", None, heading, details, vec![clear], cx);
         surface(screen, cx)
     }

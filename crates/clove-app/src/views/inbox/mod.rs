@@ -9,6 +9,7 @@ mod drag;
 mod keys;
 mod list;
 mod menu;
+mod picking;
 mod place;
 mod reading;
 mod results;
@@ -192,7 +193,7 @@ impl Inbox {
             }
             self.place = place;
             self.shows += 1;
-            self.selection.only(None);
+            self.selection = selection::Selection::default();
             self.check = None;
             if other_mails {
                 self.load = Load::Waiting;
@@ -283,7 +284,7 @@ impl Inbox {
             .update(cx, |reader, cx| reader.open_find(window, cx));
     }
 
-    /// Has the reader show what is picked, or nothing while several are.
+    /// Has the reader show what is picked, or nothing while several are or boxes are shown.
     fn open_picked(&mut self, cx: &mut Context<Self>) {
         let picked = self.picked().and_then(|(key, _)| {
             let mail = self.mail(key)?;

@@ -3,6 +3,7 @@
 use clove_core::mail::{AccountId, Action, Envelope, Flags, FolderId, FolderRole, Mailbox};
 use clove_store::{ListedFolder, NewMessage};
 use clove_sync::{ConnectError, SyncError, SyncState};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, TestAppContext};
 
 use crate::common::{App, World};
@@ -96,6 +97,45 @@ fn an_address_opens_to_its_folders_and_a_folder_to_what_is_below(cx: &mut TestAp
     assert!(app.shows(italy));
     app.click(arrow(ADDRESS));
     assert!(!app.shows(archive));
+}
+
+#[gpui_kit::test]
+fn a_second_click_on_an_address_closes_its_folders(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app);
+    let ids = folders(&mut app, &world, &USUAL);
+    let (inbox, archive) = (("folder", ids[0]), ("folder", ids[1]));
+
+    app.click(ADDRESS);
+    // The inbox line leads to the same mails and closes nothing.
+    app.click(inbox);
+    assert!(app.shows(archive));
+    app.click(ADDRESS);
+
+    assert!(!app.shows(archive));
+    app.click(ADDRESS);
+    assert!(app.shows(archive));
+}
+
+#[gpui_kit::test]
+fn what_is_closed_folds_away_and_is_gone_after(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+    add(&mut app);
+    let ids = folders(&mut app, &world, &USUAL);
+    let (travel, italy) = (("folder", ids[2]), ("folder", ids[3]));
+    app.click(arrow(ADDRESS));
+    app.click(arrow(travel));
+
+    // Clicks and draws one frame, without waiting for anything to end.
+    for (closed, below) in [(travel, italy), (ADDRESS, travel)] {
+        app.cx.update(|window, cx| window.click(arrow(closed), cx));
+        app.cx.run_until_parked();
+        assert!(app.shows(below), "it is still on its way out");
+        app.settle();
+        assert!(!app.shows(below));
+    }
 }
 
 #[gpui_kit::test]

@@ -15,7 +15,7 @@ use clove_core::{
 };
 use gpui_kit::{AppContext as _, Context, Entity, ScrollStrategy, Subscription, Window};
 
-use super::{Inbox, Load, Place};
+use super::{Inbox, Load, Place, selection::Selection};
 use crate::views::search::{SearchAsked, SearchBar};
 
 /// What else is known of a mail that was found.
@@ -98,7 +98,7 @@ impl Inbox {
             _asked: asked,
             _drawn: drawn,
         });
-        self.selection.only(None);
+        self.selection = Selection::default();
         self.check = None;
         self.load = Load::Ready(Arc::from([]));
         // Whatever is still read for the list before must not land here.

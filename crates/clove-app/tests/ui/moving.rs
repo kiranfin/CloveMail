@@ -224,3 +224,55 @@ fn a_folder_with_a_use_is_not_renamed_or_deleted(cx: &mut TestAppContext) {
     app.press("f2");
     assert!(app.shows("folder-name"));
 }
+
+#[gpui_kit::test]
+fn boxes_pick_mails_with_the_mouse_alone(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, [oldest, middle, newest], folders) = setup(&world, cx);
+    pick(&mut app, newest);
+
+    app.click("picking");
+    assert!(!app.shows("reader-mail") && !app.shows("selection"));
+    app.click(row(oldest));
+    assert!(app.shows("selection") && !app.shows("reader-mail"));
+    app.click(row(middle));
+    app.click(row(oldest));
+    app.click("tool-archive");
+
+    assert_eq!(in_folder(&world, folders.inbox), [newest, oldest]);
+    // The boxes stay for the next round.
+    assert!(app.shows("pick-all") && !app.shows("selection"));
+}
+
+#[gpui_kit::test]
+fn the_box_above_ticks_all_and_clears_them_again(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, [oldest, ..], folders) = setup(&world, cx);
+    app.click("picking");
+
+    app.click("pick-all");
+    assert!(app.shows("selection"));
+    app.click("pick-all");
+    assert!(!app.shows("selection"));
+    app.click(row(oldest));
+    app.click("pick-all");
+    app.press("delete");
+
+    assert_eq!(in_folder(&world, folders.inbox), []);
+    assert!(!app.shows("pick-all") && app.shows("inbox-empty"));
+}
+
+#[gpui_kit::test]
+fn space_ticks_a_box_and_escape_takes_the_boxes_away(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, _, _) = setup(&world, cx);
+    app.click("picking");
+
+    app.press("down");
+    assert!(!app.shows("selection") && !app.shows("reader-mail"));
+    app.press("space");
+    assert!(app.shows("selection"));
+    app.press("escape");
+
+    assert!(!app.shows("pick-all") && !app.shows("selection"));
+}

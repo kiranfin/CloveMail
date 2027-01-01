@@ -1,4 +1,4 @@
-//! Which mails are picked: one, or several with Shift and Ctrl.
+//! Which mails are picked: one, several with Shift and Ctrl, or by their boxes.
 
 use std::collections::HashSet;
 
@@ -12,7 +12,9 @@ use super::{Inbox, Load, Place};
 pub(super) struct Selection {
     /// The one the keys are on, and the only one while no more are picked.
     pub(super) cursor: Option<MessageKey>,
-    /// All picked ones while there are two or more, else empty.
+    /// Whether the rows have boxes to tick. Then the cursor alone picks nothing.
+    pub(super) picking: bool,
+    /// All picked ones while there are two or more, else empty. With boxes, all ticked ones.
     pub(super) marked: HashSet<MessageKey>,
     /// Where a range starts.
     anchor: Option<MessageKey>,
@@ -22,7 +24,7 @@ pub(super) struct Selection {
 
 impl Selection {
     pub(super) fn contains(&self, key: MessageKey) -> bool {
-        if self.marked.is_empty() {
+        if self.marked.is_empty() && !self.picking {
             self.cursor == Some(key)
         } else {
             self.marked.contains(&key)
@@ -35,6 +37,26 @@ impl Selection {
         self.anchor = key;
         self.closed = None;
         self.marked.clear();
+    }
+
+    /// Puts the keys on this one. With boxes that ticks nothing and keeps what is ticked.
+    pub(super) fn move_to(&mut self, key: Option<MessageKey>) {
+        if self.picking {
+            self.cursor = key;
+            self.anchor = key;
+            self.closed = None;
+        } else {
+            self.only(key);
+        }
+    }
+
+    /// Gives the rows their boxes, or takes them away again. What several were picked with
+    /// Shift or Ctrl stays ticked.
+    pub(super) fn set_picking(&mut self, picking: bool) {
+        if !picking || self.marked.is_empty() {
+            self.close();
+        }
+        self.picking = picking;
     }
 
     /// Whether this one is picked and no other.
@@ -62,22 +84,29 @@ impl Selection {
             return;
         };
         let start = start.unwrap_or(end);
-        self.marked = listed[start.min(end)..=start.max(end)]
-            .iter()
-            .copied()
-            .collect();
+        // A range adds to the ticked boxes, and replaces what was picked without them.
+        if !self.picking {
+            self.marked.clear();
+        }
+        let range = &listed[start.min(end)..=start.max(end)];
+        self.marked.extend(range.iter().copied());
         self.anchor = listed.get(start).copied();
         self.cursor = Some(to);
         self.settle();
     }
 
     /// Adds `key` or takes it out again.
-    fn toggle(&mut self, key: MessageKey) {
-        if self.marked.is_empty() {
+    pub(super) fn toggle(&mut self, key: MessageKey) {
+        if self.marked.is_empty() && !self.picking {
             self.marked.extend(self.cursor);
         }
         if self.marked.remove(&key) {
-            self.cursor = self.marked.iter().copied().max();
+            // With boxes the keys stay where the box was cleared.
+            self.cursor = if self.picking {
+                Some(key)
+            } else {
+                self.marked.iter().copied().max()
+            };
         } else {
             self.marked.insert(key);
             self.cursor = Some(key);
@@ -86,9 +115,9 @@ impl Selection {
         self.settle();
     }
 
-    /// One picked mail is no selection.
+    /// One picked mail is no selection, unless its box is ticked.
     fn settle(&mut self) {
-        if self.marked.len() < 2 {
+        if !self.picking && self.marked.len() < 2 {
             if let Some(&one) = self.marked.iter().next() {
                 self.cursor = Some(one);
             }
@@ -121,6 +150,8 @@ impl Inbox {
         if held.shift {
             let listed = self.listed_keys();
             self.selection.range(key, &listed);
+        } else if self.selection.picking {
+            self.selection.move_to(Some(key));
         } else if held.control {
             self.selection.toggle(key);
         } else {
@@ -130,7 +161,7 @@ impl Inbox {
         cx.notify();
     }
 
-    /// A click on a row. One on the open mail closes it again, unless it is the second
+    /// A click on a row. With boxes it ticks or clears one. One on the open mail closes it again, unless it is the second
     /// half of a double click.
     pub(super) fn click_row(
         &mut self,
@@ -139,11 +170,20 @@ impl Inbox {
         cx: &mut Context<Self>,
     ) {
         let held = click.modifiers();
-        if held.shift || held.control || !self.selection.is_only(key) {
+        if self.selection.picking && !held.shift {
+            self.toggle_box(key, cx);
+        } else if held.shift || held.control || !self.selection.is_only(key) {
             self.select(key, held, cx);
         } else if click.click_count() < 2 {
             self.close_picked(cx);
         }
+    }
+
+    /// Ticks the box of a row, or clears it.
+    pub(super) fn toggle_box(&mut self, key: MessageKey, cx: &mut Context<Self>) {
+        self.selection.toggle(key);
+        self.open_picked(cx);
+        cx.notify();
     }
 
     /// Closes the open mail.
@@ -214,6 +254,7 @@ impl Inbox {
         let listed = self.listed_keys();
         if let Some(row) = listed.iter().position(|&one| one == key) {
             self.sought = None;
+            self.selection = Selection::default();
             self.selection.only(Some(key));
             self.scroll.scroll_to_item(row, ScrollStrategy::Center);
         }
@@ -266,6 +307,27 @@ mod tests {
 
         selection.keep(&keys(&[1, 3]));
         assert_eq!(selection.place(), None);
+    }
+
+    #[test]
+    fn a_ticked_box_counts_alone_and_the_keys_tick_nothing() {
+        let listed = keys(&[1, 2, 3, 4]);
+        let mut selection = Selection::default();
+        selection.only(Some(MessageKey(1)));
+        selection.set_picking(true);
+        assert!(!selection.contains(MessageKey(1)));
+
+        selection.toggle(MessageKey(2));
+        selection.move_to(Some(MessageKey(4)));
+        assert_eq!(marked(&selection), [2]);
+        assert!(!selection.contains(MessageKey(4)));
+
+        selection.range(MessageKey(3), &listed);
+        assert_eq!(marked(&selection), [2, 3, 4]);
+
+        selection.set_picking(false);
+        assert_eq!(marked(&selection), [] as [i64; 0]);
+        assert_eq!(selection.cursor, None);
     }
 
     #[test]

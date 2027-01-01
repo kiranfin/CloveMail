@@ -2,6 +2,11 @@
 
 ## 0.9.3
 
+- "Auswählen" above the list gives every mail a box, and one above them ticks all. Mails can be
+  picked with the mouse alone, without `Ctrl` or `Shift`. "Fertig" or `Escape` takes the boxes away,
+  and `Space` ticks the row the keys are on. Beside the box over all stands how many are ticked.
+- A second click on an opened address in the side panel closes its folders again. Closing folds them
+  away, as opening unfolds them.
 - A second click on the open mail closes it, and so does `Escape`. The arrow keys go on from there.
 - HTML mails are arranged much more like in a browser: style sheets with tags, classes and ids are
   read, columns line up across rows, no column gets narrower than its longest word, boxes keep their

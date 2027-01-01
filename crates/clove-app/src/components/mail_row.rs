@@ -9,7 +9,13 @@ use gpui_kit::{
 };
 
 use super::{
-    DragChip, Finding, avatar::avatar_of, icon::icon, marked::marked, shown::shown, spoken::spoken,
+    DragChip, Finding,
+    avatar::avatar_of,
+    icon::icon,
+    marked::marked,
+    shown::shown,
+    spoken::spoken,
+    tick_box::{Tick, tick_box},
 };
 use crate::theme::{self, Palette};
 
@@ -49,6 +55,8 @@ pub struct MailRow {
     /// Said in front of the rest while the mail is unread.
     unread: Option<SharedString>,
     selected: bool,
+    /// Whether the box in front is ticked, `None` for a row without one.
+    ticked: Option<bool>,
     /// The words marked in the sender and in the subject.
     marks: (Finding, Finding),
     /// Said for the sign of a mail with files.
@@ -76,6 +84,7 @@ impl MailRow {
             lines,
             unread: None,
             selected: false,
+            ticked: None,
             cursor: false,
             marks: (Finding::default(), Finding::default()),
             files: None,
@@ -94,6 +103,13 @@ impl MailRow {
         on_menu: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_menu = Some(Box::new(on_menu));
+        self
+    }
+
+    /// Puts a box in front of the row, ticked or not, where rows are picked that way.
+    #[must_use]
+    pub fn tickable(mut self, ticked: Option<bool>) -> Self {
+        self.ticked = ticked;
         self
     }
 
@@ -285,6 +301,8 @@ impl RenderOnce for MailRow {
             .map(|mark| (self.lines.address.clone(), mark));
         let face = avatar_of(&self.lines.person, address, behind, cx);
         let (text, said) = text(self.lines, &extras, &c);
+        let ticked = self.ticked.map(Tick::of);
+        let mark = ticked.map(|tick| div().mx(px(3.)).child(tick_box(tick, selected, cx)));
         let ring = if self.cursor {
             c.accent.into()
         } else {
@@ -298,6 +316,7 @@ impl RenderOnce for MailRow {
                 gpui_kit::StatefulInteractiveElement::aria_active_descendant,
             )
             .selected(selected)
+            .when_some(ticked, |this, tick| this.aria_toggled(tick.toggled()))
             .w_full()
             .h(px(MAIL_ROW))
             .flex_shrink_0()
@@ -313,6 +332,7 @@ impl RenderOnce for MailRow {
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
             .when_some(self.carry, |row, carry| carry(row))
+            .children(mark)
             .child(dot)
             .child(div().ml(px(5.)).mr(px(11.)).child(face))
             .child(text)

@@ -53,9 +53,20 @@ impl Inbox {
         true
     }
 
-    /// Escape lets go of the selection, then closes the search, then the open mail.
+    /// Space ticks the box of the row the keys are on, while there are boxes.
+    fn on_space(&mut self, cx: &mut Context<Self>) -> bool {
+        let at = self.selection.place().filter(|_| self.selection.picking);
+        if let Some(key) = at {
+            self.toggle_box(key, cx);
+        }
+        at.is_some()
+    }
+
+    /// Escape takes the boxes away, else it lets go of the selection, then closes the search, then the open mail.
     fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.selection.marked.is_empty() {
+        if self.selection.picking {
+            self.set_picking(false, window, cx);
+        } else if !self.selection.marked.is_empty() {
             self.clear_selection(cx);
         } else if self.search.is_some() {
             self.close_search(window, cx);
@@ -94,7 +105,8 @@ impl Inbox {
         // A key that is held must not sweep the list away.
         let done = !event.is_held
             && (self.on_table_key(event, window, cx)
-                || (event.keystroke.key == "escape" && self.on_escape(window, cx)));
+                || (event.keystroke.key == "escape" && self.on_escape(window, cx))
+                || (event.keystroke.key == "space" && self.on_space(cx)));
         if done {
             cx.stop_propagation();
             return;

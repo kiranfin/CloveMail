@@ -36,7 +36,7 @@ pub struct CheckRow {
     title: SharedString,
     detail: Option<SharedString>,
     side: Option<SharedString>,
-    checked: bool,
+    tick: Tick,
     shape: Shape,
     enabled: bool,
     on_click: ClickHandler,
@@ -55,11 +55,18 @@ impl CheckRow {
             title: shown(title.into()),
             detail: None,
             side: None,
-            checked,
+            tick: Tick::of(checked),
             shape: Shape::Line,
             enabled: true,
             on_click: Box::new(on_click),
         }
+    }
+
+    /// For a box over several things, of which only some may be picked.
+    #[must_use]
+    pub fn tick(mut self, tick: Tick) -> Self {
+        self.tick = tick;
+        self
     }
 
     /// A disabled row is dimmed and ignores clicks.
@@ -102,7 +109,7 @@ impl CheckRow {
 impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
-        let mark = tick_box(Tick::of(self.checked), false, cx);
+        let mark = tick_box(self.tick, false, cx);
         let title = cut_line().child(self.title.clone());
         let columns = self.shape == Shape::Columns;
         let title = if columns {
@@ -123,8 +130,8 @@ impl RenderOnce for CheckRow {
         let text = text.child(title).children(detail);
         Button::new(self.id)
             .accessibility_label(self.title)
-            .selected(self.checked)
-            .aria_toggled(Tick::of(self.checked).toggled())
+            .selected(self.tick == Tick::On)
+            .aria_toggled(self.tick.toggled())
             .when(self.shape != Shape::Inline, gpui_kit::Styled::w_full)
             .min_h(px(28.))
             .py(px(4.))
