@@ -8,6 +8,8 @@ pub const INBOX: Text = Text::new("Posteingang", "Inbox");
 pub const ALL_ADDRESSES: Text = Text::new("Alle Adressen", "All addresses");
 /// In place of the list while it is read.
 pub const LOADING_MAILS: Text = Text::new("Mails werden geladen …", "Loading mail …");
+/// The row at the end of the list while the next ones come in.
+pub const LOADING_MORE: Text = Text::new("Weitere Mails werden geladen", "Loading more mail");
 /// In place of an empty list.
 pub const INBOX_EMPTY: Text = Text::new("Keine Mails", "No mail");
 /// Below it.

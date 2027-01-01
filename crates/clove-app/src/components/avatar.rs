@@ -64,7 +64,8 @@ pub fn avatar(name: &str, cx: &App) -> AnyElement {
 
 /// A dot in `color` with the sign `glyph` at the lower right of the circle, so that the
 /// address is not told by its color alone. `ring` is the color behind the circle, so that the
-/// dot stands apart from it.
+/// dot stands apart from it. The ring is a circle of its own below the dot: GPUI smooths a
+/// border and the fill under it one after the other, which lets the fill show around the border.
 fn badge((color, glyph): (Rgba, &'static str), ring: Rgba) -> Div {
     div()
         .absolute()
@@ -75,10 +76,17 @@ fn badge((color, glyph): (Rgba, &'static str), ring: Rgba) -> Div {
         .items_center()
         .justify_center()
         .rounded(px(8.))
-        .border_2()
-        .border_color(ring)
-        .bg(color)
-        .child(icon(glyph, ring).size(px(9.)))
+        .bg(ring)
+        .child(
+            div()
+                .size(px(12.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .bg(color)
+                .child(icon(glyph, ring).size(px(9.))),
+        )
 }
 
 /// The circle of `name` with the color of the address a mail came to, which is named under the

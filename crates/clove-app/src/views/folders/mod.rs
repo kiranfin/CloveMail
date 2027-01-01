@@ -29,10 +29,17 @@ pub(super) struct Tree {
     focus: FocusHandle,
     cursor: Option<RowKey>,
     scroll: VirtualListScrollHandle,
-    /// The line that was opened last, with a number for each opening, so that what belongs
-    /// below it unfolds.
-    unfolding: Option<(RowKey, u64)>,
-    openings: u64,
+    /// The line that was opened or closed last, while what is below it moves.
+    moving: Option<Moving>,
+    moves: u64,
+}
+
+/// What unfolds below a line, or folds away into it.
+struct Moving {
+    key: RowKey,
+    /// Of its own for each movement, so that every one starts at its beginning.
+    number: u64,
+    closing: bool,
 }
 
 impl Tree {
@@ -46,8 +53,8 @@ impl Tree {
             focus: cx.focus_handle().tab_stop(true),
             cursor: None,
             scroll: VirtualListScrollHandle::new(),
-            unfolding: None,
-            openings: 0,
+            moving: None,
+            moves: 0,
         }
     }
 }
@@ -62,24 +69,42 @@ impl Tree {
         self.focus.focus(window, cx);
     }
 
-    fn unfold(&mut self, key: RowKey) {
-        self.openings += 1;
-        self.unfolding = Some((key, self.openings));
+    /// Starts the movement below `key` and returns its number.
+    fn start_moving(&mut self, key: RowKey, closing: bool) -> u64 {
+        self.moves += 1;
+        let number = self.moves;
+        self.moving = Some(Moving {
+            key,
+            number,
+            closing,
+        });
+        number
+    }
+
+    /// Whether `key` is closed but what was below it is still on its way out.
+    fn folding(&self, key: &RowKey) -> bool {
+        let moving = self.moving.as_ref();
+        moving.is_some_and(|moving| moving.closing && moving.key == *key)
     }
 }
 
 impl Shell {
-    /// How much of its height each line has: less than all while it unfolds.
+    /// How much of its height each line has: less than all while it unfolds or folds away.
     fn shares(&self, lines: &[Line], window: &mut Window, cx: &mut Context<Self>) -> Vec<f32> {
         let mut shares = vec![1.; lines.len()];
-        let Some((key, opening)) = &self.tree.unfolding else {
+        let Some(moving) = &self.tree.moving else {
             return shares;
         };
-        let Some(at) = lines.iter().position(|line| line.key == *key) else {
+        let Some(at) = lines.iter().position(|line| line.key == moving.key) else {
             return shares;
         };
-        let id = ("folder-unfold", *opening);
-        let share = arrived(id, NORMAL, window, cx);
+        let id = ("folder-move", moving.number);
+        let progress = arrived(id, NORMAL, window, cx);
+        let share = if moving.closing {
+            1. - progress
+        } else {
+            progress
+        };
         let depth = lines[at].depth;
         let below = lines[at + 1..].iter().take_while(|line| line.depth > depth);
         let below = at + 1..at + 1 + below.count();
@@ -102,9 +127,29 @@ impl Shell {
             RowKey::Favorite(_) | RowKey::Note(_) | RowKey::New(_) => false,
         };
         if opened {
-            self.tree.unfold(key.clone());
+            self.tree.start_moving(key.clone(), false);
+        } else if !cx.reduce_motion() {
+            self.fold_away(key.clone(), cx);
         }
         cx.notify();
+    }
+
+    /// Keeps what was below `key` listed until it has folded away.
+    fn fold_away(&mut self, key: RowKey, cx: &mut Context<Self>) {
+        let number = self.tree.start_moving(key, true);
+        cx.spawn(async move |shell, cx| {
+            cx.background_executor().timer(NORMAL).await;
+            // The window is closing if the shell is gone.
+            let _ = shell.update(cx, |this, cx| {
+                // Another movement may have started meanwhile.
+                let moving = this.tree.moving.as_ref();
+                if moving.is_some_and(|moving| moving.number == number) {
+                    this.tree.moving = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// Does what a line stands for.
@@ -121,8 +166,13 @@ impl Shell {
             Target::Address(account) => {
                 // The keys go on from the inbox, which is what is marked then.
                 self.tree.cursor = None;
-                if self.tree.open_addresses.insert(*account) {
-                    self.tree.unfold(line.key.clone());
+                // A click on the opened address itself closes it again. The inbox line
+                // below it leads to the same place and leaves it open.
+                let closes = matches!(line.key, RowKey::Address(_)) && line.open == Some(true);
+                if closes {
+                    self.toggle(&line.key, cx);
+                } else if self.tree.open_addresses.insert(*account) {
+                    self.tree.start_moving(line.key.clone(), false);
                     self.remember_open(*account, "", true);
                 }
                 self.show_mails(Place::Address(*account), cx);

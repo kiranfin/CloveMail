@@ -26,13 +26,26 @@ pub const ADDRESSES_NOTE: Text = Text::new(
 pub const EDIT: Text = Text::new("Bearbeiten", "Edit");
 
 /// Below the heading of reading.
-pub const READING_NOTE: Text = Text::new("Was über einer Mail steht.", "What stands above a mail.");
+pub const READING_NOTE: Text = Text::new(
+    "Was beim Lesen einer Mail erscheint.",
+    "What shows when you read a mail.",
+);
 /// What the switch of "at a glance" does.
 pub const GLANCE_NOTE: Text = Text::new(
     "Zeigt über längeren Mails bis zu drei wichtige Sätze daraus, Wort für Wort, und auf der \
      Startseite den wichtigsten. Feste Regeln auf diesem PC wählen sie aus, ohne KI.",
     "Shows up to three sentences of a longer mail above it, word for word, and the most \
      important one on the start page. Fixed rules on this PC choose them, without AI.",
+);
+/// The switch that loads pictures from the web without a click.
+pub const AUTO_PICTURES: Text =
+    Text::new("Bilder automatisch laden", "Load pictures automatically");
+/// What that switch does.
+pub const AUTO_PICTURES_NOTE: Text = Text::new(
+    "Lädt Bilder von außen gleich beim Öffnen einer Mail. Der Absender kann dann sehen, wann \
+     und von welcher IP-Adresse du sie geöffnet hast. Bei Spam bleiben sie blockiert.",
+    "Loads pictures from outside as soon as a mail opens. The sender can then see when and from \
+     which IP address you opened it. For spam they stay blocked.",
 );
 /// Below the heading of writing.
 pub const WRITING_NOTE: Text = Text::new("Gilt für alle Adressen.", "Applies to every address.");

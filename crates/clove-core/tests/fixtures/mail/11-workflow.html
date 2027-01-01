@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { background-color: #ffffff; color: #1f2328; margin: 0; }
+  .container { max-width: 600px; margin: 0 auto; }
+  .box { border: 1px solid #d1d9e0; border-radius: 6px; }
+  .box td.head { padding: 24px 16px; }
+  .muted { color: #59636e; font-size: 12px; }
+  .button { display: inline-block; background-color: #1f883d; color: #ffffff; padding: 8px 16px; border-radius: 6px; font-weight: 600; }
+  .row td { border-top: 1px solid #d1d9e0; padding: 12px 8px; vertical-align: top; }
+  .footer { color: #59636e; font-size: 12px; text-align: center; padding: 24px 0 0 0; }
+  @media (max-width: 480px) { .container { width: 100% !important; } .muted { display: none; } }
+</style></head>
+<body>
+<table class="container" align="center" width="100%" cellpadding="0" cellspacing="0">
+  <tr><td style="padding:16px 0">
+    <table cellpadding="0" cellspacing="0"><tr>
+      <td width="40" valign="middle"><img src="https://img.example.com/mark.png" width="32" height="32" alt="Buildbot"></td>
+      <td valign="middle"><h2 style="margin:0;font-size:20px">[sample/lighthouse] Build failed: Checks on main</h2></td>
+    </tr></table>
+  </td></tr>
+  <tr><td>
+    <table class="box" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td class="head" align="center" colspan="3">
+        <p><b>Checks: 2 of 3 jobs have failed</b></p>
+        <a class="button" href="https://ci.example.com/run/42">Open the run</a>
+      </td></tr>
+      <tr class="row">
+        <td width="24"><img src="https://img.example.com/fail.png" width="16" height="16" alt="failed"></td>
+        <td><b>Checks / build-windows</b><br><span class="muted">Failed after 3 minutes and 12 seconds</span></td>
+        <td align="right"><a href="https://ci.example.com/run/42#a"><img src="https://img.example.com/note.png" width="16" height="16" alt="annotations"></a> 2 notes</td>
+      </tr>
+      <tr class="row">
+        <td width="24"><img src="https://img.example.com/fail.png" width="16" height="16" alt="failed"></td>
+        <td><b>Checks / dependencies</b><br><span class="muted">Failed after 41 seconds</span></td>
+        <td align="right">1 note</td>
+      </tr>
+      <tr class="row">
+        <td width="24"><img src="https://img.example.com/ok.png" width="16" height="16" alt="passed"></td>
+        <td><b>Checks / formatting</b><br><span class="muted">Passed after 18 seconds</span></td>
+        <td></td>
+      </tr>
+    </table>
+  </td></tr>
+  <tr><td class="footer">You are receiving this because you follow this project.<br>
+    <a href="https://ci.example.com/settings">Manage your notifications</a></td></tr>
+</table>
+</body></html>

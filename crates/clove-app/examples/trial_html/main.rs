@@ -1,6 +1,7 @@
 //! Trial A: newsletters without a web view, three ways side by side.
 //! `cargo run -p clove-app --example trial_html -- <folder with .html or .eml files>`
 //! Without a folder it shows the made up fixtures. Nothing is fetched and nothing is logged.
+//! `CLOVE_TRIAL_SCHEME` picks the color scheme, for example `Graphit`.
 
 mod load;
 
@@ -11,7 +12,10 @@ use clove_app::{
     components::{MailView, NavEntry, Scrolled, Segmented, SmoothScroll, icon, title_bar},
     theme,
 };
-use clove_core::mail_html::{simplified, to_html};
+use clove_core::{
+    Appearance, ColorScheme,
+    mail_html::{simplified, to_html},
+};
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Image, ImageSource, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, Styled as _, TitlebarOptions, Window, WindowOptions,
@@ -199,11 +203,28 @@ fn folder() -> PathBuf {
     )
 }
 
+/// The scheme named in `CLOVE_TRIAL_SCHEME`, to look at the mails in another one.
+fn chosen_scheme() -> Option<ColorScheme> {
+    let named = std::env::var("CLOVE_TRIAL_SCHEME").ok()?;
+    ColorScheme::ALL
+        .into_iter()
+        .find(|scheme| format!("{scheme:?}").eq_ignore_ascii_case(&named))
+}
+
 fn main() {
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(|cx| {
             app::init(cx);
+            if let Some(scheme) = chosen_scheme() {
+                theme::apply(
+                    Appearance {
+                        scheme,
+                        ..Appearance::default()
+                    },
+                    cx,
+                );
+            }
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
                     title: Some("Clove Mail Trial A".into()),

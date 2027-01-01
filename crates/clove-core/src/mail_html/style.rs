@@ -1,21 +1,22 @@
-//! The few looks that are taken from attributes and inline styles.
+//! The few looks that are taken from attributes, style sheets and inline styles.
 
 use super::{Align, Width};
 use crate::AccentColor;
 
-/// The declarations of a `style` attribute. Later ones win.
+/// The declarations that count for an element. Later ones win.
 #[derive(Debug, Default)]
 pub(super) struct Style<'a>(Vec<(&'a str, &'a str)>);
 
 impl<'a> Style<'a> {
-    pub(super) fn of(attribute: &'a str) -> Self {
-        let declarations = attribute.split(';').filter_map(|declaration| {
+    /// Adds the declarations of `written`, which win over those before.
+    pub(super) fn add(&mut self, written: &'a str) {
+        let declarations = written.split(';').filter_map(|declaration| {
             let (name, value) = declaration.split_once(':')?;
             let value = value.trim();
             let value = value.strip_suffix("!important").unwrap_or(value);
             Some((name.trim(), value.trim()))
         });
-        Self(declarations.collect())
+        self.0.extend(declarations);
     }
 
     pub(super) fn get(&self, name: &str) -> Option<&'a str> {
@@ -42,6 +43,7 @@ impl<'a> Style<'a> {
 
 const NAMED: &[(&str, u32)] = &[
     ("black", 0x00_00_00),
+    ("windowtext", 0x00_00_00),
     ("white", 0xff_ff_ff),
     ("red", 0xff_00_00),
     ("green", 0x00_80_00),
@@ -103,12 +105,19 @@ pub(super) fn color(value: &str) -> Option<AccentColor> {
         .or_else(|| hex(value))
 }
 
-/// A whole number of pixels from `12`, `12px` or `12.5px`.
+/// A whole number of pixels from `12`, `12px`, `12.5px` or `9pt`, as Word writes it.
 pub(super) fn pixels(value: &str) -> Option<u16> {
     let value = value.trim();
-    let number = value.strip_suffix("px").unwrap_or(value).trim();
+    let points = value.strip_suffix("pt");
+    let number = points.or_else(|| value.strip_suffix("px"));
+    let number = number.unwrap_or(value).trim();
     let whole = number.split_once('.').map_or(number, |(whole, _)| whole);
-    whole.parse().ok()
+    let whole: u16 = whole.parse().ok()?;
+    // Three points are four pixels.
+    Some(match points {
+        Some(_) => whole.saturating_add(whole.saturating_add(1) / 3),
+        None => whole,
+    })
 }
 
 pub(super) fn width(value: &str) -> Option<Width> {
@@ -128,8 +137,29 @@ pub(super) fn align(value: &str) -> Option<Align> {
     }
 }
 
-/// The first number of a `padding` shorthand, kept within reason.
-pub(super) fn padding(value: &str) -> Option<u8> {
-    let first = value.split_whitespace().next()?;
-    pixels(first).map(|p| u8::try_from(p.min(40)).unwrap_or(40))
+/// Pixels of room or of a line, kept within reason.
+pub(super) fn room(value: &str) -> Option<u8> {
+    pixels(value).map(|p| u8::try_from(p.min(40)).unwrap_or(40))
+}
+
+/// The parts of a shorthand of one to four values, as top, right, bottom and left.
+pub(super) fn sides(value: &str) -> Option<[&str; 4]> {
+    let mut parts = value.split_whitespace();
+    let top = parts.next()?;
+    let right = parts.next().unwrap_or(top);
+    let bottom = parts.next().unwrap_or(top);
+    let left = parts.next().unwrap_or(right);
+    Some([top, right, bottom, left])
+}
+
+/// The first color among the words of a shorthand such as `1px solid #ccc`.
+pub(super) fn color_in(value: &str) -> Option<AccentColor> {
+    if let Some(at) = value.find("rgb") {
+        let end = value[at..].find(')')?;
+        return color(&value[at..=at + end]);
+    }
+    let words = value.split_whitespace();
+    // A bare number is a width, not a color without its `#`.
+    let mut words = words.filter(|w| !w.chars().next().is_some_and(|c| c.is_ascii_digit()));
+    words.find_map(color)
 }

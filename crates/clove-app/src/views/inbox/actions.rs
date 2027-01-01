@@ -30,9 +30,10 @@ impl Inbox {
         mails.iter().find(|mail| mail.key == key)
     }
 
-    /// The picked mail and whether it was read, `None` while several are picked.
+    /// The picked mail and whether it was read, `None` while several are picked or the rows
+    /// have boxes.
     pub(crate) fn picked(&self) -> Option<(MessageKey, bool)> {
-        if !self.selection.marked.is_empty() {
+        if self.selection.picking || !self.selection.marked.is_empty() {
             return None;
         }
         let mail = self.mail(self.selection.cursor?)?;
@@ -220,8 +221,8 @@ impl Inbox {
             let stays = |key: &&MessageKey| !gone.contains(key);
             let below = listed[row..].iter().find(stays);
             let next = below.or_else(|| listed[..row].iter().rfind(stays));
-            self.selection.only(next.copied());
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.selection.move_to(next.copied());
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
         if let Load::Ready(mails) = &self.load {
             let rest = mails.iter().filter(|mail| !gone.contains(&mail.key));

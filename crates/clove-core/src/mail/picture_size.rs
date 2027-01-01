@@ -28,6 +28,27 @@ pub fn decoded_pixels(bytes: &[u8]) -> Option<u64> {
     }
 }
 
+/// Whether parts of a picture may let what is behind it through, as logos do. Told from its
+/// header, so it can say yes for one that has no such part.
+#[must_use]
+pub fn may_be_see_through(bytes: &[u8]) -> bool {
+    match bytes {
+        [0x89, b'P', b'N', b'G', ..] => {
+            let alpha = matches!(bytes.get(25), Some(4 | 6));
+            let start = &bytes[..bytes.len().min(4096)];
+            alpha || start.windows(4).any(|at| at == b"tRNS")
+        }
+        [b'G', b'I', b'F', b'8', ..] => bytes
+            .windows(4)
+            .any(|at| at[..3] == [0x21, 0xf9, 4] && at[3] & 1 == 1),
+        [b'R', b'I', b'F', b'F', ..] => match bytes.get(12..16) {
+            Some(b"VP8X") => bytes.get(20).is_some_and(|flags| flags & 0x10 != 0),
+            chunk => chunk == Some(b"VP8L"),
+        },
+        _ => false,
+    }
+}
+
 /// The number in `length` bytes from `at`, least significant first.
 fn little(bytes: &[u8], at: usize, length: usize) -> Option<u64> {
     let part = bytes.get(at..at.checked_add(length)?)?;
@@ -183,6 +204,19 @@ mod tests {
             webp.extend(b"ANMF\0\0\0\0");
         }
         assert_eq!(decoded_pixels(&webp), Some(600 * 400 * 3));
+    }
+
+    #[test]
+    fn only_pictures_with_holes_are_see_through() {
+        let mut png = png_of(2, 2);
+        png.resize(25, 0);
+        for (kind, holes) in [(2, false), (6, true)] {
+            png.push(kind);
+            assert_eq!(may_be_see_through(&png), holes, "{kind}");
+            png.pop();
+        }
+        assert!(!may_be_see_through(&gif_of(2, 2, 1)));
+        assert!(!may_be_see_through(b"\xff\xd8\xff"));
     }
 
     #[test]

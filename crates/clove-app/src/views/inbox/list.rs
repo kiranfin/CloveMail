@@ -16,8 +16,8 @@ use super::{
 };
 use crate::{
     components::{
-        ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
-        address_color, panel, said, state_screen, surface, symbol_glyph,
+        ActionButton, ButtonKind, Cascade, LoadingRow, MailLines, MailRow, OpenMenu, PanelHeading,
+        Scrolled, address_color, panel, said, state_screen, surface, symbol_glyph,
     },
     strings, theme,
     views::start_page::{kind_glyph, kind_name},
@@ -74,12 +74,15 @@ impl Inbox {
         let pick = cx.listener(
             move |this: &mut Self, event: &ClickEvent, window: &mut Window, cx| {
                 this.focus.focus(window, cx);
-                this.select(key, event.modifiers(), cx);
+                this.click_row(key, event, cx);
             },
         );
         let number = u64::try_from(key.0).unwrap_or_default();
         let inbox = cx.entity().downgrade();
+        let ticked = self.selection.picking;
+        let ticked = ticked.then(|| self.selection.contains(key));
         let row = MailRow::new(("mail", number), lines, pick)
+            .tickable(ticked)
             .on_menu(move |position, window, cx| {
                 // The window is closing if the inbox is gone; then there is nothing to do.
                 let _ = inbox.update(cx, |this, cx| this.open_menu(key, position, window, cx));
@@ -87,10 +90,8 @@ impl Inbox {
             .unread(!mail.seen, strings::UNREAD)
             .starred(mail.flagged, strings::STARRED)
             .spam(mail.spam, strings::MARKED_SPAM)
-            .selected(
-                self.selection.contains(key),
-                cursor && self.selection.cursor == Some(key),
-            )
+            .selected(self.selection.contains(key), false)
+            .ringed(cursor && self.selection.place() == Some(key))
             .carried(dragged, words);
         self.found_row(row, key)
     }
@@ -102,13 +103,20 @@ impl Inbox {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let shown = self.rows_shown();
+        // The row after the last mail row is the loading one.
+        let at_end = self.has_more() && range.end > shown;
+        if at_end {
+            self.load_more(window, cx);
+        }
         let Load::Ready(mails) = &self.load else {
             return Vec::new();
         };
         let mails = mails.clone();
         let now = ZonedDateTime::now();
         let cursor = self.focus.is_focused(window);
-        let places = self.listed.get(range).unwrap_or_default();
+        let end = range.end.min(shown);
+        let places = self.listed.get(range.start..end).unwrap_or_default();
         let parts = Cascade::of("inbox-rows-in", self.shows, window, cx);
         // Gathered for the first picked row, if one is on screen.
         let picked = OnceCell::new();
@@ -125,11 +133,14 @@ impl Inbox {
                 rows.push(parts.part(rows.len(), row).into_any_element());
             }
         }
+        if at_end {
+            rows.push(LoadingRow::new(strings::LOADING_MORE).into_any_element());
+        }
         rows
     }
 
     pub(super) fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
-        let count = self.listed.len();
+        let count = self.rows_shown() + usize::from(self.has_more());
         let list = uniform_list("mail-rows", count, cx.processor(Self::rows));
         let list = Scrolled::rows("mail-scroll", list, &self.scroll).size_full();
         div()
@@ -140,6 +151,7 @@ impl Inbox {
             .flex_col()
             .children(self.trouble(cx))
             .children(self.trash_tools(cx))
+            .children(self.all_box(cx))
             .child(list.flex_1().min_h_0())
             .into_any_element()
     }
@@ -160,7 +172,7 @@ impl Inbox {
         Some(row.child(button).into_any_element())
     }
 
-    fn heading(&self, cx: &Context<Self>) -> PanelHeading {
+    fn heading(&self, cx: &mut Context<Self>) -> PanelHeading {
         let muted = theme::current(cx).colors.muted;
         let only = self.place.account();
         let only = self.accounts.iter().find(|a| Some(a.id) == only);
@@ -175,13 +187,14 @@ impl Inbox {
                 icon: "search",
                 title: Self::result_texts(search).0,
                 active: true,
-                tools: vec![
+                tools: self.tools(
                     place
                         .min_w_0()
                         .truncate()
                         .text_color(muted)
                         .into_any_element(),
-                ],
+                    cx,
+                ),
             };
         }
         let (icon, title) = match &self.place {
@@ -196,7 +209,7 @@ impl Inbox {
             icon,
             title,
             active: true,
-            tools: vec![place.into_any_element()],
+            tools: self.tools(place.into_any_element(), cx),
         }
     }
 
@@ -220,7 +233,10 @@ impl Inbox {
             strings::SELECTED_HINT.into(),
             strings::SELECTION_KEYS.into(),
         ];
-        let heading = format!("{count} {}", strings::SELECTED);
+        let heading = match count {
+            1 => strings::ONE_SELECTED.get().to_owned(),
+            count => format!("{count} {}", strings::SELECTED),
+        };
         let screen = state_screen("selection", None, heading, details, vec![clear], cx);
         surface(screen, cx)
     }

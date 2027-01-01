@@ -90,7 +90,8 @@ impl Shell {
         for (at, account) in self.book.accounts().iter().enumerate() {
             let open = self.tree.open_addresses.contains(&account.id) && !narrow;
             lines.push(self.address_line(account, at, open, cx));
-            if open {
+            let folding = self.tree.folding(&RowKey::Address(account.id)) && !narrow;
+            if open || folding {
                 self.folder_lines(account, &mut lines, cx);
             }
         }
@@ -136,7 +137,15 @@ impl Shell {
             .collect();
         let open = self.tree.open_folders.iter();
         let open = open.filter(|(of, _)| *of == account);
-        let open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
+        let mut open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
+        // A folder that folds away lists what is below until it is gone.
+        if let Some(moving) = &self.tree.moving
+            && let RowKey::Folder(of, path) = &moving.key
+            && moving.closing
+            && *of == account
+        {
+            open.insert(path.clone());
+        }
         let rows = folder_rows(&shown_folders(&tree), &open).into_iter();
         // How many of each level were listed already.
         let mut listed: HashMap<u64, usize> = HashMap::new();
@@ -148,6 +157,9 @@ impl Shell {
             let list = level_number(account, above);
             let at = listed.entry(list).or_default();
             let mut line = self.folder_line(account, color, row, cx);
+            if self.tree.folding(&line.key) {
+                line.open = Some(false);
+            }
             line.beside = movable.then_some((list, *at));
             *at += 1;
             lines.push(line);

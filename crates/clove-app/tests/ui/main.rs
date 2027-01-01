@@ -28,6 +28,8 @@ mod modals;
 mod motion;
 mod moving;
 mod notifications;
+mod paging;
+mod pictures;
 mod providers;
 mod reader;
 mod recipients;

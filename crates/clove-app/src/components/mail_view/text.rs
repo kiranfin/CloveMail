@@ -43,7 +43,7 @@ pub struct Spot {
 }
 
 /// Heights of headings 1 to 6, in pixels.
-const HEADINGS: [f32; 6] = [24., 20., 17., 15., 14., 13.];
+pub(super) const HEADINGS: [f32; 6] = [24., 20., 17., 15., 14., 13.];
 
 /// The whole text and where each look and each link begins and ends.
 struct Runs {
@@ -55,9 +55,11 @@ struct Runs {
 impl Painter {
     fn look(&self, marks: &Marks) -> HighlightStyle {
         let linked = marks.link.is_some() && !self.inert;
-        let link_color = (linked && self.ink == self.paper.text).then_some(self.paper.accent);
+        let link_color =
+            (linked && self.ground.ink == self.paper.text).then_some(self.paper.accent);
+        let own = marks.color.map(|color| rgba(self.letters(color)));
         HighlightStyle {
-            color: marks.color.map(rgba).or(link_color).map(Into::into),
+            color: own.or(link_color).map(Into::into),
             font_weight: marks.bold.then_some(FontWeight::SEMIBOLD),
             font_style: marks.italic.then_some(FontStyle::Italic),
             underline: (marks.underline || linked).then(|| UnderlineStyle {

@@ -14,7 +14,8 @@ use crate::{
     reader::{arrives, open_inbox, pick, started},
 };
 
-const BODY: &str = "<p><a href=\"https://win.example\">Gewinn</a></p>";
+const BODY: &str = "<p><a href=\"https://win.example\">Gewinn</a></p>\
+    <img src=\"https://win.example/a.png\" width=\"200\">";
 
 /// The app with one mail in its inbox, which is picked. With `junk` the address has a spam
 /// folder.
@@ -110,6 +111,21 @@ fn in_the_spam_folder_links_and_pictures_are_off(cx: &mut TestAppContext) {
     app.click("not-spam");
 
     assert_eq!(world.mail_store().inbox(i64::MAX).unwrap().len(), 1);
+}
+
+#[gpui_kit::test]
+fn turning_pictures_on_loads_none_for_what_looks_like_spam(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, _, _) = setup(&world, cx, false);
+    app.press("j");
+
+    app.press("ctrl-,");
+    app.click("section-reading");
+    app.click("settings-pictures");
+    app.press("escape");
+
+    assert!(app.shows("spam-line") && app.shows("pictures-line"));
+    assert!(world.servers.pictures_asked.lock().unwrap().is_empty());
 }
 
 #[gpui_kit::test]

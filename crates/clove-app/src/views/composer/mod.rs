@@ -4,6 +4,7 @@ mod files;
 mod page;
 mod recipients;
 mod save;
+mod sender;
 
 use std::{path::PathBuf, rc::Rc};
 
@@ -55,6 +56,7 @@ pub(crate) struct Composer {
     written: Draft,
     account: AccountId,
     from: String,
+    choosing: sender::Choosing,
     to: Entity<Recipients>,
     cc: Entity<Recipients>,
     bcc: Entity<Recipients>,
@@ -118,6 +120,7 @@ impl Composer {
             id,
             account: draft.account,
             from: draft.from.clone(),
+            choosing: sender::Choosing::default(),
             copies_shown: !draft.cc.is_empty() || !draft.bcc.is_empty(),
             saving: save::Saving::of(id.is_some() && !on_server),
             awaits_reply: draft.awaits_reply,
@@ -151,6 +154,8 @@ impl Composer {
         cx: &mut Context<Self>,
     ) {
         self.senders = senders.to_vec();
+        // An open choice would still offer the old addresses.
+        self.choosing.menu = None;
         let known = identities(self.senders.iter().map(|(a, s)| (a, s)))
             .iter()
             .any(|one| one.account == self.account && one.address == self.from);

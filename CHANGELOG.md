@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.3
+
+- Fixed: pictures from the web were fetched after "Bilder laden" but never shown, their boxes
+  stayed empty.
+- "Bilder automatisch laden" in the settings under "Lesen" loads pictures from the web as soon as
+  a mail opens. It is off by default, and spam never loads them by itself.
+- Writing a mail, "Von" shows only the chosen address. A click opens the list of all addresses,
+  instead of all of them standing above the mail.
+- The list of mails starts with the newest 200 and takes on the next 200 at its end, which shows
+  three moving dots for a moment. "Alle
+  auswählen", the counts and the keys still go by all mails.
+- "Auswählen" above the list gives every mail a box, and one above them ticks all. Mails can be
+  picked with the mouse alone, without `Ctrl` or `Shift`. "Fertig" or `Escape` takes the boxes away,
+  and `Space` ticks the row the keys are on. Beside the box over all stands how many are ticked.
+- A second click on an opened address in the side panel closes its folders again. Closing folds them
+  away, as opening unfolds them.
+- A second click on the open mail closes it, and so does `Escape`. The arrow keys go on from there.
+- HTML mails are arranged much more like in a browser: style sheets with tags, classes and ids are
+  read, columns line up across rows, no column gets narrower than its longest word, boxes keep their
+  spacing, borders, rounded corners and width, and a blocked icon is a quiet box instead of a strip
+  of letters. Tables with the old `border` attribute show their lines, thin rows become a line, and
+  font sizes in points, as Word writes them, count.
+- In a dark scheme mails are dark too. "Hell anzeigen" below a mail shows it on light paper, for the
+  ones that look wrong.
+- Fixed: the sign of the address on a sender's circle had colored pixels around its dark ring.
+
 ## 0.9.2
 
 - Fixed: the search for a newer version found nothing, as GitHub leaves pre-releases out of its

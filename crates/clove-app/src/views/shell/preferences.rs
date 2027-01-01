@@ -8,6 +8,7 @@ use gpui_kit::{Context, Window};
 
 use super::{Shell, ToggleSidebar};
 use crate::{
+    autoloading,
     data::SETTINGS,
     glancing,
     strings::{self, Spoken, Text},
@@ -68,6 +69,7 @@ impl Shell {
         strings::speak(self.settings.language.language(self.system));
         cx.set_global(Spoken);
         glancing::set(self.settings.glance, cx);
+        autoloading::set(self.settings.load_pictures, cx);
         text_size::set(self.settings.mail_text, cx);
         theme::apply(self.settings.appearance, cx);
         cx.set_reduce_motion(self.settings.motion.reduces(self.asked.comfort.animations));
@@ -148,6 +150,10 @@ impl Shell {
             },
             cx,
         );
+    }
+
+    pub(super) fn toggle_pictures(&mut self, cx: &mut Context<Self>) {
+        self.change_settings(|settings| settings.load_pictures ^= true, cx);
     }
 
     pub(super) fn remember_window(&mut self, window: &Window, cx: &mut Context<Self>) {

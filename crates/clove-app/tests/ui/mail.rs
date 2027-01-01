@@ -9,8 +9,8 @@ use clove_app::{
 use clove_core::mail_html::{self, Document, simplified};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AppContext as _, Context, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
-    TestAppContext, Window, base::Root, div, point, px,
+    AppContext as _, Context, ElementId, IntoElement, Modifiers, MouseButton, ParentElement as _,
+    Pixels, Render, TestAppContext, VisualTestContext, Window, base::Root, div, point, px,
 };
 
 struct Page(Rc<Document>);
@@ -40,6 +40,65 @@ fn every_made_up_mail_is_drawn(cx: &mut TestAppContext) {
             window.run_until_parked();
         }
     }
+}
+
+/// A window that shows one mail.
+fn drawn<'a>(html: &str, cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
+    let mail = mail_html::parse(html);
+    cx.update(app::init);
+    let (_, window) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|_| Page(Rc::new(mail)));
+        Root::new(page, window, cx)
+    });
+    window.run_until_parked();
+    window
+}
+
+/// Where the cell of the first table stands, and how wide it is.
+fn cell(window: &mut VisualTestContext, row: usize, number: usize) -> (Pixels, Pixels) {
+    let id = ElementId::Name(format!("mail-cell-0-{row}-{number}").into());
+    let bounds = window.update(|window, _| window.find(id).bounds());
+    (bounds.origin.x, bounds.size.width)
+}
+
+#[gpui_kit::test]
+fn the_cells_of_a_column_line_up_across_its_rows(cx: &mut TestAppContext) {
+    let window = drawn(
+        "<table><tr><td>a</td><td>A much longer second cell of the first row</td></tr>\
+         <tr><td>Longer first cell</td><td>b</td></tr>\
+         <tr><td colspan=2>Over both</td></tr></table>",
+        cx,
+    );
+
+    assert_eq!(cell(window, 0, 0), cell(window, 1, 0));
+    assert_eq!(cell(window, 0, 1), cell(window, 1, 1));
+    let (first, second, both) = (cell(window, 0, 0), cell(window, 0, 1), cell(window, 2, 0));
+    assert_eq!(both.0, first.0);
+    assert!(
+        (both.1 - (second.0 + second.1 - first.0)).abs() < px(1.),
+        "{both:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn no_cell_gets_narrower_than_its_longest_word(cx: &mut TestAppContext) {
+    let word = "Donaudampfschifffahrtsgesellschaft";
+    let alone = format!("<table><tr><td>{word}</td><td></td></tr></table>");
+    let crowded = format!(
+        "<table width=\"100%\"><tr><td width=\"5%\">{word}</td><td>{}</td></tr></table>",
+        "many words that want all the room ".repeat(40)
+    );
+
+    let window = drawn(&alone, cx);
+    let needed = cell(window, 0, 0).1;
+    let window = drawn(&crowded, cx);
+
+    assert!(needed > px(50.), "{needed:?}");
+    assert!(
+        cell(window, 0, 0).1 >= needed,
+        "{:?} {needed:?}",
+        cell(window, 0, 0)
+    );
 }
 
 #[gpui_kit::test]

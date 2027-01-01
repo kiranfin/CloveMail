@@ -1,12 +1,15 @@
 //! Goes through the tree of a mail and keeps what is allowed.
 
+use std::rc::Rc;
+
 use markup5ever_rcdom::{Handle, NodeData};
 
 use super::{
-    Align, Block, Button, Cell, Document, Marks, Picture, PictureSource,
-    element::{attribute, frame_of, heading_level, marks_of},
+    Align, Block, Cell, Document, Frame, Marks,
+    element::{Around, attribute, frame_of, heading_level, marks_of},
     inline::Flow,
     limits::{self, MAX_DEPTH},
+    sheet::Sheet,
     style::{self, Style},
     table::framed,
 };
@@ -16,9 +19,6 @@ const MAX_BLOCKS: usize = 10_000;
 
 /// More letters than this and the rest is left out, for the same reason.
 const MAX_TEXT: usize = 200_000;
-
-/// Longest words that stand for a picture, in characters.
-const MAX_ALT: usize = 1000;
 
 /// Never shown, with everything inside.
 const DROPPED: &[&str] = &[
@@ -56,11 +56,18 @@ const LINES: &[&str] = &[
 struct Context {
     marks: Marks,
     align: Align,
+    /// The alignment comes from `align` or `<center>`, which does not reach into tables.
+    by_attribute: bool,
     preformatted: bool,
+    /// Where boxes inside stand, as `align` and `<center>` ask.
+    boxes: Align,
+    /// The same for the element itself, which its parent asked for.
+    around: Align,
 }
 
 pub(super) struct Walker {
     context: Context,
+    sheet: Rc<Sheet>,
     blocks_left: usize,
     text_left: usize,
     depth: usize,
@@ -77,42 +84,89 @@ impl Walker {
         self.blocks_left == 0
     }
 
+    /// The rules of the style sheets, to be asked about an element.
+    pub(super) fn sheet(&self) -> Rc<Sheet> {
+        Rc::clone(&self.sheet)
+    }
+
     /// A node with everything inside as an area of its own.
     pub(super) fn cell(&mut self, node: &Handle) -> Cell {
+        self.cell_in(node, Around::default()).unwrap_or_default()
+    }
+
+    /// The same with what it takes over from around it, unless it is hidden.
+    pub(super) fn cell_in(&mut self, node: &Handle, mut around: Around) -> Option<Cell> {
+        let sheet = self.sheet();
         let written = attribute(node, "style").unwrap_or_default();
-        let style = Style::of(&written);
+        let style = sheet.style_of(node, &written);
         if style.hides() {
-            return Cell::default();
+            return None;
         }
         self.blocks_left = self.blocks_left.saturating_sub(1);
         let outer = self.context.clone();
         self.enter("td", node, &style);
         let mut flow = Flow::default();
         self.children(node, &mut flow);
+        around.place = self.context.around;
         self.context = outer;
-        Cell {
-            frame: frame_of(node, &style),
+        Some(Cell {
+            frame: frame_of(node, &style, around),
             blocks: flow.finish(),
-        }
+            span: 1,
+        })
+    }
+
+    /// The looks of the element that is walked.
+    pub(super) fn frame(&self, node: &Handle, style: &Style) -> Frame {
+        let around = Around {
+            place: self.context.around,
+            ..Around::default()
+        };
+        frame_of(node, style, around)
+    }
+
+    pub(super) fn link(&self) -> Option<String> {
+        self.context.marks.link.clone()
+    }
+
+    pub(super) fn ink_and_align(&self) -> (Option<crate::AccentColor>, Align) {
+        (self.context.marks.color, self.context.align)
+    }
+
+    pub(super) fn words(&mut self, text: &str, flow: &mut Flow) {
+        flow.words(text, &self.context.marks, self.context.align);
+    }
+
+    pub(super) fn count_remote(&mut self, remote: bool) {
+        self.remote += usize::from(remote);
     }
 
     /// Takes over what an element says about the text inside.
     fn enter(&mut self, name: &str, node: &Handle, style: &Style) {
         let marks = std::mem::take(&mut self.context.marks);
         self.context.marks = marks_of(name, node, style, marks);
-        let align = style
-            .get("text-align")
-            .and_then(style::align)
-            .or_else(|| attribute(node, "align").and_then(|a| style::align(&a)))
-            .or((name == "center").then_some(Align::Center));
+        let styled = style.get("text-align").and_then(style::align);
+        let old = attribute(node, "align").and_then(|a| style::align(&a));
+        let old = old.or((name == "center").then_some(Align::Center));
+        self.context.around = self.context.boxes;
         // The alignment of a table places the table, not the words in it.
-        if name != "table" {
-            self.context.align = align.unwrap_or(self.context.align);
+        if name == "table" {
+            self.context.boxes = Align::Left;
+            if self.context.by_attribute {
+                self.context.align = Align::Left;
+            }
+            self.context.align = styled.unwrap_or(self.context.align);
+        } else {
+            if let Some(align) = styled.or(old) {
+                self.context.align = align;
+                self.context.by_attribute = styled.is_none();
+            }
+            self.context.boxes = old.unwrap_or(self.context.boxes);
         }
         self.context.preformatted |= name == "pre";
     }
 
-    fn children(&mut self, node: &Handle, flow: &mut Flow) {
+    pub(super) fn children(&mut self, node: &Handle, flow: &mut Flow) {
         for child in node.children.borrow().iter() {
             self.node(child, flow);
         }
@@ -151,8 +205,9 @@ impl Walker {
     }
 
     fn element(&mut self, name: &str, node: &Handle, flow: &mut Flow) {
+        let sheet = self.sheet();
         let written = attribute(node, "style").unwrap_or_default();
-        let style = Style::of(&written);
+        let style = sheet.style_of(node, &written);
         if DROPPED.contains(&name) || style.hides() || attribute(node, "hidden").is_some() {
             return;
         }
@@ -190,7 +245,7 @@ impl Walker {
         }
     }
 
-    fn add(&mut self, block: Block, flow: &mut Flow) {
+    pub(super) fn add(&mut self, block: Block, flow: &mut Flow) {
         self.blocks_left = self.blocks_left.saturating_sub(1);
         flow.add(block);
     }
@@ -199,7 +254,7 @@ impl Walker {
     fn lines(&mut self, node: &Handle, style: &Style, flow: &mut Flow) {
         self.blocks_left = self.blocks_left.saturating_sub(1);
         flow.end_line();
-        let frame = frame_of(node, style);
+        let frame = self.frame(node, style);
         if frame.is_plain() {
             self.children(node, flow);
             flow.end_line();
@@ -208,14 +263,17 @@ impl Walker {
         let mut inner = Flow::default();
         self.children(node, &mut inner);
         let blocks = inner.finish();
-        flow.blocks.extend(framed(Cell { frame, blocks }));
+        let cell = Cell {
+            frame,
+            blocks,
+            span: 1,
+        };
+        flow.blocks.extend(framed(cell));
     }
 
     fn wrapped_table(&mut self, node: &Handle, style: &Style, flow: &mut Flow) {
         flow.end_line();
-        let blocks = self.table(node);
-        let frame = frame_of(node, style);
-        for block in framed(Cell { frame, blocks }) {
+        for block in self.table(node, style) {
             self.add(block, flow);
         }
     }
@@ -238,70 +296,6 @@ impl Walker {
             self.add(Block::List { ordered, items }, flow);
         }
     }
-
-    fn picture(&mut self, node: &Handle, style: &Style, flow: &mut Flow) {
-        let size = |name: &str| {
-            let written = style.get(name).and_then(style::pixels);
-            written.or_else(|| attribute(node, name).and_then(|v| style::pixels(&v)))
-        };
-        let (width, height) = (size("width"), size("height"));
-        // Pixels that only tell the sender about the opening.
-        if width.is_some_and(|w| w <= 2) || height.is_some_and(|h| h <= 2) {
-            return;
-        }
-        let alt = attribute(node, "alt").unwrap_or_default();
-        let alt: String = alt.trim().chars().take(MAX_ALT).collect();
-        let alt = crate::shown_line(&alt).into_owned();
-        let source = attribute(node, "src").and_then(|src| PictureSource::of(&src));
-        let Some(source) = source else {
-            let words = format!(" {alt} ");
-            flow.words(&words, &self.context.marks, self.context.align);
-            return;
-        };
-        self.remote += usize::from(matches!(source, PictureSource::Remote(_)));
-        let link = self.context.marks.link.clone();
-        let picture = Picture {
-            source,
-            alt,
-            width,
-            height,
-            link,
-        };
-        self.add(Block::Picture(picture), flow);
-    }
-
-    fn button(&mut self, node: &Handle, style: &Style, flow: &mut Flow) {
-        let fill = frame_of(node, style).background;
-        let mut inner = Flow::default();
-        self.children(node, &mut inner);
-        let label = plain_text(&inner.finish());
-        let (Some(fill), Some(link), false) =
-            (fill, self.context.marks.link.clone(), label.is_empty())
-        else {
-            self.children(node, flow);
-            return;
-        };
-        let button = Button {
-            label,
-            link,
-            fill,
-            ink: self.context.marks.color,
-            align: self.context.align,
-        };
-        self.add(Block::Button(button), flow);
-    }
-}
-
-fn plain_text(blocks: &[Block]) -> String {
-    let lines = blocks.iter().filter_map(|block| match block {
-        Block::Text(paragraph) => Some(paragraph),
-        _ => None,
-    });
-    let text: Vec<&str> = lines
-        .flat_map(|paragraph| &paragraph.spans)
-        .map(|span| span.text.as_str())
-        .collect();
-    text.concat().trim().to_owned()
 }
 
 /// Reads a whole mail, or `None` if it cannot be read safely.
@@ -309,6 +303,7 @@ pub(super) fn document(html: &str) -> Option<Document> {
     let tree = limits::tree(html)?;
     let mut walker = Walker {
         context: Context::default(),
+        sheet: Rc::new(Sheet::of(&tree.document)),
         blocks_left: MAX_BLOCKS,
         text_left: MAX_TEXT,
         depth: 0,
@@ -321,6 +316,6 @@ pub(super) fn document(html: &str) -> Option<Document> {
     (!walker.too_deep).then(|| Document {
         blocks: flow.finish(),
         remote_pictures: walker.remote,
-        complete: walker.complete,
+        complete: walker.complete && !walker.sheet.exhausted(),
     })
 }

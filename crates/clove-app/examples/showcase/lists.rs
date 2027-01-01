@@ -3,8 +3,8 @@
 use clove_app::{
     components::{
         ActionButton, AttachmentChip, ButtonKind, DragChip, FolderLine, GroupHeading, IconButton,
-        Limits, MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
-        TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
+        Limits, LoadingRow, MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split,
+        TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
     },
     theme,
 };
@@ -181,13 +181,19 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
         t("Angebot ist freigegeben", "Offer approved"),
     );
     let spam = row(4, "Gewinnzentrale", t("Du hast gewonnen", "You have won"));
+    let ticked = row(5, "Jonas Reif", t("Termin am Freitag", "Meeting on Friday"));
     vec![
+        ticked
+            .tickable(Some(true))
+            .selected(true, false)
+            .into_any_element(),
         spam.spam(true, t("Sieht nach Spam aus", "Looks like spam"))
             .into_any_element(),
         new.unread(true, t("Ungelesen", "Unread"))
             .into_any_element(),
         read.into_any_element(),
         chosen.selected(true, true).into_any_element(),
+        LoadingRow::new(t("Weitere Mails werden geladen", "Loading more mail")).into_any_element(),
     ]
 }
 

@@ -20,8 +20,8 @@ fn collect(blocks: &[Block], text: &mut String) {
             }
             Block::List { items, .. } => items.iter().for_each(|item| collect(item, text)),
             Block::Quote(blocks) => collect(blocks, text),
-            Block::Table(rows) => {
-                let cells = rows.iter().flatten();
+            Block::Table(table) => {
+                let cells = table.rows.iter().flatten();
                 cells.for_each(|cell| collect(&cell.blocks, text));
             }
             Block::Frame(cell) => collect(&cell.blocks, text),
@@ -46,8 +46,8 @@ fn running<'a>(blocks: &'a [Block], quoted: bool, found: &mut Vec<(bool, &'a Par
                 }
             }
             Block::Quote(blocks) => running(blocks, true, found),
-            Block::Table(rows) => {
-                let cells = rows.iter().flatten();
+            Block::Table(table) => {
+                let cells = table.rows.iter().flatten();
                 cells.for_each(|cell| running(&cell.blocks, quoted, found));
             }
             Block::Frame(cell) => running(&cell.blocks, quoted, found),

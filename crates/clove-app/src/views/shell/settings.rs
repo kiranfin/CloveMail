@@ -70,6 +70,7 @@ impl Shell {
             SettingsAsk::Language(language) => self.set_language(language, cx),
             SettingsAsk::Motion => self.toggle_motion(cx),
             SettingsAsk::Glance => self.toggle_glance(cx),
+            SettingsAsk::Pictures => self.toggle_pictures(cx),
             SettingsAsk::Notify(ref chosen) => self.set_notifications(chosen.clone(), cx),
             SettingsAsk::SpamChanged => self.inform_inbox(cx),
             SettingsAsk::EmptyTrash(id) => self.empty_trash(id, window, cx),

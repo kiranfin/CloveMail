@@ -53,12 +53,25 @@ impl Inbox {
         true
     }
 
-    /// Escape lets go of the selection, then closes the search.
+    /// Space ticks the box of the row the keys are on, while there are boxes.
+    fn on_space(&mut self, cx: &mut Context<Self>) -> bool {
+        let at = self.selection.place().filter(|_| self.selection.picking);
+        if let Some(key) = at {
+            self.toggle_box(key, cx);
+        }
+        at.is_some()
+    }
+
+    /// Escape takes the boxes away, else it lets go of the selection, then closes the search, then the open mail.
     fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.selection.marked.is_empty() {
+        if self.selection.picking {
+            self.set_picking(false, window, cx);
+        } else if !self.selection.marked.is_empty() {
             self.clear_selection(cx);
         } else if self.search.is_some() {
             self.close_search(window, cx);
+        } else if self.selection.cursor.is_some() {
+            self.close_picked(cx);
         } else {
             return false;
         }
@@ -68,7 +81,7 @@ impl Inbox {
     /// The menu of the row the keys are on, beside that row.
     fn open_menu_at_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let listed = self.listed_keys();
-        let cursor = self.selection.cursor;
+        let cursor = self.selection.place();
         let Some(row) = listed.iter().position(|&key| Some(key) == cursor) else {
             return;
         };
@@ -92,7 +105,8 @@ impl Inbox {
         // A key that is held must not sweep the list away.
         let done = !event.is_held
             && (self.on_table_key(event, window, cx)
-                || (event.keystroke.key == "escape" && self.on_escape(window, cx)));
+                || (event.keystroke.key == "escape" && self.on_escape(window, cx))
+                || (event.keystroke.key == "space" && self.on_space(cx)));
         if done {
             cx.stop_propagation();
             return;
@@ -102,7 +116,7 @@ impl Inbox {
             return;
         }
         let listed = self.listed_keys();
-        let cursor = self.selection.cursor;
+        let cursor = self.selection.place();
         let at = listed.iter().position(|&key| Some(key) == cursor);
         let Some(row) = target(&event.keystroke.key, at, listed.len()) else {
             return;
@@ -116,7 +130,7 @@ impl Inbox {
                 },
                 cx,
             );
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
         cx.stop_propagation();
     }

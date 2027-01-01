@@ -9,8 +9,8 @@ pub(crate) fn each<'a>(blocks: &'a [Block], see: &mut impl FnMut(&'a Block)) {
         match block {
             Block::List { items, .. } => items.iter().for_each(|item| each(item, see)),
             Block::Quote(blocks) => each(blocks, see),
-            Block::Table(rows) => {
-                let cells = rows.iter().flatten();
+            Block::Table(table) => {
+                let cells = table.rows.iter().flatten();
                 cells.for_each(|cell| each(&cell.blocks, see));
             }
             Block::Frame(cell) => each(&cell.blocks, see),

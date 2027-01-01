@@ -45,6 +45,14 @@ const HTML: &[&str] = &[
     "<img src=https://a.example/p.gif>",
     "<style>",
     "</style>",
+    ".a .b{",
+    "td.a{padding:9px 1px;border:2px solid #ccc;margin:0 auto;max-width:10px}",
+    "}",
+    "{",
+    "@media x",
+    "/*",
+    " class=a",
+    "<td colspan=999 cellpadding=999>",
     "<script>",
     "<svg>",
     "<math>",
@@ -88,8 +96,8 @@ fn depth(blocks: &[Block]) -> usize {
     let inner = blocks.iter().map(|block| match block {
         Block::List { items, .. } => items.iter().map(|item| depth(item)).max().unwrap_or(0),
         Block::Quote(blocks) => depth(blocks),
-        Block::Table(rows) => {
-            let cells = rows.iter().flatten();
+        Block::Table(table) => {
+            let cells = table.rows.iter().flatten();
             cells.map(|cell| depth(&cell.blocks)).max().unwrap_or(0)
         }
         Block::Frame(cell) => depth(&cell.blocks),

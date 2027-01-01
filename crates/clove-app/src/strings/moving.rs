@@ -11,6 +11,21 @@ pub const MOVE_ONE_ADDRESS: Text = Text::new(
 );
 /// After the count of the picked mails.
 pub const SELECTED: Text = Text::new("Mails ausgewählt", "mails selected");
+/// The same for one ticked box.
+pub const ONE_SELECTED: Text = Text::new("Mail ausgewählt", "mail selected");
+/// Above the list, the button that gives every row a box.
+pub const PICKING: Text = Text::new("Auswählen", "Select");
+/// Its tooltip.
+pub const PICKING_TIP: Text =
+    Text::new("Mails mit der Maus auswählen", "Select mail with the mouse");
+/// The same button while the boxes are shown.
+pub const PICKING_DONE: Text = Text::new("Fertig", "Done");
+/// Its tooltip.
+pub const PICKING_DONE_TIP: Text = Text::new("Auswahl beenden", "Stop selecting");
+/// The box above all rows.
+pub const PICK_ALL: Text = Text::new("Alle auswählen", "Select all");
+/// After the count beside that box.
+pub const PICKED: Text = Text::new("ausgewählt", "selected");
 /// Below it.
 pub const SELECTED_HINT: Text = Text::new(
     "Ziehe sie auf einen Ordner oder wähle oben, was passieren soll.",

@@ -12,43 +12,13 @@ use jiff::{Timestamp, tz::TimeZone};
 use super::{super::Bold, Composer};
 use crate::{
     components::{
-        CheckRow, Link, MailView, Scrolled, SenderChip, TextArea, TextField, address_mark,
-        form_block, form_row, format_bar, said,
+        CheckRow, Link, MailView, Scrolled, TextArea, TextField, form_block, form_row, format_bar,
+        said,
     },
     strings, theme,
 };
 
 impl Composer {
-    /// One chip for every address that can write.
-    fn senders(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut chips = Vec::new();
-        let mut aliases = 0_u64;
-        for (account, send) in &self.senders {
-            let (id, settings) = (account.id, &account.settings);
-            let own = [&settings.address].into_iter().chain(&send.aliases);
-            for (index, address) in own.enumerate() {
-                let address = address.as_str().to_owned();
-                let element = if index == 0 {
-                    ("from", u64::try_from(id.0).unwrap_or_default())
-                } else {
-                    aliases += 1;
-                    ("alias", aliases)
-                };
-                let mark = address_mark(settings.symbol, settings.color, cx);
-                let chosen = id == self.account && address == self.from;
-                let from = address.clone();
-                let pick = cx.listener(move |this: &mut Self, _, window, cx| {
-                    this.pick_sender(id, from.clone(), window, cx);
-                });
-                chips.push(SenderChip::new(element, mark, address, pick).chosen(chosen));
-            }
-        }
-        form_block(
-            strings::FROM.get(),
-            div().flex().flex_wrap().gap(px(6.)).children(chips),
-        )
-    }
-
     fn head(&self, cx: &mut Context<Self>) -> AnyElement {
         let more = (!self.copies_shown).then(|| {
             let show = cx.listener(|this: &mut Self, _, window, cx| this.show_copies(window, cx));
@@ -73,7 +43,7 @@ impl Composer {
             .flex_col()
             .flex_shrink_0()
             .gap(px(8.))
-            .child(self.senders(cx))
+            .child(self.sender(cx))
             .child(form_block(strings::TO.get(), to))
             .children(copies.into_iter().flatten())
             .child(form_row(strings::SUBJECT.get(), subject))

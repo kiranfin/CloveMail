@@ -15,7 +15,7 @@ use clove_core::{
 };
 use gpui_kit::{AppContext as _, Context, Entity, ScrollStrategy, Subscription, Window};
 
-use super::{Inbox, Load, Place};
+use super::{Inbox, Load, Place, selection::Selection};
 use crate::views::search::{SearchAsked, SearchBar};
 
 /// What else is known of a mail that was found.
@@ -98,7 +98,7 @@ impl Inbox {
             _asked: asked,
             _drawn: drawn,
         });
-        self.selection.only(None);
+        self.selection = Selection::default();
         self.check = None;
         self.load = Load::Ready(Arc::from([]));
         // Whatever is still read for the list before must not land here.
@@ -152,7 +152,7 @@ impl Inbox {
         };
         if let Some(&key) = listed.get(row) {
             self.select(key, gpui_kit::Modifiers::none(), cx);
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
     }
 
@@ -176,7 +176,7 @@ impl Inbox {
             // What was found before stays until the new answer is there.
             self.restart(cx);
         }
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.scroll_to_start();
         cx.notify();
     }
 
