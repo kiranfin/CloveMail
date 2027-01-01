@@ -18,7 +18,7 @@ use ureq::{
 use super::{Progress, Releases, UpdateError};
 use crate::connect::provider;
 
-const LATEST: &str = "https://api.github.com/repos/kiranfin/CloveMail/releases/latest";
+const RELEASES: &str = "https://api.github.com/repos/kiranfin/CloveMail/releases?per_page=10";
 /// GitHub asks every client to name itself.
 const AGENT: &str = "CloveMail";
 
@@ -38,8 +38,8 @@ pub struct GitHubReleases;
 
 impl Releases for GitHubReleases {
     fn latest(&self) -> Result<Release, UpdateError> {
-        let answer = get(LATEST, MOST_ANSWER_BYTES)?;
-        Release::from_answer(&answer).ok_or(UpdateError::Answer)
+        let answer = get(RELEASES, MOST_ANSWER_BYTES)?;
+        Release::newest_of_list(&answer).ok_or(UpdateError::Answer)
     }
 
     fn small_file(&self, release: &Release, name: &str) -> Result<Vec<u8>, UpdateError> {

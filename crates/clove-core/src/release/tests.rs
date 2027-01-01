@@ -76,6 +76,25 @@ fn a_broken_answer_is_no_release() {
 }
 
 #[test]
+fn the_newest_of_the_list_counts_also_as_a_pre_release() {
+    let json = br#"[
+        {"tag_name":"v0.9.3","draft":true},
+        {"tag_name":"nightly","prerelease":false},
+        {"tag_name":"v0.9.1","prerelease":true},
+        {"tag_name":"v0.9.2-build.8","prerelease":true,"body":"again"},
+        {"tag_name":"v0.9.2","prerelease":true}
+    ]"#;
+
+    let release = Release::newest_of_list(json).unwrap();
+
+    assert_eq!(release.version, version("0.9.2"));
+    assert_eq!(release.notes, "again");
+    for none in ["[]", "{}", r#"{"message":"Not Found"}"#] {
+        assert_eq!(Release::newest_of_list(none.as_bytes()), None, "{none}");
+    }
+}
+
+#[test]
 fn only_a_newer_version_is_offered_and_a_skipped_one_only_by_hand() {
     let (old, new) = (version("1.0.0"), version("1.1.0"));
 

@@ -208,7 +208,7 @@ proptest! {
             let address = release.page();
             prop_assert!(!address.contains("..") && !address.contains(['?', '#', ' ']), "{}", address);
         }
-        let _ = (Release::from_answer(sums.as_bytes()), checksum_of(&sums, "x.exe"));
+        let _ = (Release::newest_of_list(sums.as_bytes()), checksum_of(&sums, "x.exe"));
     }
 
     #[test]

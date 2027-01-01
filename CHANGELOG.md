@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+- Fixed: the search for a newer version found nothing, as GitHub leaves pre-releases out of its
+  "latest" release and every version below 1.0.0 is one. Clove Mail now reads the list of releases,
+  so the dialog about a new version comes up at the start again. 0.9.0 and 0.9.1 cannot find updates
+  this way and need one installation by hand.
+
 ## 0.9.1
 
 Getting ready for 1.0.0. A database of 0.9.0 is upgraded (database version 23).
