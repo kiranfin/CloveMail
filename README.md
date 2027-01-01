@@ -154,6 +154,11 @@ cargo deny check
 
 ## License
 
-[MIT](LICENSE). What Clove Mail is built from, with its licenses, is in
+[MIT with the Commons Clause](LICENSE). You may use, change and share Clove Mail, at work too, but
+you may not sell it, and that includes paid hosting or support whose value comes mainly from Clove
+Mail. This makes it source available rather than open source. Versions up to 0.9.3 were released
+under the plain MIT license and stay under it.
+
+What Clove Mail is built from, with its licenses, is in
 [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). To report a security problem, see
 [SECURITY.md](SECURITY.md).
