@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0
+
+- The first stable version. It does what 0.9.4 did, and it is no longer marked as a pre-release.
+
 ## 0.9.4
 
 - Clove Mail may no longer be sold: the Commons Clause now comes on top of the MIT license. Using,
