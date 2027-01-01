@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
+
+Getting ready for 1.0.0. A database of 0.9.0 is upgraded (database version 23).
 
 - The side panel remembers which addresses and folders are open.
 - Folders can be hidden with the right button. "Ordner verwalten" in the menu of an address lists all
