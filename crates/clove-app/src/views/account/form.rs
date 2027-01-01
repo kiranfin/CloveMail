@@ -1,12 +1,12 @@
 //! What the dialog looks like.
 
-use clove_core::mail::{AddressColor, AddressSymbol, Preset, Provider, Tls};
+use clove_core::mail::{AddressColor, AddressSymbol, Tls};
 use gpui_kit::{
     AnyElement, App, Context, IntoElement, ParentElement as _, Render, Styled as _, WeakEntity,
     Window, div, px,
 };
 
-use super::{AccountDialog, AccountEvent, Field};
+use super::{AccountDialog, AccountEvent, Field, folders::Tab};
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, MessageKind, Segmented,
@@ -76,20 +76,7 @@ impl AccountDialog {
         } else {
             strings::ADD_ADDRESS_HINT
         };
-        let label = if self.checking() {
-            strings::CHECKING
-        } else if self.waiting_for_browser() {
-            strings::WAITING_FOR_BROWSER
-        } else if self.must_sign_in(cx) && !self.cannot_sign_in(cx) {
-            strings::SIGN_IN
-        } else if self.needs_check(cx) {
-            strings::CHECK_AND_SAVE
-        } else {
-            strings::SAVE
-        };
-        let save = on_dialog(&this, |this, _, cx| this.submit(cx));
-        let save = button("account-save", label, ButtonKind::Primary, save)
-            .enabled(!self.checking() && !self.waiting_for_browser() && !self.cannot_sign_in(cx));
+        let save = self.save_button(cx);
         let leave = on_dialog(&this, |_, _, cx| cx.emit(AccountEvent::Cancel));
         let leave = button(
             "account-cancel",
@@ -97,9 +84,22 @@ impl AccountDialog {
             ButtonKind::Secondary,
             leave,
         );
-        let mut dialog = Dialog::new(title, &self.focus, cancel)
-            .width(WIDTH)
-            .child(self.login_fields(cx));
+        let mut dialog = Dialog::new(title, &self.focus, cancel).width(WIDTH);
+        if let Some(tabs) = self.tabs(cx) {
+            dialog = dialog.child(tabs);
+        }
+        if self.folders.tab == Tab::Folders {
+            let dialog = dialog.child(self.folders_tab(cx));
+            return dialog.buttons([save, leave]).into_any_element();
+        }
+        if self.folders.tab == Tab::Rules {
+            let dialog = match self.rules.clone() {
+                Some(page) => dialog.child(page),
+                None => dialog,
+            };
+            return dialog.buttons([save, leave]).into_any_element();
+        }
+        dialog = dialog.child(self.login_fields(cx));
         // Right below the login, where it is seen without scrolling.
         if let Some((_, text)) = self.trouble {
             let mut detail: Vec<AnyElement> = self
@@ -127,6 +127,25 @@ impl AccountDialog {
         dialog.buttons([save, leave]).into_any_element()
     }
 
+    /// The main button, which says what it is going to do.
+    fn save_button(&self, cx: &mut Context<Self>) -> ActionButton {
+        let this = cx.entity().downgrade();
+        let label = if self.checking() {
+            strings::CHECKING
+        } else if self.waiting_for_browser() {
+            strings::WAITING_FOR_BROWSER
+        } else if self.must_sign_in(cx) && !self.cannot_sign_in(cx) {
+            strings::SIGN_IN
+        } else if self.needs_check(cx) {
+            strings::CHECK_AND_SAVE
+        } else {
+            strings::SAVE
+        };
+        let save = on_dialog(&this, |this, _, cx| this.submit(cx));
+        button("account-save", label, ButtonKind::Primary, save)
+            .enabled(!self.checking() && !self.waiting_for_browser() && !self.cannot_sign_in(cx))
+    }
+
     pub(super) fn wrong(&self, field: Field) -> bool {
         matches!(self.trouble, Some((Some(at), _)) if at == field)
     }
@@ -151,29 +170,12 @@ impl AccountDialog {
             .flex_col()
             .flex_shrink_0()
             .gap(px(10.))
+            .child(self.provider_row(cx))
             .child(address)
             .children(password)
             .child(name)
             .children(self.login_link(cx))
             .into_any_element()
-    }
-
-    /// What the provider of the typed address needs, if anything.
-    fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.uses_microsoft(cx) {
-            return Some(self.microsoft_help(cx));
-        }
-        let Preset::Password { provider, .. } = self.preset(cx)? else {
-            return None;
-        };
-        let (heading, detail) = match provider {
-            Provider::Gmx => (strings::GMX_HELP, strings::IMAP_HELP),
-            Provider::WebDe => (strings::WEBDE_HELP, strings::IMAP_HELP),
-            Provider::Gmail => (strings::GMAIL_HELP, strings::APP_PASSWORD_HELP),
-            Provider::Other => return None,
-        };
-        let detail = said(detail).into_any_element();
-        Some(message(MessageKind::Question, heading, vec![detail], cx))
     }
 
     fn mark_fields(&self, cx: &mut Context<Self>) -> AnyElement {

@@ -2,6 +2,7 @@
 
 use std::{ops::Range, rc::Rc};
 
+use clove_core::mail::{AccountId, FolderId};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, Window,
@@ -23,6 +24,8 @@ use crate::{
 
 /// The gap below a line.
 const GAP: f32 = 2.;
+/// The list the addresses are reordered in; those of folders are never zero.
+const ADDRESSES: u64 = 0;
 /// The space above an address, which sets it apart from the folders of the one before.
 const APART: f32 = 12.;
 
@@ -132,11 +135,12 @@ impl Shell {
         });
         let number = line.number;
         let entry = match &line.sign {
-            Sign::Address(account, expired) => {
+            Sign::Address(account, expired, at) => {
                 let settings = &account.settings;
                 let mark = address_mark(settings.symbol, settings.color, cx);
                 let id = account.id;
                 let shell = cx.entity().downgrade();
+                let moved = shell.clone();
                 NavEntry::new(("address", number), mark, line.label.clone(), show)
                     .detail(line.detail.clone())
                     .mark(expired.then_some(strings::EXPIRED_MARK))
@@ -146,10 +150,18 @@ impl Shell {
                             this.open_address_menu(id, position, window, cx);
                         });
                     })
+                    .reorders((ADDRESSES, *at, number), move |key, window, cx| {
+                        let from = AccountId(i64::try_from(key).unwrap_or_default());
+                        // The window is closing if the shell is gone.
+                        let _ = moved.update(cx, |this, cx| {
+                            this.move_address(from, id, window, cx);
+                        });
+                    })
             }
             Sign::Folder(glyph, color) => {
                 let glyph = icon(glyph, address_color(*color, cx));
-                NavEntry::new(("folder", number), glyph, line.label.clone(), show)
+                let entry = NavEntry::new(("folder", number), glyph, line.label.clone(), show);
+                Self::movable(entry, line, cx)
             }
             Sign::New => {
                 let id = ("folder-new", number);
@@ -174,8 +186,23 @@ impl Shell {
             .listed(cursor)
     }
 
+    /// Lets a folder be dragged to another place among those beside it.
+    fn movable(entry: NavEntry, line: &Line, cx: &mut Context<Self>) -> NavEntry {
+        let (Some((account, id)), Some((list, at))) = (line.folder, line.beside) else {
+            return entry;
+        };
+        let shell = cx.entity().downgrade();
+        entry.reorders((list, at, line.number), move |key, window, cx| {
+            let from = FolderId(i64::try_from(key).unwrap_or_default());
+            // The window is closing if the shell is gone.
+            let _ = shell.update(cx, |this, cx| {
+                this.move_folder(account, from, id, window, cx);
+            });
+        })
+    }
+
     /// Adds what an entry with a folder does: its menu, and taking dropped mails.
-    fn for_folder(entry: NavEntry, line: &Line, cx: &mut Context<Self>) -> NavEntry {
+    pub(super) fn for_folder(entry: NavEntry, line: &Line, cx: &mut Context<Self>) -> NavEntry {
         let shell = cx.entity().downgrade();
         let entry = match line.folder {
             Some((account, id)) => {

@@ -13,6 +13,8 @@ mod file_name;
 mod file_size;
 mod folder_edit;
 mod folder_name;
+mod folder_order;
+mod folder_shown;
 mod folder_tree;
 mod folders;
 mod link_target;
@@ -37,6 +39,8 @@ pub use folder_edit::{
     FolderNameError, KnownFolder, matching_folders, new_folder_path, renamed_folder_path,
 };
 pub use folder_name::{decode_folder_name, encode_folder_name};
+pub use folder_order::{moved, siblings};
+pub use folder_shown::{every_row, shown_folders};
 pub use folder_tree::{FolderRow, TreeFolder, folder_rows};
 pub(crate) use folders::usual_folder_names;
 pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
@@ -46,5 +50,8 @@ pub use message::{
     MessageKey, ReplyHeaders, inbox_order,
 };
 pub use picture_size::decoded_pixels;
-pub use preset::{Preset, Provider, microsoft_servers, preset_for, sending_server};
+pub use preset::{
+    Preset, Provider, microsoft_servers, preset_as, preset_for, provider_of, sending_server,
+    sending_server_as,
+};
 pub use send_settings::{SendSettings, SendWay, parse_aliases};

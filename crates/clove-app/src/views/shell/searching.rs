@@ -7,6 +7,10 @@ use super::{Page, Shell};
 impl Shell {
     /// Shows the search, which covers every address.
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A dialog that asks for something keeps the keyboard.
+        if self.asked() {
+            return;
+        }
         self.go_to(Page::Inbox);
         self.inbox
             .update(cx, |inbox, cx| inbox.open_search(window, cx));

@@ -17,8 +17,6 @@ use crate::{
 /// What the dialog knows about the Microsoft login.
 #[derive(Default)]
 pub(super) struct Microsoft {
-    /// The user picked it for an address that does not say by itself.
-    pub(super) chosen: bool,
     /// The saved address sends through Microsoft Graph, which needs a permission of its own.
     pub(super) by_graph: bool,
     pub(super) step: LoginStep,
@@ -51,7 +49,8 @@ fn login_text(error: LoginError) -> Text {
 impl AccountDialog {
     /// Whether this address logs in at Microsoft instead of with a password.
     pub(super) fn uses_microsoft(&self, cx: &Context<Self>) -> bool {
-        self.microsoft.chosen || self.preset(cx) == Some(Preset::NeedsMicrosoftLogin)
+        self.provider.picked(Provider::Microsoft)
+            || self.preset(cx) == Some(Preset::NeedsMicrosoftLogin)
     }
 
     pub(super) fn sign_in_kind(&self, cx: &Context<Self>) -> SignIn {
@@ -98,7 +97,7 @@ impl AccountDialog {
                 ..
             })
         );
-        other && !self.microsoft.chosen && self.servers.offers_microsoft()
+        other && !self.provider.picked(Provider::Microsoft) && self.servers.offers_microsoft()
     }
 
     /// The address stays the Graph one as long as it keeps its login.
@@ -158,13 +157,10 @@ impl AccountDialog {
             return None;
         };
         let button =
-            ActionButton::new(id, label, ButtonKind::Secondary).on_click(move |_, _, cx| {
+            ActionButton::new(id, label, ButtonKind::Secondary).on_click(move |_, window, cx| {
                 let _ = this.update(cx, |this, cx| {
                     if switch {
-                        this.microsoft.chosen = true;
-                        this.trouble = None;
-                        this.running = None;
-                        cx.notify();
+                        this.pick_microsoft(window, cx);
                     } else {
                         this.start_login(cx);
                     }

@@ -28,12 +28,15 @@ Get-FileHash .\CloveMail-<version>-setup.exe
 
 ## Add your address
 
-Type the address, and Clove Mail fills in the servers of the large providers.
+Type the address, and Clove Mail fills in the servers of the large providers. If your own domain is
+with one of them, pick it under "Anbieter".
 
 - **GMX, Web.de:** first allow IMAP in the settings of your mailbox on the web, then use your password.
   With two-factor login they want an app password.
 - **Gmail:** make an app password in your Google account (it needs two-step verification) and use it
   instead of your password.
+- **iCloud, Yahoo:** make an app password in your account and use it instead of your password.
+- **T-Online:** create a password for mail programs in the E-Mail-Center and use that one.
 - **Outlook.com, Hotmail, Live, Microsoft 365:** you sign in in the browser. At Outlook.com turn IMAP
   on first, under Settings, Mail, Forwarding and IMAP. Universities and companies can block the app.
 - **Your own domain:** IMAP and SMTP with a password; correct the server names if the guess is wrong.
@@ -62,16 +65,18 @@ portable program, remove the addresses in the settings, close it and delete the 
 
 ## What works
 
-- IMAP addresses with a password or app password: GMX, Web.de, Gmail, your own domain.
+- IMAP addresses with a password or app password: GMX, Web.de, Gmail, iCloud, Yahoo, T-Online, your
+  own domain.
 - Outlook, Hotmail, Live, MSN and Microsoft 365 addresses sign in through the browser, so their
   password is never typed into Clove Mail. Universities and companies can block this.
 - Where Microsoft's server for sending refuses an address, it sends through Microsoft Graph.
 - One inbox for all of them, kept up to date in the background.
 - Every folder of every address. Move mails by dragging or with a search over the folders, pick
-  several at once, and make, rename and delete folders.
+  several at once, and make, rename and delete folders. Hide the ones you do not need, put others at
+  the top as favorites, and put your addresses and folders in order.
 - Search over all addresses while you type, with filters, and inside the open mail.
 - Rules per address that sort new mails on this PC while Clove Mail is open, with a preview of
-  what they fit and a log of what they did.
+  what they fit and a log of what they did. You find them in the dialog of the address.
 - A spam filter that learns only on this PC.
 - A reader for HTML and plain text mails. Pictures from the web stay blocked until you click.
 - Mark as read or unread, archive, delete into the server's trash.

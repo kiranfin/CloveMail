@@ -238,7 +238,7 @@ pub fn form_block(label: impl Into<SharedString>, content: impl IntoElement) -> 
 }
 
 /// `row` with an explanation below its field.
-fn with_note(row: AnyElement, note: Option<SharedString>, cx: &App) -> AnyElement {
+pub fn with_note(row: AnyElement, note: Option<SharedString>, cx: &App) -> AnyElement {
     let Some(note) = note else {
         return row;
     };

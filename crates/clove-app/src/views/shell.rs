@@ -11,6 +11,8 @@ mod dialogs;
 mod discard;
 mod drafts;
 mod expired;
+mod folder_look;
+mod folder_order;
 mod folder_tasks;
 mod forward;
 mod keys;
@@ -77,6 +79,7 @@ use crate::{
     strings, theme,
 };
 
+pub(super) use addresses::Step;
 pub(super) use folder_tasks::FolderTask;
 use menus::Opened;
 
@@ -89,6 +92,14 @@ pub(crate) enum Page {
     Drafts,
     Outbox,
     Design,
+}
+
+/// What was open in the side panel at the last run.
+fn opened_before(database: &Path) -> Vec<(AccountId, String)> {
+    let opened = MailStore::open(database).and_then(|store| store.opened());
+    opened
+        .inspect_err(|error| tracing::warn!(%error, "what was open cannot be read"))
+        .unwrap_or_default()
 }
 
 /// The main window.
@@ -137,7 +148,7 @@ pub struct Shell {
     trouble: Option<strings::Text>,
     arrived: notifying::Arrived,
     asked: contrast::Asked,
-    database: PathBuf,
+    pub(super) database: PathBuf,
     writing: Writing,
     outbox: outgoing::Outbox,
     /// The question before a mail goes out, while it is asked.
@@ -173,6 +184,7 @@ impl Shell {
         let mut book = AccountBook::open(&services.database, services.servers);
         book.watch_all();
         let updating = Self::make_updating(services.updates, &services.database, window, cx);
+        let tree = Tree::new(opened_before(&services.database), cx);
         let mut this = Self {
             store,
             book,
@@ -182,7 +194,7 @@ impl Shell {
             later,
             drafts,
             drafts_of: None,
-            tree: Tree::new(cx),
+            tree,
             address_menu: None,
             dialog: None,
             folder_dialog: None,
@@ -277,8 +289,12 @@ impl Shell {
 
     /// Follows the list and opens what it asks the window for.
     fn hear_inbox(inbox: &Entity<Inbox>, window: &mut Window, cx: &mut Context<Self>) {
-        // The side panel shows the numbers of the inbox.
-        cx.observe(inbox, |_, _, cx| cx.notify()).detach();
+        // The side panel shows the numbers of the inbox, and an open dialog its folders.
+        cx.observe(inbox, |this, _, cx| {
+            this.inform_folders(cx);
+            cx.notify();
+        })
+        .detach();
         cx.subscribe_in(inbox, window, |this, _, asked: &RuleWanted, window, cx| {
             this.rule_from_mail(asked.0, window, cx);
         })
@@ -311,9 +327,7 @@ impl Shell {
                     if matches!(event.state, SyncState::UpToDate { .. }) {
                         shell.reload_drafts(cx);
                         // The rules may have run.
-                        if let Some((page, _)) = &shell.rules.page {
-                            page.update(cx, super::rules::RulesPage::reload);
-                        }
+                        shell.reload_rules(cx);
                     }
                     cx.notify();
                 });

@@ -109,7 +109,7 @@ impl AccountBook {
         }
     }
 
-    /// Every account, in the order they were added.
+    /// Every account, in the order the user put them in.
     #[must_use]
     pub fn accounts(&self) -> &[Account] {
         &self.accounts
@@ -129,7 +129,7 @@ impl AccountBook {
         matches!(way, Some(Ok(SendWay::Graph)))
     }
 
-    /// Every account with how it writes mails, in the order they were added.
+    /// Every account with how it writes mails, in their order.
     #[must_use]
     pub fn senders(&self) -> Vec<(Account, SendSettings)> {
         let accounts = self.accounts.iter();
@@ -276,6 +276,27 @@ impl AccountBook {
             settings: settings.clone(),
         });
         Ok(())
+    }
+
+    /// Puts the account `from` where `to` stands, and the ones between move up or down.
+    ///
+    /// # Errors
+    ///
+    /// If the new order cannot be saved.
+    pub fn move_account(&mut self, from: AccountId, to: AccountId) -> Result<(), BookError> {
+        let mut order: Vec<AccountId> = self.accounts.iter().map(|account| account.id).collect();
+        let place = |order: &[AccountId], id| order.iter().position(|&other| other == id);
+        let (Some(was), Some(now)) = (place(&order, from), place(&order, to)) else {
+            return Ok(());
+        };
+        order.remove(was);
+        order.insert(now, from);
+        let store = self.store.as_mut().ok_or(BookError::Database)?;
+        store.order_accounts(&order).map_err(|error| {
+            tracing::warn!(%error, "the order of the accounts stays");
+            BookError::Database
+        })?;
+        self.reload()
     }
 
     /// Removes an account, its password and its local mails. Nothing on the server changes.

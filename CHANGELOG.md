@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- The side panel remembers which addresses and folders are open.
+- Folders can be hidden with the right button. "Ordner verwalten" in the menu of an address lists all
+  of them, brings hidden ones back, and renames, deletes and makes folders. Hiding only changes what
+  the side panel shows.
+- The rules of an address moved into its dialog, as the tab "Regeln". The menu, the settings and
+  `Ctrl+Shift+E` open it there. Changes to rules count at once.
+- Fixed: `Ctrl+K` no longer goes to the search behind an open dialog.
+- Favorites: "Als Favorit" puts a folder at the top of the side panel, and it stays in its address.
+- Addresses can be put in order, by dragging, with "Nach oben" and "Nach unten" in their menu, or with
+  `Ctrl+Shift+Up` and `Down`. `Ctrl+2` to `9` follow that order.
+- Folders can be put in order in the same ways, also inbox, sent, trash and the like, among those on
+  the same level, in the side panel and on the tab "Ordner", where two arrows on each line do it too.
+  On the inbox line the keys move the
+  address. The server keeps its folders as they are.
+- The provider of an address can be picked: Google, Microsoft, GMX, WEB.DE, iCloud, Yahoo, T-Online or
+  another one. An own domain at one of them then gets its servers. iCloud, Yahoo and T-Online are new.
 - Clove Mail is free software under the MIT license. "Einstellungen", "Über Clove Mail" shows the
   version, what changed and the software it is built from.
 - Uninstalling asks whether mails, settings and passwords should be removed too. They stay unless

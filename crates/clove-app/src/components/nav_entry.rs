@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, Rgba, SharedString,
+    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
     prelude::FluentBuilder as _, px,
 };
@@ -10,6 +10,7 @@ use gpui_kit::{
 use super::{cut_line, cut_small};
 use super::{
     icon::{hint, icon},
+    nav_entry_drag::{Landing, Place, carried, landing},
     shown::shown,
 };
 use crate::{
@@ -19,8 +20,6 @@ use crate::{
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
-/// Makes the entry a place where something dragged can be let go.
-type Landing = Box<dyn FnOnce(Button, Rgba) -> Button>;
 
 /// How far each level below an address is set in, and the first one.
 const FIRST_LEVEL: f32 = 28.;
@@ -60,7 +59,9 @@ pub struct NavEntry {
     listed: Option<bool>,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
-    landing: Option<Landing>,
+    landings: Vec<Landing>,
+    /// Where it stands in its list, if it can be dragged to another place.
+    carried: Option<Place>,
 }
 
 impl NavEntry {
@@ -85,7 +86,8 @@ impl NavEntry {
             listed: None,
             on_click: Box::new(on_click),
             on_menu: None,
-            landing: None,
+            landings: Vec::new(),
+            carried: None,
         }
     }
 
@@ -134,12 +136,21 @@ impl NavEntry {
         accepts: impl Fn(&T) -> bool + 'static,
         on_drop: impl Fn(&T, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.landing = Some(Box::new(move |entry: Button, ring: Rgba| {
-            entry
-                .can_drop(move |value, _, _| value.downcast_ref::<T>().is_some_and(&accepts))
-                .drag_over::<T>(move |style, _, _, _| style.border_color(ring))
-                .on_drop(on_drop)
-        }));
+        self.landings.push(Landing::ringed(accepts, on_drop));
+        self
+    }
+
+    /// Lets the entry be dragged to another place in its `list`, where it stands `at` and is
+    /// known by `key`. `on_move` is told the key of the one let go on this one.
+    #[must_use]
+    pub fn reorders(
+        mut self,
+        (list, at, key): (u64, usize, u64),
+        on_move: impl Fn(u64, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let place = Place { list, at, key };
+        self.carried = Some(place);
+        self.landings.push(Landing::reordering(place, on_move));
         self
     }
 
@@ -279,6 +290,8 @@ impl RenderOnce for NavEntry {
             Some(true) => c.accent.into(),
             _ => gpui_kit::transparent_black(),
         };
+        let (carry, dragged) = (self.carried, self.label.clone());
+        let landings = self.landings;
         Button::new(self.id)
             .focusable(self.listed.is_none())
             .accessibility_label(named)
@@ -303,7 +316,8 @@ impl RenderOnce for NavEntry {
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
-            .when_some(self.landing, |entry, landing| landing(entry, c.accent))
+            .when_some(carry, |entry, place| carried(entry, place, dragged))
+            .map(|entry| landing(entry, landings, c.accent))
             .child(sign)
             .when(!narrow, |this| {
                 this.child(words(self.label, self.detail, &c))

@@ -38,6 +38,8 @@ pub(super) struct Shown {
     pub(super) drafts: usize,
     /// How many mails have not gone out.
     pub(super) outgoing: usize,
+    /// The folders put at the top, `None` while there are none.
+    pub(super) favorites: Option<AnyElement>,
     /// The addresses with their folders.
     pub(super) list: AnyElement,
 }
@@ -68,6 +70,7 @@ pub(super) fn side_panel(shown: Shown, window: &mut Window, cx: &mut Context<She
         .flex_col()
         .gap(px(2.))
         .children(pages)
+        .children(shown.favorites)
         .child(heading(narrow, known, cx))
         .children(none)
         .child(shown.list)

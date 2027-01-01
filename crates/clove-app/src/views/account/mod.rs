@@ -1,19 +1,22 @@
 //! The dialog that adds an address, and changes or removes a saved one. It asks the server
 //! before it says that something may be saved, and leaves the saving to the window.
 
+mod folders;
 mod form;
 mod microsoft;
+mod provider;
+mod rules;
 mod sender;
 mod submit;
 mod trouble;
 
+pub(super) use folders::Looks;
 pub(super) use trouble::connect_text;
 
 use std::sync::Arc;
 
 use clove_core::mail::{
-    Account, AccountSettings, AddressColor, AddressSymbol, EmailAddress, Preset, Provider,
-    SendSettings, SignIn, Tls, preset_for,
+    Account, AccountId, AccountSettings, AddressColor, AddressSymbol, FolderId, SendSettings, Tls,
 };
 use gpui_kit::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
@@ -24,6 +27,10 @@ use crate::{
     components::{FieldEvent, FieldState, field_state},
     services::Servers,
     strings::{self, Text},
+    views::{
+        rules::{RuleAsked, RulesPage},
+        shell::FolderTask,
+    },
 };
 
 /// What the dialog asks the window to do.
@@ -35,7 +42,15 @@ pub(super) enum AccountEvent {
         settings: Box<AccountSettings>,
         send: Box<SendSettings>,
         secret: Option<NewSecret>,
+        /// What was checked and starred on the tab of the folders.
+        looks: Looks,
     },
+    /// Do something with a folder at once, in a dialog of its own.
+    Folder(FolderTask, Option<FolderId>),
+    /// Put the first folder where the second one stands, at once.
+    Order(FolderId, FolderId),
+    /// Write or copy a rule, in a dialog of its own.
+    Rules(RuleAsked),
     /// Remove the address it was opened for. `forget` also takes back what the spam filter
     /// learned from it.
     Remove { forget: bool },
@@ -98,6 +113,10 @@ pub(super) struct AccountDialog {
     own_user: bool,
     /// The server fields are folded in or out as the user last chose.
     server_open: Option<bool>,
+    provider: provider::ProviderPick,
+    folders: folders::FolderTab,
+    /// The page of the rules of a saved address.
+    rules: Option<Entity<RulesPage>>,
     microsoft: microsoft::Microsoft,
     /// The question before removing, while it is on screen: whether what the spam filter
     /// learned from the address goes with it.
@@ -108,7 +127,7 @@ pub(super) struct AccountDialog {
     trouble_place: Option<Text>,
     /// The server being asked; dropped, its answer is ignored.
     running: Option<Task<()>>,
-    _listening: Vec<Subscription>,
+    listening: Vec<Subscription>,
 }
 
 impl EventEmitter<AccountEvent> for AccountDialog {}
@@ -144,12 +163,15 @@ impl AccountDialog {
             own_server: false,
             own_user: false,
             server_open: None,
+            provider: provider::ProviderPick::new(None),
+            folders: folders::FolderTab::default(),
+            rules: None,
             microsoft: microsoft::Microsoft::default(),
             removing: None,
             trouble: None,
             trouble_place: None,
             running: None,
-            _listening: listening,
+            listening,
             fields,
             sending,
             editing: None,
@@ -162,6 +184,11 @@ impl AccountDialog {
         }
         this.focus.focus(window, cx);
         this
+    }
+
+    /// The saved address the dialog is about.
+    pub(super) fn edited(&self) -> Option<AccountId> {
+        self.editing.as_ref().map(|(account, _)| account.id)
     }
 
     /// Says that the saved address sends through Microsoft Graph.
@@ -228,51 +255,6 @@ impl AccountDialog {
         cx.notify();
     }
 
-    /// What is known about the typed address.
-    fn preset(&self, cx: &Context<Self>) -> Option<Preset> {
-        let typed = text(&self.fields.address, cx);
-        EmailAddress::parse(&typed)
-            .ok()
-            .map(|address| preset_for(&address))
-    }
-
-    /// Server fields are folded away as long as they are known to be right.
-    fn server_shown(&self, cx: &Context<Self>) -> bool {
-        let guessed = matches!(
-            self.preset(cx),
-            Some(Preset::Password {
-                provider: Provider::Other,
-                ..
-            })
-        );
-        !self.uses_microsoft(cx) && self.server_open.unwrap_or(guessed)
-    }
-
-    /// Fills in the server and the user name for the address, where the user has not.
-    fn follow_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = text(&self.fields.address, cx);
-        let Ok(address) = EmailAddress::parse(&typed) else {
-            return;
-        };
-        if !self.own_user {
-            put(&self.fields.user.clone(), address.as_str(), window, cx);
-        }
-        self.follow_sending_preset(&address, window, cx);
-        let Preset::Password { server, .. } = preset_for(&address) else {
-            return;
-        };
-        if !self.own_server {
-            self.tls = server.tls;
-            put(&self.fields.host.clone(), &server.host, window, cx);
-            put(
-                &self.fields.port.clone(),
-                &server.port.to_string(),
-                window,
-                cx,
-            );
-        }
-    }
-
     /// Takes over a saved account. Its server and user are its own from the start.
     fn fill(
         &mut self,
@@ -296,7 +278,8 @@ impl AccountDialog {
         self.color = settings.color;
         self.symbol = settings.symbol;
         self.tls = settings.server.tls;
-        self.microsoft.chosen = settings.sign_in == SignIn::Microsoft;
+        let picked = provider::ProviderPick::of_saved(settings);
+        self.provider = provider::ProviderPick::new(picked);
         self.own_server = true;
         self.own_user = true;
         self.fill_sending(&account, &send, window, cx);

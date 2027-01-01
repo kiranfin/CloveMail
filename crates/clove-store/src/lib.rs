@@ -12,6 +12,7 @@ mod drafts;
 mod emptying;
 mod error;
 mod filing;
+mod folder_look;
 mod folder_status;
 mod folder_uses;
 mod folders;

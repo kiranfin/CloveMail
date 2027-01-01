@@ -66,6 +66,8 @@ pub(crate) enum Does {
     Open,
     RenameFolder,
     DeleteFolder,
+    MoveUp,
+    MoveDown,
     TickOff,
     DiscardDraft,
     Bold,

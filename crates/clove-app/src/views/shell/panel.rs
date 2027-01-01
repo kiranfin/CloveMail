@@ -9,6 +9,7 @@ impl Shell {
     pub(super) fn side_panel(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let narrow = self.settings.sidebar_narrow;
         let list = self.address_list(narrow, window, cx);
+        let favorites = self.favorite_list(narrow, cx);
         let inbox = self.inbox.read(cx);
         let accounts = self.book.accounts();
         let shown = Shown {
@@ -21,6 +22,7 @@ impl Shell {
             later: self.later.read(cx).count(),
             drafts: self.drafts.read(cx).count(),
             outgoing: self.outbox.pending().count(),
+            favorites,
             list,
         };
         side_panel::side_panel(shown, window, cx)

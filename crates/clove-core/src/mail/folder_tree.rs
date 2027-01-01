@@ -1,5 +1,5 @@
 //! The folders of an address as they stand in the side panel: the ones with a use first,
-//! then the user's own as a tree.
+//! then the user's own as a tree, unless the user put them in another order.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -9,7 +9,7 @@ use std::{
 use super::{FolderId, FolderRole, decode_folder_name};
 
 /// The order of the folders with a use.
-const STANDARD: [FolderRole; 6] = [
+pub(super) const STANDARD: [FolderRole; 6] = [
     FolderRole::Inbox,
     FolderRole::Drafts,
     FolderRole::Sent,
@@ -33,6 +33,10 @@ pub struct TreeFolder {
     pub selectable: bool,
     /// How many of its mails are unread.
     pub unread: usize,
+    /// Whether the user left it out of the side panel.
+    pub hidden: bool,
+    /// Where the user put it among those beside it, `None` to go by name.
+    pub place: Option<u32>,
 }
 
 /// One line of the tree.
@@ -55,7 +59,7 @@ pub struct FolderRow {
 }
 
 /// The levels of a name, each to sort by and as it is written.
-type Levels = Vec<(String, String)>;
+pub(super) type Levels = Vec<(String, String)>;
 
 /// A name as it is sorted: an umlaut stands with its letter, not behind the z.
 fn sorted_as(name: &str) -> String {
@@ -71,7 +75,7 @@ fn sorted_as(name: &str) -> String {
 
 /// The levels of the name of a folder. The inbox holds no folders here: where all of them
 /// live below it, they stand beside it.
-fn levels(folder: &TreeFolder) -> Levels {
+pub(super) fn levels(folder: &TreeFolder) -> Levels {
     let parts: Vec<&str> = match folder.delimiter.as_deref() {
         Some(by) if !by.is_empty() => folder.name.split(by).filter(|p| !p.is_empty()).collect(),
         _ => vec![&folder.name],
@@ -128,35 +132,93 @@ fn put<S: BuildHasher>(
     open: &HashSet<String, S>,
     under: &[(String, String)],
 ) {
-    let children = tree
+    let mut children: Vec<_> = tree
         .iter()
-        .filter(|(levels, _)| levels.len() == under.len() + 1 && levels.starts_with(under));
+        .filter(|(levels, _)| levels.len() == under.len() + 1 && levels.starts_with(under))
+        .collect();
+    // Those the user placed come first; the others stay in the order of their names.
+    children.sort_by_key(|(_, folder)| folder.and_then(|f| f.place).unwrap_or(u32::MAX));
     for (levels, folder) in children {
-        let below = || {
-            tree.iter()
-                .filter(|(k, _)| k.len() > levels.len() && k.starts_with(levels))
-        };
-        let path = path(levels);
-        let opened = below().next().map(|_| open.contains(&path));
-        let hidden = match opened {
-            Some(false) => below().filter_map(|(_, f)| *f).map(|f| f.unread).sum(),
-            _ => 0,
-        };
-        rows.push(FolderRow {
-            id: folder.filter(|f| f.selectable).map(|f| f.id),
-            label: levels
-                .last()
-                .map_or_else(String::new, |(_, raw)| decode_folder_name(raw)),
-            role: None,
-            depth: u8::try_from(levels.len() - 1).unwrap_or(u8::MAX),
-            open: opened,
-            unread: folder.map_or(0, |f| f.unread) + hidden,
-            path,
-        });
-        if opened == Some(true) {
-            put(rows, tree, open, levels);
+        put_one(rows, tree, open, levels, *folder);
+    }
+}
+
+/// Puts one folder into `rows`, with what shows below it.
+fn put_one<S: BuildHasher>(
+    rows: &mut Vec<FolderRow>,
+    tree: &Tree,
+    open: &HashSet<String, S>,
+    levels: &[(String, String)],
+    folder: Option<&TreeFolder>,
+) {
+    let below = || {
+        tree.iter()
+            .filter(|(k, _)| k.len() > levels.len() && k.starts_with(levels))
+    };
+    let path = path(levels);
+    let opened = below().next().map(|_| open.contains(&path));
+    let hidden = match opened {
+        Some(false) => below().filter_map(|(_, f)| *f).map(|f| f.unread).sum(),
+        _ => 0,
+    };
+    rows.push(FolderRow {
+        id: folder.filter(|f| f.selectable).map(|f| f.id),
+        label: levels
+            .last()
+            .map_or_else(String::new, |(_, raw)| decode_folder_name(raw)),
+        role: None,
+        depth: u8::try_from(levels.len() - 1).unwrap_or(u8::MAX),
+        open: opened,
+        unread: folder.map_or(0, |f| f.unread) + hidden,
+        path,
+    });
+    if opened == Some(true) {
+        put(rows, tree, open, levels);
+    }
+}
+
+/// A folder with a use and the user's own below it, which are taken out of `tree`.
+fn standard_rows<S: BuildHasher>(
+    folder: &TreeFolder,
+    levels: &[(String, String)],
+    tree: &mut Tree,
+    open: &HashSet<String, S>,
+) -> Vec<FolderRow> {
+    let below: Vec<Levels> = tree
+        .keys()
+        .filter(|k| k.len() > levels.len() && k.starts_with(levels))
+        .cloned()
+        .collect();
+    // Set in below this one, whatever the depth of its own name.
+    let mut own = Tree::new();
+    for key in below {
+        if let Some(found) = tree.remove(&key) {
+            own.insert(key, found);
         }
     }
+    let path = path(levels);
+    let opened = (!own.is_empty()).then(|| open.contains(&path));
+    let hidden = match opened {
+        Some(false) => own.values().filter_map(|f| *f).map(|f| f.unread).sum(),
+        _ => 0,
+    };
+    let mut rows = vec![FolderRow {
+        id: Some(folder.id),
+        path,
+        label: String::new(),
+        role: folder.role,
+        depth: 0,
+        open: opened,
+        unread: folder.unread + hidden,
+    }];
+    if opened == Some(true) {
+        put(&mut rows, &own, open, levels);
+        let above = u8::try_from(levels.len() - 1).unwrap_or(u8::MAX);
+        for row in &mut rows[1..] {
+            row.depth = row.depth.saturating_sub(above);
+        }
+    }
+    rows
 }
 
 /// The lines of the tree of one address, with the folders in `open` opened.
@@ -171,46 +233,24 @@ pub fn folder_rows<S: BuildHasher>(
         .collect();
     let roles: Vec<Levels> = standard.iter().map(|f| levels(f)).collect();
     let mut tree = own_tree(folders, &roles);
-    let mut rows = Vec::new();
-    for (folder, levels) in standard.iter().zip(&roles) {
-        let below: Vec<Levels> = tree
-            .keys()
-            .filter(|k| k.len() > levels.len() && k.starts_with(levels))
-            .cloned()
-            .collect();
-        // Set in below this one, whatever the depth of its own name.
-        let mut own = Tree::new();
-        for key in below {
-            if let Some(found) = tree.remove(&key) {
-                own.insert(key, found);
-            }
-        }
-        let path = path(levels);
-        let opened = (!own.is_empty()).then(|| open.contains(&path));
-        let hidden = match opened {
-            Some(false) => own.values().filter_map(|f| *f).map(|f| f.unread).sum(),
-            _ => 0,
-        };
-        rows.push(FolderRow {
-            id: Some(folder.id),
-            path,
-            label: String::new(),
-            role: folder.role,
-            depth: 0,
-            open: opened,
-            unread: folder.unread + hidden,
-        });
-        if opened == Some(true) {
-            let first = rows.len();
-            put(&mut rows, &own, open, levels);
-            let above = u8::try_from(levels.len() - 1).unwrap_or(u8::MAX);
-            for row in &mut rows[first..] {
-                row.depth = row.depth.saturating_sub(above);
-            }
-        }
+    // Each folder of the top with what is below it, and where the user put it.
+    let place = |folder: Option<&TreeFolder>| folder.and_then(|f| f.place).unwrap_or(u32::MAX);
+    let mut blocks: Vec<(u32, Vec<FolderRow>)> = standard
+        .iter()
+        .zip(&roles)
+        .map(|(folder, levels)| {
+            let rows = standard_rows(folder, levels, &mut tree, open);
+            (place(Some(folder)), rows)
+        })
+        .collect();
+    for (levels, folder) in tree.iter().filter(|(levels, _)| levels.len() == 1) {
+        let mut rows = Vec::new();
+        put_one(&mut rows, &tree, open, levels, *folder);
+        blocks.push((place(*folder), rows));
     }
-    put(&mut rows, &tree, open, &[]);
-    rows
+    // Stable: without a place those with a use stay first and the others go by name.
+    blocks.sort_by_key(|(place, _)| *place);
+    blocks.into_iter().flat_map(|(_, rows)| rows).collect()
 }
 
 #[cfg(test)]
@@ -225,6 +265,8 @@ mod tests {
             role,
             selectable: true,
             unread: 1,
+            hidden: false,
+            place: None,
         }
     }
 

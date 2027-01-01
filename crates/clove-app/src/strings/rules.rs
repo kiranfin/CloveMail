@@ -1,4 +1,4 @@
-//! The texts of the rules page of an address.
+//! The texts of the rules of an address.
 
 use super::Text;
 
@@ -6,11 +6,6 @@ use super::Text;
 pub const STARRED: Text = Text::new("Mit Stern", "Starred");
 /// Heading of the page and entry of menus.
 pub const RULES: Text = Text::new("Regeln", "Rules");
-/// Behind the name of the address.
-pub const RULES_ORDER: Text = Text::new(
-    "sie laufen von oben nach unten",
-    "they run from top to bottom",
-);
 /// What has to be known about where rules run.
 pub const RULES_NOTE: Text = Text::new(
     "Regeln laufen nur, solange Clove Mail offen ist. Für Mails, die auch auf dem Handy sortiert sein sollen, sind die Filter deines Anbieters besser.",

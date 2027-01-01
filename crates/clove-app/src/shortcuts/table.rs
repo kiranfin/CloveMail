@@ -93,6 +93,8 @@ pub(super) const TABLE: &[Shortcut] = &[
     row(Tree, D::Open, &["enter", "space"], s::KEY_OPEN),
     row(Tree, D::RenameFolder, &["f2"], s::RENAME_FOLDER),
     row(Tree, D::DeleteFolder, &["delete"], s::DELETE_FOLDER),
+    row(Tree, D::MoveUp, &["ctrl-shift-up"], s::MOVE_UP),
+    row(Tree, D::MoveDown, &["ctrl-shift-down"], s::MOVE_DOWN),
     row(Tree, D::Menu, &["shift-f10", "menu"], s::KEY_MENU),
     row(Start, D::Step, &["up", "down", "home", "end"], s::KEY_STEP),
     row(Start, D::Open, &["enter"], s::READ_MAIL),

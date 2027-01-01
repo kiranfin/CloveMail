@@ -1,12 +1,11 @@
-//! The page of the rules of one address: the list in the order they run, and what they did.
+//! The rules of one address, as a tab of its dialog: the list in the order they run, and what
+//! they did.
 
 use std::path::PathBuf;
 
 use super::lines::entry;
 use crate::{
-    components::{
-        ActionButton, ButtonKind, Late, Modal, Scrolled, failure_screen, said, state_screen,
-    },
+    components::{ActionButton, ButtonKind, Late, failure_screen, said, state_screen},
     strings, theme,
 };
 use clove_core::{
@@ -15,20 +14,20 @@ use clove_core::{
 };
 use clove_store::{Folder, Logged, MailStore};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Window, base::TestSupportExt as _, div, px,
+    AnyElement, AppContext as _, Context, EventEmitter, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window,
+    base::TestSupportExt as _, div, px,
 };
 
 /// How many entries of the log are listed.
 const LOGGED: usize = 100;
 
 /// What the page asks of the window.
+#[derive(Clone)]
 pub(crate) enum RuleAsked {
     New,
     Edit(Rule),
     Copy,
-    Close,
 }
 
 impl EventEmitter<RuleAsked> for RulesPage {}
@@ -53,7 +52,6 @@ pub(crate) struct RulesPage {
     state: State,
     /// Counts the reads, so that a late one is dropped.
     turn: u64,
-    focus: FocusHandle,
     trouble: Option<strings::Text>,
 }
 
@@ -79,20 +77,10 @@ impl RulesPage {
             others,
             state: State::Loading,
             turn: 0,
-            focus: cx.focus_handle(),
             trouble: None,
         };
         page.reload(cx);
         page
-    }
-
-    /// Puts the keyboard at the start of the modal.
-    pub(crate) fn take_keys(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.focus.focus(window, cx);
-    }
-
-    pub(crate) fn account(&self) -> AccountId {
-        self.account.id
     }
 
     /// Reads the rules and the log anew.
@@ -136,8 +124,6 @@ impl RulesPage {
     }
 
     fn heading(&self, cx: &mut Context<Self>) -> AnyElement {
-        let muted = theme::current(cx).colors.muted;
-        let name = format!("{}, {}", self.account.settings.name, strings::RULES_ORDER);
         let new = ActionButton::new("new-rule", strings::NEW_RULE, ButtonKind::Primary)
             .icon("plus")
             .on_click(cx.listener(|_, _, _, cx| cx.emit(RuleAsked::New)));
@@ -151,8 +137,7 @@ impl RulesPage {
             .flex_shrink_0()
             .items_center()
             .gap(px(8.))
-            .px(px(18.))
-            .child(said(name).flex_1().min_w_0().truncate().text_color(muted))
+            .justify_end()
             .children(copy)
             .child(new)
             .into_any_element()
@@ -187,8 +172,8 @@ impl RulesPage {
         let column = div()
             .flex()
             .flex_col()
+            .flex_shrink_0()
             .gap(px(8.))
-            .px(px(18.))
             .child(said(strings::RULES_NOTE.get()).text_color(muted))
             .children(empty)
             .children(lines)
@@ -199,10 +184,7 @@ impl RulesPage {
             )
             .children(never)
             .child(div().flex().flex_col().children(history));
-        Scrolled::column("rules-scroll", column)
-            .flex_1()
-            .min_h_0()
-            .into_any_element()
+        column.into_any_element()
     }
 }
 
@@ -232,34 +214,28 @@ impl Render for RulesPage {
         };
         let trouble = self.trouble.map(|text| {
             let bad = theme::current(cx).colors.bad;
-            said(text.get()).px(px(18.)).text_color(bad)
+            said(text.get()).text_color(bad)
         });
-        let heading = self.heading(cx);
-        let page = div()
+        // The screens for loading and failure fill their place, which here has no height.
+        let content = match self.state {
+            State::Ready(_) => content,
+            _ => div()
+                .flex()
+                .flex_col()
+                .h(px(200.))
+                .child(content)
+                .into_any_element(),
+        };
+        div()
             .id("rules-page")
             .test_support()
-            .flex_1()
+            .flex_shrink_0()
             .min_w_0()
-            .min_h_0()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .py(px(12.))
-            .child(heading)
+            .child(self.heading(cx))
             .children(trouble)
-            .child(content);
-        let asks = cx.entity().downgrade();
-        let close = move |_: &mut Window, cx: &mut App| {
-            // The window is closing if the page is gone.
-            let _ = asks.update(cx, |_, cx| cx.emit(RuleAsked::Close));
-        };
-        let modal = Modal::new(strings::RULES, &self.focus, close).child(page);
-        div().absolute().inset_0().child(modal)
-    }
-}
-
-impl Focusable for RulesPage {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
+            .child(content)
     }
 }

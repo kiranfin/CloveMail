@@ -9,7 +9,9 @@ use clove_sync::SyncState;
 use gpui_kit::{KeyUpEvent, Keystroke, TestAppContext};
 
 use crate::{
+    arranging::choose,
     common::{App, World},
+    folders::ADDRESS,
     reader::{arrives, open_inbox, pick, started},
 };
 
@@ -175,6 +177,35 @@ fn rules_are_switched_ordered_and_deleted(cx: &mut TestAppContext) {
 
     assert_eq!(store.rules(AccountId(1)).unwrap().len(), 1);
     assert!(!app.shows(("rule", number(second.0))));
+}
+
+#[gpui_kit::test]
+fn the_dialog_of_an_address_has_its_rules_on_a_tab(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (mut app, _, bills) = setup(&world, cx);
+    let mut store = world.mail_store();
+    let id = store
+        .add_rule(AccountId(1), &rule("a", Deed::MoveTo(bills)))
+        .unwrap();
+    // "Edit" is the first entry of the menu of an address.
+    choose(&mut app, ADDRESS, 1);
+    app.click(("account-tabs", 2_usize));
+
+    assert!(app.shows("rules-page") && app.shows(("rule", number(id.0))));
+    app.click(("rule-switch", number(id.0)));
+    app.click("new-rule");
+    assert!(app.shows("rule-save"));
+    app.press("escape");
+    assert!(!app.shows("rule-save") && app.shows("rules-page"));
+
+    app.click(("rule-edit", number(id.0)));
+    app.click("rule-delete");
+    app.click("rule-delete");
+    assert!(!app.shows(("rule", number(id.0))), "the tab reads anew");
+    assert!(app.shows("no-rules"));
+    app.click("account-cancel");
+    assert!(!app.shows("rules-page"));
+    assert_eq!(store.rules(AccountId(1)).unwrap().len(), 0);
 }
 
 #[gpui_kit::test]

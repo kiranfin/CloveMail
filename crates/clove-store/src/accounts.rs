@@ -43,13 +43,15 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
 }
 
 impl MailStore {
-    /// Every account, in the order they were added.
+    /// Every account, in the order the user put them in.
     ///
     /// # Errors
     ///
     /// If the database fails.
     pub fn accounts(&self) -> Result<Vec<Account>> {
-        let mut query = self.db.prepare("SELECT * FROM accounts ORDER BY id")?;
+        let mut query = self
+            .db
+            .prepare("SELECT * FROM accounts ORDER BY place, id")?;
         let found = query.query_map([], account)?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
@@ -62,8 +64,10 @@ impl MailStore {
     pub fn add_account(&mut self, settings: &AccountSettings) -> Result<AccountId> {
         let server = &settings.server;
         self.db.execute(
-            "INSERT INTO accounts (address, name, color, host, port, tls, user, symbol, sign_in)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO accounts
+                 (address, name, color, host, port, tls, user, symbol, sign_in, place)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                 (SELECT coalesce(max(place), 0) + 1 FROM accounts))",
             params![
                 settings.address.as_str(),
                 settings.name,
@@ -106,6 +110,23 @@ impl MailStore {
         Ok(())
     }
 
+    /// Puts the accounts in this order. One that is not named keeps its place.
+    ///
+    /// # Errors
+    ///
+    /// If the database fails. Nothing is changed then.
+    pub fn order_accounts(&mut self, order: &[AccountId]) -> Result<()> {
+        let change = self.db.transaction()?;
+        for (place, id) in (1_i64..).zip(order) {
+            change.execute(
+                "UPDATE accounts SET place = ?2 WHERE id = ?1",
+                params![id.0, place],
+            )?;
+        }
+        change.commit()?;
+        Ok(())
+    }
+
     /// Removes an account with all its local mails. Nothing on the server changes.
     ///
     /// # Errors
@@ -140,6 +161,22 @@ mod tests {
 
         assert_eq!(store.accounts().unwrap(), [changed]);
         assert_eq!(store.accounts().unwrap()[0].id, id);
+    }
+
+    #[test]
+    fn the_order_stays_and_a_new_account_goes_last() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let first = store.add_account(&settings()).unwrap();
+        let second = store.add_account(&settings()).unwrap();
+
+        store.order_accounts(&[second, first]).unwrap();
+        let third = store.add_account(&settings()).unwrap();
+        drop(store);
+
+        let found = scratch.store().accounts().unwrap();
+        let found: Vec<_> = found.iter().map(|account| account.id).collect();
+        assert_eq!(found, [second, first, third]);
     }
 
     #[test]

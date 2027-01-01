@@ -26,6 +26,12 @@ pub struct Folder {
     pub selectable: bool,
     /// The server's mark of its numbering; zero before the first sync.
     pub uidvalidity: u32,
+    /// Left out of the side panel, on this PC only.
+    pub hidden: bool,
+    /// Where it stands among the favorites, `None` if it is none.
+    pub favorite: Option<u32>,
+    /// Where the user put it among those beside it, `None` to go by name.
+    pub place: Option<u32>,
 }
 
 /// A folder as a look at the server's list found it.
@@ -41,8 +47,7 @@ pub struct ListedFolder {
     pub selectable: bool,
 }
 
-pub(crate) const SELECT: &str =
-    "SELECT id, role, name, delimiter, selectable, uidvalidity FROM folders";
+pub(crate) const SELECT: &str = "SELECT id, role, name, delimiter, selectable, uidvalidity, hidden, favorite, place FROM folders";
 
 pub(crate) fn folder(row: &Row) -> rusqlite::Result<Folder> {
     let role: Option<u8> = row.get(1)?;
@@ -53,6 +58,9 @@ pub(crate) fn folder(row: &Row) -> rusqlite::Result<Folder> {
         delimiter: row.get(3)?,
         selectable: row.get(4)?,
         uidvalidity: row.get(5)?,
+        hidden: row.get(6)?,
+        favorite: row.get(7)?,
+        place: row.get(8)?,
     })
 }
 

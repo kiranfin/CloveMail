@@ -84,8 +84,8 @@ impl Shell {
         let dialog = cx.new(|cx| FolderDialog::new(servers, account, there, task, window, cx));
         let done = cx.subscribe_in(&dialog, window, |this, _, _: &Closed, window, cx| {
             this.folder_dialog = None;
-            // Asked from the settings, which stay open below.
-            if this.options.open {
+            // Asked from the settings or the dialog of an address, which stay open below.
+            if this.options.open || this.dialog.is_some() {
                 this.give_back(window, cx);
                 this.inform_settings(cx);
             } else {
@@ -232,10 +232,18 @@ impl Shell {
                 rename.shortcut(Some(shortcuts::hint(Does::RenameFolder))),
             ));
         }
-        if folder.selectable {
+        // The inbox stays the inbox.
+        if folder.selectable && folder.role != Some(FolderRole::Inbox) {
             let uses = Self::use_lines(&shell, account, &folder);
             lines.push(MenuLine::Submenu(strings::USE_AS.into(), uses.into()));
         }
+        let look = Self::look_lines(&shell, account, &folder);
+        if !look.is_empty() {
+            lines.push(MenuLine::Separator);
+            lines.extend(look);
+        }
+        lines.push(MenuLine::Separator);
+        lines.extend(self.folder_order_lines(account, id, cx));
         if own {
             let delete = item(strings::DELETE_FOLDER, FolderTask::Delete)
                 .enabled(self.childless(account, &folder, cx))

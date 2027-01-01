@@ -2,11 +2,13 @@
 
 use clove_app::{
     components::{
-        CheckRow, Choice, ColorWheel, FieldState, Segmented, TextField, Tick, Tile, Tiles,
-        accent_on_screen, field_state, form_block, form_row, swatch, tick_box,
+        CheckRow, Choice, ColorWheel, FieldState, PickGrid, Segmented, TextField, Tick, Tile,
+        Tiles, accent_on_screen, field_state, form_block, form_row, provider_mark, swatch,
+        tick_box,
     },
     theme,
 };
+use clove_core::mail::Provider;
 use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Window};
 
 use crate::{Showcase, block, columns, row, t};
@@ -145,7 +147,32 @@ impl Showcase {
                 .vertical()
                 .into_any_element(),
             self.tiles(cx),
+            self.grid(cx),
         ]
+    }
+
+    fn grid(&self, cx: &mut Context<Self>) -> AnyElement {
+        let providers = [
+            (Provider::Gmx, "GMX"),
+            (Provider::WebDe, "WEB.DE"),
+            (Provider::ICloud, "iCloud"),
+            (Provider::Yahoo, "Yahoo"),
+        ];
+        let tiles = providers
+            .map(|(provider, name)| Tile {
+                label: name.into(),
+                picture: provider_mark(Some(provider), cx),
+            })
+            .into();
+        let view = cx.entity().downgrade();
+        let pick = move |at, _: &mut Window, cx: &mut gpui_kit::App| {
+            // The showcase is closing if it is gone.
+            let _ = view.update(cx, |this, cx| {
+                this.forms.picked = at;
+                cx.notify();
+            });
+        };
+        PickGrid::new("grid", tiles, self.forms.picked, pick).into_any_element()
     }
 
     fn tiles(&self, cx: &mut Context<Self>) -> AnyElement {

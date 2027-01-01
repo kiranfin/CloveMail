@@ -176,3 +176,26 @@ fn a_database_of_0_8_0_keeps_its_mails_and_no_trash_is_emptied_by_itself() {
     let account = store.accounts().unwrap()[0].id;
     assert!(!store.emptying(account).unwrap().enabled);
 }
+
+/// How many migrations there were before addresses had an order of their own.
+const BEFORE_PLACES: usize = 21;
+
+#[test]
+fn addresses_keep_their_order_when_they_get_places() {
+    let scratch = Scratch::new();
+    let old = MailStore::open_as(&scratch.file(), &MIGRATIONS[..BEFORE_PLACES]).unwrap();
+    old.db
+        .execute_batch(
+            "INSERT INTO accounts (id, address, name, color, symbol, host, port, tls, user)
+             VALUES (2, 'b@example.org', 'B', 0, 0, 'h', 993, 0, 'b'),
+                    (1, 'a@example.org', 'A', 0, 0, 'h', 993, 0, 'a');",
+        )
+        .unwrap();
+    drop(old);
+
+    let store = MailStore::open(&scratch.file()).unwrap();
+
+    let names = store.accounts().unwrap();
+    let names: Vec<_> = names.into_iter().map(|a| a.settings.name).collect();
+    assert_eq!(names, ["A", "B"]);
+}

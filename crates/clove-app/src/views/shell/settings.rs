@@ -32,8 +32,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The rules lie above the settings.
-        self.close_rules();
         let page = match &self.options.view {
             Some((page, _)) => page.clone(),
             None => self.make_settings(window, cx),

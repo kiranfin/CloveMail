@@ -100,25 +100,6 @@ pub const REMOVE_DETAIL: Text = Text::new(
 /// Button that removes.
 pub const REMOVE: Text = Text::new("Entfernen", "Remove");
 
-/// Heading of the help for GMX.
-pub const GMX_HELP: Text = Text::new("IMAP bei GMX einschalten", "Switch IMAP on at GMX");
-/// Heading of the help for Web.de.
-pub const WEBDE_HELP: Text = Text::new("IMAP bei WEB.DE einschalten", "Switch IMAP on at WEB.DE");
-/// What to do at GMX and Web.de.
-pub const IMAP_HELP: Text = Text::new(
-    "Melde dich im Browser an und erlaube in den E-Mail-Einstellungen unter POP3/IMAP den Zugriff. Mit Zwei-Faktor-Anmeldung brauchst du ein anwendungsspezifisches Passwort.",
-    "Sign in with your browser and allow access in the mail settings under POP3/IMAP. With two factor sign in you need an application specific password.",
-);
-/// Heading of the help for Gmail.
-pub const GMAIL_HELP: Text = Text::new(
-    "Gmail braucht ein App-Passwort",
-    "Gmail needs an app password",
-);
-/// What to do at Google.
-pub const APP_PASSWORD_HELP: Text = Text::new(
-    "Dein normales Passwort geht hier nicht. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter \"App-Passwörter\" eines für Clove Mail.",
-    "Your usual password does not work here. Turn on 2-Step Verification in your Google account and create one for Clove Mail under \"App passwords\".",
-);
 /// Heading of what went wrong.
 pub const NOT_SAVED: Text = Text::new("Nicht gespeichert", "Not saved");
 /// The address field.

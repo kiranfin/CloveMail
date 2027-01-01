@@ -104,13 +104,18 @@ impl AccountDialog {
     /// Fills in the sending server of the provider, where the user has not.
     pub(super) fn follow_sending_preset(
         &mut self,
-        address: &EmailAddress,
+        server: Option<&Server>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !self.sending.own_server {
-            self.put_server(sending_server(address).as_ref(), window, cx);
+            self.put_server(server, window, cx);
         }
+    }
+
+    /// Lets the next preset fill in the sending server, also over a typed one.
+    pub(super) fn leave_sending_to_preset(&mut self) {
+        self.sending.own_server = false;
     }
 
     /// Takes over what a saved account writes with.
