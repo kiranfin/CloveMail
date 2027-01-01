@@ -2,8 +2,8 @@
 
 use clove_app::{
     components::{
-        ActionButton, AttachmentChip, ButtonKind, DragChip, GroupHeading, IconButton, Limits,
-        MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
+        ActionButton, AttachmentChip, ButtonKind, DragChip, FolderLine, GroupHeading, IconButton,
+        Limits, MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
         TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
     },
     theme,
@@ -38,6 +38,7 @@ impl Showcase {
         columns(
             vec![
                 block(t("Seitenleiste", "Side panel"), self.entries(cx), cx),
+                block(t("Ordner verwalten", "Manage folders"), folder_lines(), cx),
                 block(
                     t("Wird gezogen", "Being dragged"),
                     vec![
@@ -187,6 +188,31 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
             .into_any_element(),
         read.into_any_element(),
         chosen.selected(true, true).into_any_element(),
+    ]
+}
+
+/// The inbox, which cannot be hidden, a favorite and a hidden folder below it.
+fn folder_lines() -> Vec<AnyElement> {
+    let nothing = |_: &gpui_kit::ClickEvent, _: &mut gpui_kit::Window, _: &mut gpui_kit::App| {};
+    vec![
+        FolderLine::new(1, "inbox", t("Eingang", "Inbox"))
+            .shows(true, None::<fn(&_, &mut _, &mut _)>)
+            .arrows(None::<fn(&_, &mut _, &mut _)>, Some(nothing))
+            .star(false, nothing)
+            .menu(|_, _, _| {})
+            .into_any_element(),
+        FolderLine::new(2, "folder", t("Reisen", "Travel"))
+            .shows(true, Some(nothing))
+            .arrows(Some(nothing), None::<fn(&_, &mut _, &mut _)>)
+            .star(true, nothing)
+            .menu(|_, _, _| {})
+            .into_any_element(),
+        FolderLine::new(3, "folder", t("Italien", "Italy"))
+            .depth(1)
+            .shows(false, Some(nothing))
+            .star(false, nothing)
+            .menu(|_, _, _| {})
+            .into_any_element(),
     ]
 }
 

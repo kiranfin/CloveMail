@@ -29,10 +29,7 @@ impl Shell {
 
     /// Whether settings or rules hide the page, so that keys must not act on it.
     pub(super) fn covered(&self) -> bool {
-        self.options.open
-            || self.overview.is_some()
-            || self.rules.page.is_some()
-            || self.rules.editor.is_some()
+        self.options.open || self.overview.is_some() || self.rules.editor.is_some()
     }
 
     /// Whether something above the modals waits for an answer, which keys must not pass by.
@@ -65,7 +62,6 @@ impl Shell {
             .or_else(|| keys_of(self.rules.editor.as_ref(), cx))
             .or_else(|| keys_of(self.picker.as_ref(), cx))
             .or_else(|| keys_of(self.dialog.as_ref(), cx))
-            .or_else(|| keys_of(self.rules.page.as_ref(), cx))
             .or_else(|| keys_of(self.options.view.as_ref().filter(|_| self.options.open), cx))
     }
 

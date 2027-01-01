@@ -22,6 +22,15 @@ macro_rules! embedded {
 const IMAGES: &[(&str, &[u8])] = embedded!("images", "color-wheel.png");
 const APP_ICON: &[(&str, &[u8])] = embedded!("app-icon", "clove-mail-small.svg");
 
+const PROVIDER_LOGOS: &[(&str, &[u8])] = embedded!(
+    "provider-logos",
+    "deutschetelekom.svg",
+    "gmx.svg",
+    "google.svg",
+    "icloud.svg",
+    "webdotde.svg"
+);
+
 const FONTS: &[(&str, &[u8])] = embedded!(
     "fonts",
     "Figtree-Medium.ttf",
@@ -41,7 +50,7 @@ impl AssetSource for Assets {
         if let Some(svg) = drawn {
             return Ok(Some(Cow::Owned(svg.into_bytes())));
         }
-        let mut own = IMAGES.iter().chain(APP_ICON);
+        let mut own = IMAGES.iter().chain(APP_ICON).chain(PROVIDER_LOGOS);
         match own.find(|(name, _)| *name == path) {
             Some((_, bytes)) => Ok(Some(Cow::Borrowed(bytes))),
             None => gpui_kit::assets::Assets.load(path),
@@ -85,7 +94,9 @@ mod tests {
 
     #[test]
     fn the_images_and_the_logo_are_built_in() {
-        for name in ["images/color-wheel.png", "app-icon/clove-mail-small.svg"] {
+        let own = ["images/color-wheel.png", "app-icon/clove-mail-small.svg"];
+        let logos = PROVIDER_LOGOS.iter().map(|(name, _)| *name);
+        for name in own.into_iter().chain(logos) {
             let found = Assets.load(name);
 
             assert!(found.is_ok_and(|found| found.is_some()), "{name}");

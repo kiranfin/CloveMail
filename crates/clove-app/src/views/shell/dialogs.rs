@@ -18,7 +18,6 @@ impl Shell {
         // The modals first: everything else opens above them.
         [
             open(settings, cx),
-            open(self.rules.page.as_ref(), cx),
             open(self.dialog.as_ref(), cx),
             open(self.picker.as_ref(), cx),
             open(self.rules.editor.as_ref(), cx),

@@ -7,6 +7,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::{
     AccountDialog, AccountEvent, Field,
+    folders::Tab,
     microsoft::LoginStep,
     sender::known_server,
     text,
@@ -93,6 +94,7 @@ impl AccountDialog {
                 settings: Box::new(settings),
                 send: Box::new(send),
                 secret: None,
+                looks: self.folders.looks.clone(),
             }),
             Ok(Question {
                 settings,
@@ -255,6 +257,7 @@ impl AccountDialog {
                     settings: Box::new(settings),
                     send: Box::new(send),
                     secret,
+                    looks: self.folders.looks.clone(),
                 });
                 cx.notify();
             }
@@ -274,6 +277,8 @@ impl AccountDialog {
     }
 
     pub(super) fn complain(&mut self, field: Option<Field>, text: Text, cx: &mut Context<Self>) {
+        // What went wrong stands at the fields.
+        self.folders.tab = Tab::Account;
         // What is wrong with the server has to be seen to be put right.
         let server = matches!(
             field,

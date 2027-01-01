@@ -17,6 +17,7 @@ use crate::{MailStore, Result, StoreError};
 const KEPT: &[&str] = &[
     "accounts",
     "folders",
+    "opened",
     "drafts",
     "draft_files",
     "outbox",

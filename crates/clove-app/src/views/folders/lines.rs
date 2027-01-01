@@ -1,13 +1,15 @@
 //! One line for each address and, below an opened one, for each of its folders.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     hash::{DefaultHasher, Hash as _, Hasher as _},
 };
 
 use clove_core::mail::{
     Account, AccountId, AddressColor, FolderId, FolderRole, FolderRow, TreeFolder, folder_rows,
+    shown_folders,
 };
+use clove_store::Folder;
 use clove_sync::SyncState;
 use gpui_kit::{Context, SharedString};
 
@@ -29,6 +31,8 @@ pub(in crate::views) enum RowKey {
     Note(AccountId),
     /// The line that makes a new folder.
     New(AccountId),
+    /// A folder at the top of the panel.
+    Favorite(FolderId),
 }
 
 /// What a click or Enter on a line leads to.
@@ -46,8 +50,8 @@ pub(in crate::views) enum Target {
 /// What a line shows besides its words.
 #[derive(Clone)]
 pub(super) enum Sign {
-    /// The mark of an address, with whether its login expired.
-    Address(Account, bool),
+    /// The mark of an address, with whether its login expired and where it stands.
+    Address(Account, bool, usize),
     /// A glyph in the color of the address the folder belongs to.
     Folder(&'static str, AddressColor),
     New,
@@ -73,6 +77,8 @@ pub(in crate::views) struct Line {
     pub(super) current: bool,
     /// The folder of the store it stands for, of this address.
     pub(super) folder: Option<(AccountId, FolderId)>,
+    /// For a folder: the list of those beside it, and where it stands there.
+    pub(super) beside: Option<(u64, usize)>,
     /// Where mails go that are dropped on it.
     pub(super) takes: Option<(AccountId, FolderId)>,
 }
@@ -81,9 +87,9 @@ impl Shell {
     /// The lines of the list, without folders in a folded panel.
     pub(in crate::views) fn lines(&self, narrow: bool, cx: &Context<Self>) -> Vec<Line> {
         let mut lines = Vec::new();
-        for account in self.book.accounts() {
+        for (at, account) in self.book.accounts().iter().enumerate() {
             let open = self.tree.open_addresses.contains(&account.id) && !narrow;
-            lines.push(self.address_line(account, open, cx));
+            lines.push(self.address_line(account, at, open, cx));
             if open {
                 self.folder_lines(account, &mut lines, cx);
             }
@@ -91,7 +97,7 @@ impl Shell {
         lines
     }
 
-    fn address_line(&self, account: &Account, open: bool, cx: &Context<Self>) -> Line {
+    fn address_line(&self, account: &Account, at: usize, open: bool, cx: &Context<Self>) -> Line {
         let (id, settings) = (account.id, &account.settings);
         let address = settings.address.as_str();
         let expired = self.book.expired().any(|a| a.id == id);
@@ -100,11 +106,12 @@ impl Shell {
         let mut inbox = folders.filter(|folder| folder.role == Some(FolderRole::Inbox));
         Line {
             folder: None,
+            beside: None,
             takes: inbox.next().map(|folder| (id, folder.id)),
             key: RowKey::Address(id),
             number: number(id.0),
             target: Target::Address(id),
-            sign: Sign::Address(account.clone(), expired),
+            sign: Sign::Address(account.clone(), expired, at),
             label: settings.name.clone().into(),
             detail: (settings.name != address).then(|| address.to_owned().into()),
             count: self.inbox.read(cx).unread(id),
@@ -125,20 +132,26 @@ impl Shell {
         }
         let tree: Vec<TreeFolder> = folders
             .iter()
-            .map(|folder| TreeFolder {
-                id: folder.id,
-                name: folder.name.clone(),
-                delimiter: folder.delimiter.clone(),
-                role: folder.role,
-                selectable: folder.selectable,
-                unread: inbox.folder_unread(folder.id),
-            })
+            .map(|folder| tree_folder(folder, inbox.folder_unread(folder.id)))
             .collect();
         let open = self.tree.open_folders.iter();
         let open = open.filter(|(of, _)| *of == account);
         let open: HashSet<String> = open.map(|(_, path)| path.clone()).collect();
-        let rows = folder_rows(&tree, &open).into_iter();
-        lines.extend(rows.map(|row| self.folder_line(account, color, row, cx)));
+        let rows = folder_rows(&shown_folders(&tree), &open).into_iter();
+        // How many of each level were listed already.
+        let mut listed: HashMap<u64, usize> = HashMap::new();
+        for row in rows {
+            let movable = row.id.is_some();
+            // Folders with a use stand at the top, however deep their names are.
+            let above = row.path.rsplit_once('\n').filter(|_| row.depth > 0);
+            let above = above.map_or("", |(above, _)| above);
+            let list = level_number(account, above);
+            let at = listed.entry(list).or_default();
+            let mut line = self.folder_line(account, color, row, cx);
+            line.beside = movable.then_some((list, *at));
+            *at += 1;
+            lines.push(line);
+        }
         lines.push(Line {
             key: RowKey::New(account),
             number: number(account.0),
@@ -151,11 +164,12 @@ impl Shell {
             open: None,
             current: false,
             folder: None,
+            beside: None,
             takes: None,
         });
     }
 
-    fn folder_line(
+    pub(super) fn folder_line(
         &self,
         account: AccountId,
         color: AddressColor,
@@ -182,10 +196,8 @@ impl Shell {
             (_, None) => (Target::Toggle, false),
         };
         Line {
-            folder: row
-                .id
-                .filter(|_| row.role != Some(FolderRole::Inbox))
-                .map(|id| (account, id)),
+            beside: None,
+            folder: row.id.map(|id| (account, id)),
             takes: row.id.filter(|_| !drafts).map(|id| (account, id)),
             number: row
                 .id
@@ -206,15 +218,20 @@ impl Shell {
         }
     }
 
-    /// What stands below an address that has no folders yet.
-    fn note_line(&self, account: AccountId) -> Line {
-        let label = match self.book.state(account) {
+    /// What is said of an address that has no folders yet.
+    pub(in crate::views) fn folders_note(&self, account: AccountId) -> strings::Text {
+        match self.book.state(account) {
             Some(SyncState::Failed(_)) => strings::FOLDERS_FAILED,
             Some(SyncState::UpToDate { .. } | SyncState::Refused(_) | SyncState::Full) => {
                 strings::NO_FOLDERS
             }
             _ => strings::FOLDERS_LOADING,
-        };
+        }
+    }
+
+    /// What stands below an address that has no folders yet.
+    fn note_line(&self, account: AccountId) -> Line {
+        let label = self.folders_note(account);
         Line {
             key: RowKey::Note(account),
             number: number(account.0),
@@ -227,12 +244,27 @@ impl Shell {
             open: None,
             current: false,
             folder: None,
+            beside: None,
             takes: None,
         }
     }
 
     fn shows_drafts(&self, account: AccountId) -> bool {
         !self.composing() && self.page == Page::Drafts && self.drafts_of == Some(account)
+    }
+}
+
+/// A folder of the store as the tree is built from it, with this many unread mails.
+pub(in crate::views) fn tree_folder(folder: &Folder, unread: usize) -> TreeFolder {
+    TreeFolder {
+        id: folder.id,
+        name: folder.name.clone(),
+        delimiter: folder.delimiter.clone(),
+        role: folder.role,
+        selectable: folder.selectable,
+        unread,
+        hidden: folder.hidden,
+        place: folder.place,
     }
 }
 

@@ -1,4 +1,4 @@
-//! The rules of an address in the window: opening their modal, its dialogs, and a rule made from a mail.
+//! The rules of an address in the window: their tab, its dialogs, and a rule made from a mail.
 
 use clove_core::{
     mail::{AccountId, MessageKey},
@@ -10,13 +10,15 @@ use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 use super::{Page, Shell, ShowRules};
 use crate::{
     strings,
-    views::rules::{CopyDialog, CopyDone, EditorDone, RuleAsked, RuleEditor, RulesPage, Start},
+    views::{
+        account::AccountDialog,
+        rules::{CopyDialog, CopyDone, EditorDone, RuleAsked, RuleEditor, RulesPage, Start},
+    },
 };
 
-/// The modal of rules and what is open above it.
+/// The dialogs of rules.
 #[derive(Default)]
 pub(super) struct Rules {
-    pub(super) page: Option<(Entity<RulesPage>, Subscription)>,
     pub(super) editor: Option<(Entity<RuleEditor>, Subscription)>,
     pub(super) copy: Option<(Entity<CopyDialog>, Subscription)>,
 }
@@ -64,51 +66,50 @@ impl Shell {
         }
     }
 
-    /// Shows the rules of an address.
+    /// The page of the rules of an address, for the tab of its dialog.
+    pub(super) fn rules_page(
+        &self,
+        id: AccountId,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<RulesPage>> {
+        let accounts = self.book.accounts();
+        let account = accounts.iter().find(|a| a.id == id).cloned()?;
+        let (database, others) = (self.database.clone(), accounts.len() > 1);
+        Some(cx.new(|cx| RulesPage::new(database, account, others, cx)))
+    }
+
+    /// Opens the dialog of an address on the tab of its rules.
     pub(super) fn show_rules(
         &mut self,
         id: AccountId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let accounts = self.book.accounts();
-        let Some(account) = accounts.iter().find(|a| a.id == id).cloned() else {
-            return;
-        };
-        let (database, others) = (self.database.clone(), accounts.len() > 1);
-        let page = cx.new(|cx| RulesPage::new(database, account, others, cx));
-        let asked =
-            cx.subscribe_in(
-                &page,
-                window,
-                |this, _, asked: &RuleAsked, window, cx| match asked {
-                    RuleAsked::New => this.edit_shown_rule(Start::New, window, cx),
-                    RuleAsked::Edit(rule) => {
-                        this.edit_shown_rule(Start::Edit(rule.clone()), window, cx);
-                    }
-                    RuleAsked::Copy => this.copy_rules(window, cx),
-                    RuleAsked::Close => {
-                        this.close_rules();
-                        this.give_back(window, cx);
-                        cx.notify();
-                    }
-                },
-            );
-        page.update(cx, |page, cx| page.take_keys(window, cx));
-        self.rules.page = Some((page, asked));
-        cx.notify();
+        self.open_address(Some(id), window, cx);
+        if let Some((dialog, _)) = &self.dialog {
+            dialog.update(cx, AccountDialog::show_rules);
+        }
+    }
+
+    /// What the rules of the address `account` ask for.
+    pub(super) fn rule_asked(
+        &mut self,
+        account: AccountId,
+        asked: &RuleAsked,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match asked {
+            RuleAsked::New => self.edit_rule(account, Start::New, window, cx),
+            RuleAsked::Edit(rule) => {
+                self.edit_rule(account, Start::Edit(rule.clone()), window, cx);
+            }
+            RuleAsked::Copy => self.copy_rules(account, window, cx),
+        }
     }
 
     pub(super) fn close_rules(&mut self) {
         self.rules = Rules::default();
-    }
-
-    /// Opens the editor for the address whose rules are shown.
-    fn edit_shown_rule(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((page, _)) = &self.rules.page {
-            let account = page.read(cx).account();
-            self.edit_rule(account, start, window, cx);
-        }
     }
 
     fn edit_rule(
@@ -134,17 +135,20 @@ impl Shell {
 
     /// The list and the log are read anew, and so are the mails a rule may have moved.
     pub(super) fn rules_changed(&mut self, cx: &mut Context<Self>) {
-        if let Some((page, _)) = &self.rules.page {
-            page.update(cx, RulesPage::reload);
-        }
+        self.reload_rules(cx);
         self.inform_inbox(cx);
     }
 
-    fn copy_rules(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((page, _)) = &self.rules.page else {
-            return;
-        };
-        let from = page.read(cx).account();
+    /// Reads the rules anew wherever they are on screen.
+    pub(super) fn reload_rules(&mut self, cx: &mut Context<Self>) {
+        if let Some((dialog, _)) = &self.dialog
+            && let Some(page) = dialog.read(cx).rules()
+        {
+            page.update(cx, RulesPage::reload);
+        }
+    }
+
+    fn copy_rules(&mut self, from: AccountId, window: &mut Window, cx: &mut Context<Self>) {
         let others = self.book.accounts().iter().filter(|a| a.id != from);
         let others = others.cloned().collect();
         let database = self.database.clone();

@@ -2,12 +2,14 @@
 //! follow from that.
 
 mod draw;
+mod favorites;
 mod keys;
 mod lines;
 
 use std::collections::HashSet;
 
 use clove_core::mail::AccountId;
+use clove_store::MailStore;
 use gpui_kit::{App, Context, FocusHandle, Window, base::VirtualListScrollHandle};
 
 use super::{
@@ -15,7 +17,7 @@ use super::{
     inbox::Place,
     shell::{FolderTask, Page},
 };
-pub(super) use lines::{Line, RowKey, Target};
+pub(super) use lines::{Line, RowKey, Target, tree_folder};
 
 use crate::components::{NORMAL, arrived};
 
@@ -34,10 +36,13 @@ pub(super) struct Tree {
 }
 
 impl Tree {
-    pub(super) fn new(cx: &mut App) -> Self {
+    /// The panel as it was left: `opened` is what was open then.
+    pub(super) fn new(opened: Vec<(AccountId, String)>, cx: &mut App) -> Self {
+        let (addresses, folders): (Vec<_>, Vec<_>) =
+            opened.into_iter().partition(|(_, path)| path.is_empty());
         Self {
-            open_addresses: HashSet::new(),
-            open_folders: HashSet::new(),
+            open_addresses: addresses.into_iter().map(|(account, _)| account).collect(),
+            open_folders: folders.into_iter().collect(),
             focus: cx.focus_handle().tab_stop(true),
             cursor: None,
             scroll: VirtualListScrollHandle::new(),
@@ -84,11 +89,17 @@ impl Shell {
 
     fn toggle(&mut self, key: &RowKey, cx: &mut Context<Self>) {
         let opened = match key {
-            RowKey::Address(account) => flip(&mut self.tree.open_addresses, *account),
-            RowKey::Folder(account, path) => {
-                flip(&mut self.tree.open_folders, (*account, path.clone()))
+            RowKey::Address(account) => {
+                let open = flip(&mut self.tree.open_addresses, *account);
+                self.remember_open(*account, "", open);
+                open
             }
-            RowKey::Note(_) | RowKey::New(_) => false,
+            RowKey::Folder(account, path) => {
+                let open = flip(&mut self.tree.open_folders, (*account, path.clone()));
+                self.remember_open(*account, path, open);
+                open
+            }
+            RowKey::Favorite(_) | RowKey::Note(_) | RowKey::New(_) => false,
         };
         if opened {
             self.tree.unfold(key.clone());
@@ -98,13 +109,21 @@ impl Shell {
 
     /// Does what a line stands for.
     fn activate(&mut self, line: &Line, window: &mut Window, cx: &mut Context<Self>) {
-        self.tree.cursor = Some(line.key.clone());
+        // The favorites are no part of the list the arrow keys move through.
+        let favorite = matches!(line.key, RowKey::Favorite(_));
+        if !favorite {
+            self.tree.cursor = Some(line.key.clone());
+        }
         match &line.target {
+            Target::Address(account) if favorite => {
+                self.show_mails(Place::Address(*account), cx);
+            }
             Target::Address(account) => {
                 // The keys go on from the inbox, which is what is marked then.
                 self.tree.cursor = None;
                 if self.tree.open_addresses.insert(*account) {
                     self.tree.unfold(line.key.clone());
+                    self.remember_open(*account, "", true);
                 }
                 self.show_mails(Place::Address(*account), cx);
             }
@@ -117,6 +136,15 @@ impl Shell {
             Target::Nothing => {}
         }
         cx.notify();
+    }
+
+    /// Keeps what is open for the next start. The panel works on if that fails.
+    fn remember_open(&self, account: AccountId, path: &str, open: bool) {
+        let kept = MailStore::open(&self.database)
+            .and_then(|mut store| store.set_opened(account, path, open));
+        if let Err(error) = kept {
+            tracing::warn!(%error, "what is open in the side panel is not kept");
+        }
     }
 
     /// Whether the inbox page with `place` is what is on screen.

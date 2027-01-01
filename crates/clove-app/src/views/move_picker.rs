@@ -1,10 +1,8 @@
 //! The search for the folder that picked mails shall go to.
 
-use std::{collections::HashSet, ops::Range};
+use std::ops::Range;
 
-use clove_core::mail::{
-    FolderId, FolderRole, MessageKey, TreeFolder, folder_rows, matching_folders,
-};
+use clove_core::mail::{FolderId, FolderRole, MessageKey, every_row, matching_folders};
 use clove_store::Folder;
 use gpui_kit::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -19,7 +17,10 @@ use crate::{
         said,
     },
     strings, theme,
-    views::inbox::{folder_glyph, folder_label},
+    views::{
+        folders::tree_folder,
+        inbox::{folder_glyph, folder_label},
+    },
 };
 
 /// How many folders show at once.
@@ -57,34 +58,13 @@ pub(crate) struct MovePicker {
 /// The folders mails can go to, in the order of the tree. Drafts are no place for them, and
 /// `from` is where they are.
 fn choices(folders: &[Folder], address: &str, from: Option<FolderId>) -> Vec<Choice> {
-    let tree: Vec<TreeFolder> = folders
+    let tree: Vec<_> = folders
         .iter()
-        .map(|folder| TreeFolder {
-            id: folder.id,
-            name: folder.name.clone(),
-            delimiter: folder.delimiter.clone(),
-            role: folder.role,
-            selectable: folder.selectable,
-            unread: 0,
-        })
+        .map(|folder| tree_folder(folder, 0))
         .collect();
-    let mut open = HashSet::new();
-    // Every level that opens brings more levels that can be opened.
-    loop {
-        let rows = folder_rows(&tree, &open);
-        let closed: Vec<String> = rows
-            .iter()
-            .filter(|row| row.open == Some(false))
-            .map(|row| row.path.clone())
-            .collect();
-        if closed.is_empty() {
-            break;
-        }
-        open.extend(closed);
-    }
     let mut above: Vec<SharedString> = Vec::new();
     let mut choices = Vec::new();
-    for row in folder_rows(&tree, &open) {
+    for row in every_row(&tree) {
         let label = folder_label(row.role, &row.label);
         above.truncate(usize::from(row.depth));
         let mut levels: Vec<&str> = above.iter().map(AsRef::as_ref).collect();

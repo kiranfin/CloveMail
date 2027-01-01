@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     shortcuts::{self, Does, Place as Keys},
-    views::shell::FolderTask,
+    views::shell::{FolderTask, Step},
 };
 
 /// Where a key leads from line `at`.
@@ -69,12 +69,13 @@ impl Shell {
             list.left() + px(24.),
             (list.top() + below).max(list.top()).min(list.bottom()),
         );
+        // The inbox line leads to the address too, but it has the menu of its folder.
         match (&line.target, line.folder) {
-            (Target::Address(account), _) => {
-                self.open_address_menu(*account, position, window, cx);
-            }
             (_, Some((account, id))) => {
                 self.open_folder_menu(account, id, position, window, cx);
+            }
+            (Target::Address(account), None) => {
+                self.open_address_menu(*account, position, window, cx);
             }
             _ => {}
         }
@@ -98,6 +99,20 @@ impl Shell {
                 self.on_edit_key(does, line, window, cx);
             }
             Some(Does::Menu) => self.open_line_menu(lines, at, window, cx),
+            Some(does @ (Does::MoveUp | Does::MoveDown)) => {
+                let step = match does {
+                    Does::MoveUp => Step::Up,
+                    _ => Step::Down,
+                };
+                // The inbox line stands for its address, which the keys move.
+                match (&line.target, line.folder) {
+                    (&Target::Address(account), _) => {
+                        self.step_address(account, step, window, cx);
+                    }
+                    (_, Some((account, id))) => self.step_folder(account, id, step, cx),
+                    _ => {}
+                }
+            }
             Some(Does::Step) => {
                 let to = match key {
                     "right" if line.open == Some(false) => {

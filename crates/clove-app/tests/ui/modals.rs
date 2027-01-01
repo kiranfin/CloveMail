@@ -8,7 +8,7 @@ use crate::{
     reader::{arrives, open_inbox, pick, started},
 };
 
-/// The settings, with the rules of the only address above them.
+/// The settings, with the dialog of the only address on its rules above them.
 fn rules_over_settings(app: &mut App<'_>) {
     app.press("ctrl-,");
     app.click("section-rules");
@@ -91,14 +91,14 @@ fn escape_closes_an_open_list_before_the_editor(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn going_elsewhere_closes_settings_and_rules(cx: &mut TestAppContext) {
+fn keys_do_not_lead_past_the_rules_to_another_page(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = started(&world, cx);
     rules_over_settings(&mut app);
 
     app.press("ctrl-k");
 
-    assert!(!app.shows("rules-page") && !app.shows("settings-page"));
+    assert!(app.shows("rules-page") && app.shows("settings-page"));
 }
 
 #[gpui_kit::test]

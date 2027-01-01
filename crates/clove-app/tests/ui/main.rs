@@ -9,6 +9,7 @@ mod servers;
 
 mod addresses;
 mod answer;
+mod arranging;
 mod attachments;
 mod compose;
 mod design;
@@ -27,6 +28,7 @@ mod modals;
 mod motion;
 mod moving;
 mod notifications;
+mod providers;
 mod reader;
 mod recipients;
 mod rules;
