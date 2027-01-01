@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod app;
 pub mod assets;
+mod autoloading;
 mod clock;
 pub mod comfort;
 pub mod components;

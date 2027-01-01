@@ -1,4 +1,5 @@
-//! Pictures. Only those the mail brought along are shown, nothing is ever fetched.
+//! Pictures. Those the mail brought along, and those from the web once they were fetched.
+//! Nothing is fetched here.
 
 use std::sync::Arc;
 
@@ -117,9 +118,10 @@ impl Painter {
         // Where nothing can be followed, no picture is shown either.
         let source = (!self.inert).then_some(&picture.source);
         let image = source.and_then(|source| match source {
-            PictureSource::Attached(id) => self.attached.get(id).cloned(),
+            PictureSource::Attached(key) | PictureSource::Remote(key) => {
+                self.attached.get(key).cloned()
+            }
             PictureSource::Inline(bytes) => picture_of(bytes),
-            PictureSource::Remote(_) => None,
         });
         let image = image.filter(|image| self.room.take(&image.bytes));
         let drawn = image.is_some();

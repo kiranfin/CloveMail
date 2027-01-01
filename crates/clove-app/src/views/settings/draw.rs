@@ -118,7 +118,7 @@ impl SettingsPage {
         let muted = theme::current(cx).colors.muted;
         let content = match self.section {
             Section::Addresses => self.address_rows(cx),
-            Section::Reading => vec![self.glance_row(cx)],
+            Section::Reading => vec![self.glance_row(cx), self.pictures_row(cx)],
             Section::Writing => vec![self.undo_row(cx)],
             Section::Rules => self.rule_rows(cx),
             Section::Trash => vec![self.trash.clone().into_any_element()],

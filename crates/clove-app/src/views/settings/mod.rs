@@ -55,6 +55,8 @@ pub(crate) enum SettingsAsk {
     Language(LanguageChoice),
     Motion,
     Glance,
+    /// Whether pictures from the web load without a click, the other way round.
+    Pictures,
     Notify(Notifications),
     /// Marks or mails may look different now.
     SpamChanged,

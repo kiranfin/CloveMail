@@ -2,6 +2,10 @@
 
 ## 0.9.3
 
+- Fixed: pictures from the web were fetched after "Bilder laden" but never shown, their boxes
+  stayed empty.
+- "Bilder automatisch laden" in the settings under "Lesen" loads pictures from the web as soon as
+  a mail opens. It is off by default, and spam never loads them by itself.
 - Writing a mail, "Von" shows only the chosen address. A click opens the list of all addresses,
   instead of all of them standing above the mail.
 - The list of mails starts with the newest 200 and takes on the next 200 at its end, which shows

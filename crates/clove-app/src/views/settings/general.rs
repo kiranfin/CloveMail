@@ -70,6 +70,16 @@ impl SettingsPage {
             .into_any_element()
     }
 
+    pub(super) fn pictures_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let toggle = cx.listener(|_, _, _, cx| cx.emit(SettingsAsk::Pictures));
+        let on = self.settings.load_pictures;
+        let switch = Switch::new("settings-pictures", strings::AUTO_PICTURES, on, toggle);
+        SettingRow::new("row-pictures", strings::AUTO_PICTURES)
+            .note(strings::AUTO_PICTURES_NOTE)
+            .control(switch)
+            .into_any_element()
+    }
+
     pub(super) fn undo_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let options = UndoWindow::ALL.map(|undo| {
             let label = match undo {

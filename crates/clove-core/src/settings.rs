@@ -73,6 +73,10 @@ impl UndoWindow {
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in settings.json"
+)]
 pub struct Settings {
     /// Colors, fonts, icons, corners and picture.
     pub appearance: Appearance,
@@ -90,6 +94,9 @@ pub struct Settings {
     pub mail_text: TextSize,
     /// Whether mails are shown "at a glance".
     pub glance: Glance,
+    /// Whether pictures from the web load as soon as a mail opens. Off until the user says
+    /// so, as loading them tells the sender about the opening.
+    pub load_pictures: bool,
     /// Where the main window was; without it the window opens in the middle.
     pub window: Option<WindowPlace>,
     /// The number of the account the last new mail was written from.
@@ -118,6 +125,7 @@ mod tests {
         assert_eq!(settings.language, LanguageChoice::System);
         assert_eq!(settings.motion, Motion::Windows);
         assert_eq!(settings.glance, Glance::Shown);
+        assert!(!settings.load_pictures);
         assert_eq!(settings.window, None);
         assert_eq!(settings.undo.seconds(), 10);
         assert_eq!(settings.notifications, Notifications::default());

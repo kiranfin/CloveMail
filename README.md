@@ -56,9 +56,9 @@ The database is not encrypted, like that of other mail clients. Turn on BitLocke
 into other hands.
 
 The app connects to these places and no others: your mail servers; Microsoft's login and mail service
-for Microsoft addresses; the servers of pictures in a mail, only after you click to load them; and
-GitHub, to look for a newer version (you can switch that off). "Original" opens a cleaned copy of a
-mail in your browser, and links you click open there too.
+for Microsoft addresses; the servers of pictures in a mail, only after you click to load them or turn
+on loading them in the settings; and GitHub, to look for a newer version (you can switch that off).
+"Original" opens a cleaned copy of a mail in your browser, and links you click open there too.
 
 **Remove everything:** when you uninstall, say yes to removing mails, settings and passwords. For the
 portable program, remove the addresses in the settings, close it and delete the two folders above.
@@ -78,7 +78,7 @@ portable program, remove the addresses in the settings, close it and delete the 
 - Rules per address that sort new mails on this PC while Clove Mail is open, with a preview of
   what they fit and a log of what they did. You find them in the dialog of the address.
 - A spam filter that learns only on this PC.
-- A reader for HTML and plain text mails. Pictures from the web stay blocked until you click.
+- A reader for HTML and plain text mails. Pictures from the web stay blocked until you click, unless you turn on loading them.
 - Mark as read or unread, archive, delete into the server's trash.
 - Empty the trash by hand, or let each address empty it every one day to 52 weeks. A rule can also
   delete the mails it fits for good, 1 to 365 days after it moved them there. Both happen only

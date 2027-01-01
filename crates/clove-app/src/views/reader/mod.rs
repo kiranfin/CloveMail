@@ -1,5 +1,6 @@
 //! The reader beside the list: the picked mail, fetched first if only its header is there.
-//! Pictures from the web stay blocked until the click that asks for them.
+//! Pictures from the web stay blocked until the click that asks for them, unless the settings
+//! say otherwise.
 
 mod files;
 mod find;
@@ -9,6 +10,7 @@ mod links;
 mod original;
 mod page;
 mod read;
+mod web;
 
 use std::{path::PathBuf, rc::Rc, sync::Arc};
 
@@ -21,20 +23,14 @@ use gpui_kit::{
 
 pub(crate) use original::forget_opened;
 use read::{Found, Letter, read};
+use web::Web;
 
 use crate::{
-    components::{Attached, Finding, OpenMenu, picture_of},
+    autoloading::Autoloading,
+    components::{Attached, Finding, OpenMenu},
     services::Servers,
     strings,
 };
-
-/// What there is of the pictures from the web.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Web {
-    Blocked,
-    Fetching,
-    Fetched,
-}
 
 /// A mail on screen.
 struct Opened {
@@ -184,6 +180,9 @@ impl Reader {
         servers: Arc<dyn Servers>,
         cx: &mut Context<Self>,
     ) -> Self {
+        // The switch may be turned while a mail is open.
+        cx.observe_global::<Autoloading>(Self::load_if_wanted)
+            .detach();
         Self {
             focus: cx.focus_handle(),
             links: None,
@@ -217,7 +216,10 @@ impl Reader {
         let before = self.shown.as_ref().map(|(key, _)| *key);
         let same = before == picked.as_ref().map(|(key, _)| *key);
         self.shown = picked;
-        if !same {
+        if same {
+            // It may just have been said to be no spam.
+            self.load_if_wanted(cx);
+        } else {
             self.reload(cx);
         }
         cx.notify();
@@ -249,6 +251,7 @@ impl Reader {
                     if matches!(this.state, State::Ready(_)) {
                         cx.emit(Shown(key));
                     }
+                    this.load_if_wanted(cx);
                     cx.notify();
                 }
             });
@@ -272,43 +275,6 @@ impl Reader {
         if let Some((key, _)) = self.shown {
             cx.emit(SpamAsked(key));
         }
-    }
-
-    /// Fetches the pictures from the web, which the user asked for.
-    fn load_pictures(&mut self, cx: &mut Context<Self>) {
-        let State::Ready(opened) = &mut self.state else {
-            return;
-        };
-        opened.web = Web::Fetching;
-        let addresses = opened.document.remote_sources();
-        let servers = Arc::clone(&self.servers);
-        let asked = self.asked;
-        cx.spawn(async move |reader, cx| {
-            let arrived = cx.background_spawn(async move { servers.pictures(&addresses) });
-            let arrived = arrived.await;
-            let _ = reader.update(cx, |this, cx| this.take_pictures(asked, arrived, cx));
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn take_pictures(
-        &mut self,
-        asked: u64,
-        arrived: Vec<clove_sync::WebPicture>,
-        cx: &mut Context<Self>,
-    ) {
-        let State::Ready(opened) = &mut self.state else {
-            return;
-        };
-        if self.asked != asked {
-            return;
-        }
-        let shown = arrived.into_iter();
-        let shown = shown.filter_map(|(address, data)| Some((address, picture_of(&data)?)));
-        Rc::make_mut(&mut opened.attached).extend(shown);
-        opened.web = Web::Fetched;
-        cx.notify();
     }
 
     /// Opens the mail as its sender designed it, cleaned, in the browser.
