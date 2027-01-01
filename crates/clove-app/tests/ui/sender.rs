@@ -115,7 +115,16 @@ fn an_alias_writes_and_the_signature_is_in_but_not_kept_alone(cx: &mut TestAppCo
     assert!(drafts(&world).is_empty(), "a signature alone is nothing");
 
     app.press("ctrl-n");
-    app.click(("alias", 1_u64));
+    // A second click closes the choice again, so the keys pick nothing.
+    app.click("compose-from");
+    app.click("compose-from");
+    app.press("down enter");
+    assert_eq!(app.label("compose-from"), "jo@example.org");
+
+    app.click("compose-from");
+    app.press("down");
+    app.press("enter");
+    assert_eq!(app.label("compose-from"), "info@example.org");
     app.type_into("compose-subject", "Hi");
     app.press("ctrl-w");
 

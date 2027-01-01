@@ -3,7 +3,7 @@
 
 use clove_app::{
     components::{
-        AreaState, DraftRow, FieldState, RecipientChip, RecipientField, SenderChip, Suggestion,
+        AreaState, DraftRow, FieldState, RecipientChip, RecipientField, SenderSelect, Suggestion,
         TextArea, address_mark, area_state, field_state, format_bar,
     },
     strings,
@@ -31,26 +31,9 @@ impl State {
 
 impl Showcase {
     pub fn writing(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let chips = [
-            (
-                "private",
-                "kim@example.de",
-                AddressSymbol::Home,
-                AddressColor::Blau,
-            ),
-            (
-                "study",
-                "kim@uni.example",
-                AddressSymbol::Study,
-                AddressColor::Moos,
-            ),
-        ]
-        .map(|(id, address, symbol, color)| {
-            let mark = address_mark(symbol, color, cx);
-            SenderChip::new(id, mark, address, |_, _, _| {})
-                .chosen(id == "private")
-                .into_any_element()
-        });
+        let mark = address_mark(AddressSymbol::Home, AddressColor::Blau, cx);
+        let (id, address) = ("sample-from", "kim@example.de");
+        let sender = SenderSelect::new(id, mark, address, None, |_, _| {}, |_, _| {});
         let text = div().h(px(70.)).child(TextArea::new(
             "sample-text",
             strings::TEXT_HINT,
@@ -73,7 +56,7 @@ impl Showcase {
         ])
         .selected(true, true);
         vec![
-            row(chips.into()),
+            row(vec![sender.into_any_element()]),
             self.sample_recipients().into_any_element(),
             text.into_any_element(),
             format_bar(false, |_, _, _| {}, |_, _| {}).into_any_element(),

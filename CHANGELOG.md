@@ -2,6 +2,8 @@
 
 ## 0.9.3
 
+- Writing a mail, "Von" shows only the chosen address. A click opens the list of all addresses,
+  instead of all of them standing above the mail.
 - The list of mails starts with the newest 200 and takes on the next 200 at its end, which shows
   three moving dots for a moment. "Alle
   auswählen", the counts and the keys still go by all mails.

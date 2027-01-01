@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::{
     Anchor, AnyElement, App, Context, DismissEvent, Edges, Entity, FocusHandle, Focusable as _,
-    IntoElement, ParentElement as _, Pixels, Point, SharedString, Styled as _, Subscription,
+    IntoElement, ParentElement as _, Pixels, Point, SharedString, Styled as _, Subscription, Svg,
     Window, anchored,
     component::menu::{PopupMenu, PopupMenuItem},
     deferred, div,
@@ -12,8 +12,9 @@ use gpui_kit::{
     px,
 };
 
-use super::{Appear, rem_scope::RemScope, shown::shown};
+use super::{Appear, address_mark, rem_scope::RemScope, shown::shown};
 use crate::theme;
+use clove_core::mail::{AddressColor, AddressSymbol};
 
 pub(super) type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -46,6 +47,7 @@ pub struct MenuItem {
     shortcut: Option<SharedString>,
     enabled: bool,
     checked: bool,
+    mark: Option<(AddressSymbol, AddressColor)>,
     on_click: Handler,
 }
 
@@ -60,6 +62,7 @@ impl MenuItem {
             shortcut: None,
             enabled: true,
             checked: false,
+            mark: None,
             on_click: Rc::new(on_click),
         }
     }
@@ -85,11 +88,20 @@ impl MenuItem {
         self
     }
 
+    /// Puts the mark of an address in front of the text.
+    #[must_use]
+    pub fn mark(mut self, symbol: AddressSymbol, color: AddressColor) -> Self {
+        self.mark = Some((symbol, color));
+        self
+    }
+
     fn build(&self, inset: f32) -> PopupMenuItem {
         let (label, shortcut, enabled) = (self.label.clone(), self.shortcut.clone(), self.enabled);
         let on_click = self.on_click.clone();
+        let mark = self.mark;
         PopupMenuItem::element(move |_, cx| {
-            content(label.clone(), shortcut.clone(), (enabled, inset), cx)
+            let mark = mark.map(|(symbol, color)| address_mark(symbol, color, cx));
+            content(mark, label.clone(), shortcut.clone(), (enabled, inset), cx)
         })
         .accessibility_label(self.label.clone())
         .disabled(!self.enabled)
@@ -128,6 +140,7 @@ fn add(
 }
 
 fn content(
+    mark: Option<Svg>,
     label: SharedString,
     shortcut: Option<SharedString>,
     (enabled, inset): (bool, f32),
@@ -144,7 +157,14 @@ fn content(
         .px(px(inset))
         .text_size(px(TEXT))
         .when(!enabled, |this| this.opacity(0.6))
-        .child(shown(label))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(7.))
+                .children(mark)
+                .child(shown(label)),
+        )
         .children(shortcut.map(|key| div().text_size(px(12.)).text_color(c.muted).child(key)))
 }
 

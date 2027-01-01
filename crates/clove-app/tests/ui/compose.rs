@@ -186,7 +186,9 @@ fn a_new_mail_comes_from_the_picked_address_and_later_the_last_one(cx: &mut Test
     app.click("nav-start");
     app.press("ctrl-n");
     app.type_into("compose-subject", "Second");
-    app.click(("from", 1_u64));
+    app.click("compose-from");
+    app.press("down");
+    app.press("enter");
     later(&mut app, 2);
     assert_eq!(drafts(&world)[0].from, "jo@gmx.de");
     app.press("ctrl-w");
