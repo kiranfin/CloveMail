@@ -9,6 +9,7 @@ mod drag;
 mod keys;
 mod list;
 mod menu;
+mod paging;
 mod picking;
 mod place;
 mod reading;
@@ -24,9 +25,7 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc};
 use clove_core::mail::{Account, AccountId, Action, FolderId, MessageKey};
 use clove_store::{Folder, ListedMail};
 use clove_sync::{SyncError, SyncState};
-use gpui_kit::{
-    AppContext as _, Context, Entity, FocusHandle, ScrollStrategy, UniformListScrollHandle,
-};
+use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, Task, UniformListScrollHandle};
 
 pub(crate) use date::{date_label, full_date, long_date};
 pub(crate) use drag::DraggedMails;
@@ -74,6 +73,10 @@ pub(crate) struct Inbox {
     load: Load,
     /// Which of the mails read are listed, by their place.
     listed: Vec<usize>,
+    /// How many of the listed mails may have a row so far.
+    room: usize,
+    /// Set while the end of the list loads the next rows.
+    loading: Option<Task<()>>,
     unread: HashMap<AccountId, usize>,
     /// The folders of each address as last read.
     folders: HashMap<AccountId, Vec<Folder>>,
@@ -146,6 +149,8 @@ impl Inbox {
             turn: 0,
             load: Load::Waiting,
             listed: Vec::new(),
+            room: paging::PAGE,
+            loading: None,
             unread: HashMap::new(),
             selection: selection::Selection::default(),
             sought: None,
@@ -200,7 +205,7 @@ impl Inbox {
                 self.restart(cx);
             }
             self.narrow(cx);
-            self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.scroll_to_start();
         }
         if !matches!(self.check, Some(Check::Running)) {
             self.check_opened(cx);

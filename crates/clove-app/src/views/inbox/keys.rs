@@ -130,7 +130,7 @@ impl Inbox {
                 },
                 cx,
             );
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
         cx.stop_propagation();
     }

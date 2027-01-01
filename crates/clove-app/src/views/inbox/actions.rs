@@ -222,7 +222,7 @@ impl Inbox {
             let below = listed[row..].iter().find(stays);
             let next = below.or_else(|| listed[..row].iter().rfind(stays));
             self.selection.move_to(next.copied());
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
         if let Load::Ready(mails) = &self.load {
             let rest = mails.iter().filter(|mail| !gone.contains(&mail.key));

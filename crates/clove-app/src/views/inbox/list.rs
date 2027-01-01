@@ -16,8 +16,8 @@ use super::{
 };
 use crate::{
     components::{
-        ActionButton, ButtonKind, Cascade, MailLines, MailRow, OpenMenu, PanelHeading, Scrolled,
-        address_color, panel, said, state_screen, surface, symbol_glyph,
+        ActionButton, ButtonKind, Cascade, LoadingRow, MailLines, MailRow, OpenMenu, PanelHeading,
+        Scrolled, address_color, panel, said, state_screen, surface, symbol_glyph,
     },
     strings, theme,
     views::start_page::{kind_glyph, kind_name},
@@ -103,13 +103,20 @@ impl Inbox {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let shown = self.rows_shown();
+        // The row after the last mail row is the loading one.
+        let at_end = self.has_more() && range.end > shown;
+        if at_end {
+            self.load_more(window, cx);
+        }
         let Load::Ready(mails) = &self.load else {
             return Vec::new();
         };
         let mails = mails.clone();
         let now = ZonedDateTime::now();
         let cursor = self.focus.is_focused(window);
-        let places = self.listed.get(range).unwrap_or_default();
+        let end = range.end.min(shown);
+        let places = self.listed.get(range.start..end).unwrap_or_default();
         let parts = Cascade::of("inbox-rows-in", self.shows, window, cx);
         // Gathered for the first picked row, if one is on screen.
         let picked = OnceCell::new();
@@ -126,11 +133,14 @@ impl Inbox {
                 rows.push(parts.part(rows.len(), row).into_any_element());
             }
         }
+        if at_end {
+            rows.push(LoadingRow::new(strings::LOADING_MORE).into_any_element());
+        }
         rows
     }
 
     pub(super) fn mails(&self, cx: &mut Context<Self>) -> AnyElement {
-        let count = self.listed.len();
+        let count = self.rows_shown() + usize::from(self.has_more());
         let list = uniform_list("mail-rows", count, cx.processor(Self::rows));
         let list = Scrolled::rows("mail-scroll", list, &self.scroll).size_full();
         div()

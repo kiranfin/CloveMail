@@ -2,6 +2,9 @@
 
 ## 0.9.3
 
+- The list of mails starts with the newest 200 and takes on the next 200 at its end, which shows
+  three moving dots for a moment. "Alle
+  auswählen", the counts and the keys still go by all mails.
 - "Auswählen" above the list gives every mail a box, and one above them ticks all. Mails can be
   picked with the mouse alone, without `Ctrl` or `Shift`. "Fertig" or `Escape` takes the boxes away,
   and `Space` ticks the row the keys are on. Beside the box over all stands how many are ticked.

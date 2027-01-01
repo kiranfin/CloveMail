@@ -256,7 +256,7 @@ impl Inbox {
             self.sought = None;
             self.selection = Selection::default();
             self.selection.only(Some(key));
-            self.scroll.scroll_to_item(row, ScrollStrategy::Center);
+            self.scroll_to(row, ScrollStrategy::Center);
         }
     }
 }

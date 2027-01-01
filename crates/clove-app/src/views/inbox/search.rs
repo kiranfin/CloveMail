@@ -152,7 +152,7 @@ impl Inbox {
         };
         if let Some(&key) = listed.get(row) {
             self.select(key, gpui_kit::Modifiers::none(), cx);
-            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.scroll_to(row, ScrollStrategy::Nearest);
         }
     }
 
@@ -176,7 +176,7 @@ impl Inbox {
             // What was found before stays until the new answer is there.
             self.restart(cx);
         }
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.scroll_to_start();
         cx.notify();
     }
 

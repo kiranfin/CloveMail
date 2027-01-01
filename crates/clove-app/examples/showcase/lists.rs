@@ -3,8 +3,8 @@
 use clove_app::{
     components::{
         ActionButton, AttachmentChip, ButtonKind, DragChip, FolderLine, GroupHeading, IconButton,
-        Limits, MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split, TabActions,
-        TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
+        Limits, LoadingRow, MailLines, MailRow, NavEntry, OutboxRow, PanelHeading, Scrolled, Split,
+        TabActions, TabItem, group_divider, icon, panel, progress_bar, spoken, tab_strip, told,
     },
     theme,
 };
@@ -193,6 +193,7 @@ fn mail_rows(cx: &gpui_kit::App) -> Vec<AnyElement> {
             .into_any_element(),
         read.into_any_element(),
         chosen.selected(true, true).into_any_element(),
+        LoadingRow::new(t("Weitere Mails werden geladen", "Loading more mail")).into_any_element(),
     ]
 }
 
