@@ -4,7 +4,6 @@
 
 mod actions;
 mod chips;
-mod date;
 mod drag;
 mod keys;
 mod list;
@@ -27,11 +26,12 @@ use clove_store::{Folder, ListedMail};
 use clove_sync::{SyncError, SyncState};
 use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, Task, UniformListScrollHandle};
 
-pub(crate) use date::{date_label, full_date, long_date};
+pub(crate) use clove_flow::dates::{date_label, full_date, long_date};
+pub(crate) use clove_flow::folders::{folder_glyph, folder_label, folder_title};
 pub(crate) use drag::DraggedMails;
 pub(crate) use keys::target as row_after;
 pub(crate) use menu::{EmptyWanted, MoveAsked, RuleWanted};
-pub(crate) use place::{FolderPlace, Place, folder_glyph, folder_label, folder_title};
+pub(crate) use place::{FolderPlace, Place};
 
 use super::reader::{Reader, RuleAsked, Shown, SpamAsked, SpamState};
 use crate::{
@@ -247,7 +247,7 @@ impl Inbox {
             self.show(Place::Address(account), cx);
             return;
         };
-        let (role, name) = (found.role, place::last_level(found));
+        let (role, name) = (found.role, clove_flow::folders::last_level(found));
         if let Place::Folder(shown) = &mut self.place {
             shown.role = role;
             shown.name = name;

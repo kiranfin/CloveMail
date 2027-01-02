@@ -20,7 +20,7 @@ mod settings;
 mod shell;
 mod side_panel;
 mod start_page;
-mod sync_status;
+use clove_flow::status as sync_status;
 mod updates;
 
 pub(crate) use second_start::SecondStart;

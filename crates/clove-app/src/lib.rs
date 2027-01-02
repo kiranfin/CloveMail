@@ -1,6 +1,5 @@
 //! Clove Mail, a calm mail client for Windows.
 
-pub mod accounts;
 pub mod app;
 pub mod comfort;
 pub mod data;
@@ -13,6 +12,7 @@ mod updates;
 pub mod views;
 mod window_place;
 
+pub use clove_flow::accounts;
 pub use clove_ui::{assets, components, strings, theme};
 pub(crate) use clove_ui::{autoloading, clock, glancing, text_size};
 pub use removal::remove_data;

@@ -18,12 +18,6 @@ pub const PHONE_PICK: Text = Text::new("Auswählen", "Select");
 pub const PHONE_DONE_PICKING: Text = Text::new("Fertig", "Done");
 /// Beside the number of picked mails.
 pub const PHONE_PICKED: Text = Text::new("ausgewählt", "selected");
-/// After archiving.
-pub const PHONE_ARCHIVED: Text = Text::new("Archiviert", "Archived");
-/// After deleting.
-pub const PHONE_TRASHED: Text = Text::new("In den Papierkorb", "Moved to trash");
-/// After marking as read.
-pub const PHONE_MARKED_READ: Text = Text::new("Als gelesen markiert", "Marked as read");
 /// A part of the app that a later version brings.
 pub const PHONE_NOT_YET: Text = Text::new(
     "Kommt in einer späteren Version.",
@@ -43,15 +37,6 @@ pub const PHONE_TO: Text = Text::new("An", "To");
 pub const PHONE_BLOCKED: Text = Text::new("Bilder blockiert", "Pictures blocked");
 /// The button that loads the blocked pictures.
 pub const PHONE_LOAD: Text = Text::new("Laden", "Load");
-/// The line of the start page below the date.
-pub const PHONE_MATTER: Text = Text::new(
-    "Vier Sachen sind heute wichtig.",
-    "Four things matter today.",
-);
-/// Below "Can wait".
-pub const PHONE_WAITING: Text = Text::new("Du wartest auf Antwort", "Waiting for an answer");
-/// The button that puts something off.
-pub const PHONE_TOMORROW: Text = Text::new("Morgen", "Tomorrow");
 /// Side panel: what was put off.
 pub const PHONE_LATER: Text = Text::new("Morgen und später", "Tomorrow and later");
 /// Search: the button that leaves.
@@ -66,3 +51,75 @@ pub const PHONE_FETCHING: Text = Text::new("Holt neue Mails ...", "Fetching new 
 pub const PHONE_EMPTY: Text = Text::new("Hier liegt nichts.", "Nothing here.");
 /// The heading of the mails older than yesterday.
 pub const PHONE_LAST_WEEK: Text = Text::new("Letzte Woche", "Last week");
+/// The button to the next page of a form.
+pub const PHONE_NEXT_STEP: Text = Text::new("Weiter", "Next");
+/// For an address that needs the Microsoft login.
+pub const PHONE_MICROSOFT_LATER: Text = Text::new(
+    "Adressen von Microsoft kommen in einer späteren Version.",
+    "Microsoft addresses come in a later version.",
+);
+/// The button that picks another provider.
+pub const PHONE_CHANGE: Text = Text::new("Ändern", "Change");
+/// The button in the password field.
+pub const PHONE_SHOW_PASSWORD: Text = Text::new("Passwort zeigen", "Show password");
+/// Below the password.
+pub const PHONE_PASSWORD_SAFE: Text = Text::new(
+    "Das Passwort bleibt verschlüsselt auf diesem Handy und geht nur an deinen Anbieter.",
+    "The password stays encrypted on this phone and only goes to your provider.",
+);
+/// After the address, once it works.
+pub const PHONE_SIGNED_IN: Text = Text::new("ist angemeldet.", "is signed in.");
+/// The title of the last page of adding.
+pub const PHONE_HOW_CALLED: Text = Text::new("Wie soll sie heißen?", "What should it be called?");
+/// Below the name.
+pub const PHONE_NAME_NOTE: Text =
+    Text::new("Diesen Namen siehst nur du.", "Only you see this name.");
+/// The title of the page of the servers.
+pub const PHONE_SERVER: Text = Text::new("Server", "Server");
+/// The server that mails come from.
+pub const PHONE_RECEIVING: Text = Text::new("Empfangen", "Receiving");
+/// The server that mails go to.
+pub const PHONE_SENDING: Text = Text::new("Senden", "Sending");
+/// In the sheet of an address.
+pub const PHONE_CHANGE_PASSWORD: Text = Text::new("Passwort ändern", "Change password");
+/// Before an address is removed.
+pub const PHONE_REMOVE_DETAIL: Text = Text::new(
+    "Das Passwort und die auf diesem Handy gespeicherten Mails werden gelöscht. Auf dem Server bleibt alles, wie es ist.",
+    "The password and the mails saved on this phone are deleted. Nothing changes on the server.",
+);
+/// The password could not be kept.
+pub const PHONE_VAULT_FAILED: Text = Text::new(
+    "Android konnte das Passwort nicht speichern, lesen oder löschen.",
+    "Android could not save, read or delete the password.",
+);
+/// There is no room left.
+pub const PHONE_STORAGE_FULL: Text = Text::new(
+    "Der Speicher ist voll. Gespeicherte Mails bleiben lesbar. Schaffe Platz auf dem Handy.",
+    "The storage is full. Saved mail can still be read. Make room on the phone.",
+);
+/// The start page before the first address.
+pub const PHONE_NO_ADDRESS: Text = Text::new("Noch keine Adresse", "No address yet");
+/// Below that.
+pub const PHONE_NO_ADDRESS_DETAIL: Text = Text::new(
+    "Füge deine erste Adresse hinzu, dann holt Clove Mail ihre Mails.",
+    "Add your first address, then Clove Mail fetches its mail.",
+);
+/// On the start page.
+pub const PHONE_UNREAD_ONE: Text = Text::new("1 ungelesene Mail", "1 unread message");
+/// On the start page, after the number.
+pub const PHONE_UNREAD_MANY: Text = Text::new("ungelesene Mails", "unread messages");
+/// On the start page.
+pub const PHONE_ALL_READ: Text = Text::new("Alles gelesen.", "All read.");
+/// The button of the start page.
+pub const PHONE_TO_INBOX: Text = Text::new("Zum Posteingang", "To the inbox");
+/// While the text of a mail is fetched.
+pub const PHONE_LOADING: Text = Text::new("Wird geladen …", "Loading …");
+/// The text of a mail could not be fetched.
+pub const PHONE_NOT_LOADED: Text = Text::new("Mail nicht geladen", "Mail not loaded");
+/// The mail was deleted meanwhile.
+pub const PHONE_GONE: Text = Text::new(
+    "Diese Mail gibt es nicht mehr.",
+    "This mail is no longer there.",
+);
+/// Tries to fetch the text of a mail once more.
+pub const PHONE_RETRY: Text = Text::new("Noch einmal", "Try again");

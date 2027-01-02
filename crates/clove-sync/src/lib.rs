@@ -51,6 +51,8 @@ pub use send::{
     BuildError, Built, DraftUpload, Outgoing, OutgoingFile, build_mail, new_message_id,
 };
 pub use vault::Vault;
+#[cfg(target_os = "android")]
+pub use vault::use_android_keystore;
 pub use web::{WebPicture, web_pictures};
 pub(crate) use worker::Surroundings;
 pub use worker::{

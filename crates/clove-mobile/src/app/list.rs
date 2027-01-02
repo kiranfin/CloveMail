@@ -1,5 +1,10 @@
-//! The inbox and a folder: a title, the addresses and the mails by day.
+//! The inbox and a folder: a title, the addresses, how the fetching stands and the mails by
+//! day.
 
+use std::time::Duration;
+
+use clove_core::mail::{AccountId, FolderRole};
+use clove_sync::{SyncError, SyncState};
 use clove_ui::{
     components::phone::{
         Chip, PhoneMailRow, PullToFetch, SwipeRow, SwipeSide, chip_strip, day_heading,
@@ -8,98 +13,60 @@ use clove_ui::{
     strings, theme,
 };
 use gpui_kit::{
-    AnyElement, Context, FontWeight, IntoElement as _, ParentElement as _, Styled as _, Window,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _,
     div, list, px,
 };
 
 use super::{
     Phone,
     frame::{Room, sky, sky_end},
-    mails::{Change, color, number, row_of},
+    mails::{number, part},
+    rows::Row,
 };
-use crate::{
-    nav::{Page, Sheet},
-    sample::{ADDRESSES, Day},
-};
+use crate::nav::{Page, Sheet};
 
-/// One line of the list. Equal rows are drawn alike, so that only changed ones are measured
-/// again.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Row {
-    Title(String),
-    Chips(Option<usize>, [usize; 4]),
-    Fetching,
-    Day(Day),
-    Mail {
-        id: u32,
-        unread: bool,
-        ticked: Option<bool>,
-    },
-    Empty,
-    /// Room below the last mail, so that it can be pulled above the dock.
-    End,
-}
+/// A fetch is shown at least this long, so that it is seen to happen.
+const FETCH_SHOWN: Duration = Duration::from_millis(800);
 
 impl Phone {
-    fn title(&self) -> String {
-        if !self.nav.picked.is_empty() {
-            return format!("{} {}", self.nav.picked.len(), strings::PHONE_PICKED.get());
-        }
-        match self.nav.page() {
-            Page::Folder(name) => name.clone(),
-            _ => strings::INBOX.get().to_owned(),
-        }
-    }
-
-    fn rows_now(&self) -> Vec<Row> {
-        let picking = !self.nav.picked.is_empty();
-        let mut rows = vec![Row::Title(self.title())];
-        if let Page::Inbox(address) = self.nav.page()
-            && !picking
-        {
-            let counts = [None, Some(0), Some(1), Some(2)].map(|a| self.unread(a));
-            rows.push(Row::Chips(*address, counts));
-        }
+    /// Looks for new mails of every address now.
+    pub(super) fn fetch(&mut self, cx: &mut Context<Self>) {
         if self.fetching {
-            rows.push(Row::Fetching);
+            return;
         }
-        let mut day = None;
-        for mail in self.listed() {
-            if day != Some(mail.day) {
-                day = Some(mail.day);
-                rows.push(Row::Day(mail.day));
-            }
-            rows.push(Row::Mail {
-                id: mail.id,
-                unread: mail.unread,
-                ticked: picking.then(|| self.nav.picked.contains(&mail.id)),
+        self.fetching = true;
+        let mut answers = Vec::new();
+        let ids: Vec<AccountId> = self.book.accounts().iter().map(|a| a.id).collect();
+        for id in ids {
+            let stopped = matches!(self.book.state(id), Some(SyncState::Failed(_)));
+            let folders = self.shelf.folders.get(&id);
+            let inbox = folders.and_then(|folders| {
+                folders
+                    .iter()
+                    .find(|folder| folder.role == Some(FolderRole::Inbox))
             });
+            match inbox {
+                Some(inbox) if !stopped => {
+                    answers.push(self.book.servers().check_folder(id, inbox.id));
+                }
+                _ => self.book.watch_again(id),
+            }
         }
-        if day.is_none() {
-            rows.push(Row::Empty);
-        }
-        rows.push(Row::End);
-        rows
-    }
-
-    /// Tells the list which rows changed, and only those, so that it stays where it is.
-    fn take_rows(&mut self, rows: Vec<Row>) {
-        let old = &self.rows;
-        let same_start = old.iter().zip(&rows).take_while(|(a, b)| a == b).count();
-        let left = old.len().min(rows.len()) - same_start;
-        let same_end = old
-            .iter()
-            .rev()
-            .zip(rows.iter().rev())
-            .take(left)
-            .take_while(|(a, b)| a == b)
-            .count();
-        if same_start != rows.len() || old.len() != rows.len() {
-            let changed = same_start..old.len() - same_end;
-            self.list
-                .splice(changed, rows.len() - same_start - same_end);
-        }
-        self.rows = rows;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FETCH_SHOWN).await;
+            for answer in answers {
+                // How it went shows in the state of the address.
+                let _ = answer.await;
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.fetching = false;
+                this.refresh(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn top_bar(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -115,30 +82,19 @@ impl Phone {
                     true,
                     side,
                     cx,
-                )
-                .into_any_element(),
-                round_button("more", "more", strings::PHONE_MORE, 44., true, more, cx)
-                    .into_any_element(),
+                ),
+                round_button("more", "more", strings::PHONE_MORE, 44., true, more, cx),
             )
         } else {
             let done = Self::go(cx, |nav| nav.picked.clear());
             let all = Self::tap(cx, |this, _, cx| {
-                this.nav.picked = this.listed().iter().map(|mail| mail.id).collect();
+                this.nav.picked = this.listed().iter().map(|mail| mail.key.0).collect();
                 this.changed(cx);
             });
+            let label = strings::PHONE_DONE_PICKING;
             (
-                round_button(
-                    "done",
-                    "close",
-                    strings::PHONE_DONE_PICKING,
-                    44.,
-                    true,
-                    done,
-                    cx,
-                )
-                .into_any_element(),
-                wide_button("pick-all", None, strings::PHONE_ALL, false, all, cx)
-                    .into_any_element(),
+                round_button("done", "close", label, 44., true, done, cx),
+                wide_button("pick-all", None, strings::PHONE_ALL, false, all, cx),
             )
         };
         div()
@@ -152,51 +108,94 @@ impl Phone {
             .into_any_element()
     }
 
-    fn chips(current: Option<usize>, counts: [usize; 4], cx: &mut Context<Self>) -> AnyElement {
-        let entries = std::iter::once(None).chain((0..ADDRESSES.len()).map(Some));
-        let chips = entries
-            .zip(counts)
-            .map(|(address, count)| Chip {
-                label: address
-                    .map_or_else(|| strings::PHONE_ALL.into(), |a| ADDRESSES[a].name.into()),
-                mark: address.map(|a| (ADDRESSES[a].glyph, color(a, cx))),
-                count: number(count),
-                current: current == address,
-                on_tap: Self::go(cx, move |nav| nav.switch_to(Page::Inbox(address))),
+    fn chips(
+        &self,
+        current: Option<i64>,
+        counts: &[(i64, usize)],
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let everyone = (None, self.unread(None));
+        let each = counts.iter().map(|&(id, count)| (Some(id), count));
+        let chips = std::iter::once(everyone)
+            .chain(each)
+            .map(|(address, count)| {
+                let account = address.and_then(|id| self.account(AccountId(id)));
+                Chip {
+                    label: account.map_or_else(
+                        || strings::PHONE_ALL.into(),
+                        |a| a.settings.name.clone().into(),
+                    ),
+                    mark: account
+                        .and_then(|a| self.mark(a.id, cx))
+                        .map(|(c, g)| (g, c)),
+                    count: number(count),
+                    current: current == address,
+                    on_tap: Self::go(cx, move |nav| nav.switch_to(Page::Inbox(address))),
+                }
             })
             .collect();
         chip_strip(chips, cx).into_any_element()
     }
 
-    fn mail_row(&self, id: u32, ticked: Option<bool>, cx: &mut Context<Self>) -> AnyElement {
-        let Some(mail) = self.mails.iter().find(|mail| mail.id == id) else {
+    fn mail_row(&self, at: usize, ticked: Option<bool>, cx: &mut Context<Self>) -> AnyElement {
+        let Some(mail) = self.listed().get(at) else {
             return div().into_any_element();
         };
+        let key = mail.key.0;
         let marked = matches!(self.nav.page(), Page::Inbox(None));
         let tap = if ticked.is_some() {
-            Self::go(cx, move |nav| nav.pick(id))
+            Self::go(cx, move |nav| nav.pick(key))
         } else {
-            Self::go(cx, move |nav| nav.open(Page::Reader(id)))
+            Self::go(cx, move |nav| nav.open(Page::Reader(key)))
         };
-        let press = Self::go(cx, move |nav| nav.pick(id));
-        let row = PhoneMailRow::new(("mail", id as usize), row_of(mail, marked, cx), tap, press)
-            .ticked(ticked);
-        let side = |glyph, label: strings::Text, change| SwipeSide {
+        let press = Self::go(cx, move |nav| nav.pick(key));
+        let id = ("mail", part(key));
+        let row = PhoneMailRow::new(id, self.row_of(mail, marked, cx), tap, press).ticked(ticked);
+        let side = |glyph, label: strings::Text, danger| SwipeSide {
             glyph,
             label: label.into(),
-            danger: change == Change::Trash,
-            run: Self::tap(cx, move |this, _, cx| this.change(&[id], change, cx)),
+            danger,
+            run: Self::not_yet(cx),
         };
         SwipeRow::new(
-            ("swipe", id as usize),
+            ("swipe", part(key)),
             row,
-            side("archive", strings::ARCHIVE, Change::Archive),
-            side("trash", strings::DELETE, Change::Trash),
+            side("archive", strings::ARCHIVE, false),
+            side("trash", strings::DELETE, true),
         )
         .into_any_element()
     }
 
+    /// A line about an address, which leads to its password if only that helps.
+    fn status_row(&self, id: i64, words: SharedString, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.book.state(AccountId(id));
+        let password = matches!(
+            state,
+            Some(SyncState::Failed(error)) if needs_password(error)
+        );
+        let run = Self::tap(cx, move |this, window, cx| {
+            if password {
+                this.change_password(AccountId(id), window, cx);
+            }
+        });
+        let c = theme::current(cx).colors.clone();
+        div()
+            .id(("status", part(id)))
+            .test_support()
+            .on_click(move |_, window, cx| run(window, cx))
+            .mx(px(14.))
+            .mt(px(10.))
+            .px(px(14.))
+            .py(px(10.))
+            .rounded(px(18.))
+            .bg(c.selection)
+            .text_size(sp(14.))
+            .child(words)
+            .into_any_element()
+    }
+
     fn draw_row(&mut self, at: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let muted = theme::current(cx).colors.muted;
         match self.rows.get(at).cloned() {
             Some(Row::Title(words)) => div()
                 .px(px(18.))
@@ -205,15 +204,16 @@ impl Phone {
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(words)
                 .into_any_element(),
-            Some(Row::Chips(current, counts)) => Self::chips(current, counts, cx),
+            Some(Row::Chips(current, counts)) => self.chips(current, &counts, cx),
             Some(Row::Fetching) => fetching_line(strings::PHONE_FETCHING, cx),
-            Some(Row::Day(day)) => day_heading(day.heading().get(), cx),
-            Some(Row::Mail { id, ticked, .. }) => self.mail_row(id, ticked, cx),
-            Some(Row::Empty) => div()
+            Some(Row::Status(id, words)) => self.status_row(id, words, cx),
+            Some(Row::Day(day)) => day_heading(day.heading(strings::language()), cx),
+            Some(Row::Mail { at, ticked, .. }) => self.mail_row(at, ticked, cx),
+            Some(Row::Quiet(words)) => div()
                 .px(px(18.))
                 .py(px(24.))
-                .text_color(theme::current(cx).colors.muted)
-                .child(strings::PHONE_EMPTY.get())
+                .text_color(muted)
+                .child(words)
                 .into_any_element(),
             Some(Row::End) | None => div().h(px(110.)).into_any_element(),
         }
@@ -241,3 +241,22 @@ impl Phone {
             .into_any_element()
     }
 }
+
+/// Whether only the password of the address can bring its mails again.
+fn needs_password(error: SyncError) -> bool {
+    use clove_sync::ConnectError;
+    matches!(
+        error,
+        SyncError::NoPassword | SyncError::Connect(ConnectError::Rejected)
+    )
+}
+
+/// The role of a folder that a tile of the side panel stands for.
+pub(super) const TILES: [FolderRole; 6] = [
+    FolderRole::Inbox,
+    FolderRole::Drafts,
+    FolderRole::Sent,
+    FolderRole::Archive,
+    FolderRole::Spam,
+    FolderRole::Trash,
+];

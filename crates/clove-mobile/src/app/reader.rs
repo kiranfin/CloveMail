@@ -1,5 +1,7 @@
 //! One mail: its subject, who wrote it, what matters in it and its text.
 
+use clove_core::{shown_line, shown_text};
+use clove_flow::dates::long_date;
 use clove_ui::{
     components::{
         icon,
@@ -12,50 +14,25 @@ use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
+use jiff::ZonedDateTime;
 
-use super::{Phone, frame::Room, mails::color};
-use crate::{
-    nav::Page,
-    sample::{ADDRESSES, Mail},
+use super::{
+    Phone,
+    frame::Room,
+    mails::part,
+    opened::{Letter, State},
 };
-
-/// The sentences of the bill that the design shows, word for word as they stand in its text.
-const BILL: u32 = 3;
-const SENTENCES: [&str; 2] = [
-    "Daraus ergibt sich eine Nachzahlung von 84,20 €.",
-    "Wir buchen den Betrag am 15. Januar von Ihrem Konto ab.",
-];
-
-fn text_of(mail: &Mail) -> Vec<String> {
-    if mail.id == BILL {
-        return vec![
-            "Guten Tag,".to_owned(),
-            "Ihre Abrechnung für das Jahr 2026 liegt bei. Ihr Verbrauch lag etwas über dem des \
-             Vorjahres."
-                .to_owned(),
-            SENTENCES.join(" "),
-            "Mit freundlichen Grüßen\nStadtwerke Lindenau".to_owned(),
-        ];
-    }
-    let words = if mail.preview.is_empty() {
-        mail.subject
-    } else {
-        mail.preview
-    };
-    vec![
-        "Hallo,".to_owned(),
-        words.to_owned(),
-        "Viele Grüße".to_owned(),
-    ]
-}
+use crate::nav::Page;
 
 impl Phone {
-    fn reader_top(id: u32, cx: &mut Context<Self>) -> AnyElement {
+    fn reader_top(key: i64, cx: &mut Context<Self>) -> AnyElement {
         let back = Self::tap(cx, |this, window, cx| {
             this.back(window, cx);
         });
         let step = |cx: &mut Context<Self>, by: isize| {
-            Self::tap(cx, move |this, _, cx| this.neighbor(id, by, cx))
+            Self::tap(cx, move |this, window, cx| {
+                this.neighbor(key, by, window, cx);
+            })
         };
         let pill = clove_ui::components::phone::pill(cx)
             .child(round_button(
@@ -95,46 +72,43 @@ impl Phone {
             .into_any_element()
     }
 
-    /// Shows the mail `by` places further down the list of the same folder.
-    fn neighbor(&mut self, id: u32, by: isize, cx: &mut Context<Self>) {
-        let Some(folder) = self.mails.iter().find(|m| m.id == id).map(|m| m.folder) else {
-            return;
-        };
-        let ids: Vec<u32> = self
-            .mails
+    /// Shows the mail `by` places further down the list it was opened from.
+    fn neighbor(
+        &mut self,
+        key: i64,
+        by: isize,
+        window: &mut gpui_kit::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mails = self.listed();
+        let next = mails
             .iter()
-            .filter(|mail| mail.folder == folder)
-            .map(|mail| mail.id)
-            .collect();
-        let next = ids
-            .iter()
-            .position(|&known| known == id)
+            .position(|mail| mail.key.0 == key)
             .and_then(|at| at.checked_add_signed(by))
-            .and_then(|at| ids.get(at));
-        if let Some(&next) = next {
+            .and_then(|at| mails.get(at))
+            .map(|mail| mail.key.0);
+        if let Some(next) = next {
+            let before = self.nav.page().clone();
             self.nav.back(false);
             self.nav.open(Page::Reader(next));
-            self.read(next);
-            self.changed(cx);
+            self.arrive(&before, window, cx);
         }
     }
 
-    fn sender(mail: &Mail, cx: &mut Context<Self>) -> AnyElement {
+    fn sender(&self, letter: &Letter, cx: &mut Context<Self>) -> AnyElement {
         let c = theme::current(cx).colors.clone();
-        let address = ADDRESSES[mail.address % ADDRESSES.len()];
-        let mark = (color(mail.address, cx), address.glyph);
-        let to = format!(
-            "{} {}, {}",
-            strings::PHONE_TO.get(),
-            address.mail,
-            mail.day.when(mail.date, strings::language())
-        );
+        let mark = self.mark(letter.account, cx);
+        let name = shown_line(letter.from.shown_as()).into_owned();
+        let own = self.account(letter.account);
+        let own = own.map_or("", |a| a.settings.address.as_str());
+        let when = long_date(letter.received, &ZonedDateTime::now());
+        let to = format!("{} {own}, {when}", strings::PHONE_TO.get());
         div()
             .mt(px(14.))
             .flex()
             .items_center()
             .gap(px(12.))
-            .child(sized_avatar(mail.sender, 44., Some(mark), c.panel, cx))
+            .child(sized_avatar(&name, 44., mark, c.panel, cx))
             .child(
                 div()
                     .flex_1()
@@ -144,7 +118,14 @@ impl Phone {
                             .truncate()
                             .text_size(sp(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(mail.sender),
+                            .child(name.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(sp(14.))
+                            .text_color(c.muted)
+                            .child(shown_line(letter.from.address()).into_owned()),
                     )
                     .child(
                         div()
@@ -157,7 +138,7 @@ impl Phone {
             .into_any_element()
     }
 
-    fn glance(cx: &mut Context<Self>) -> AnyElement {
+    fn glance(sentences: &[String], cx: &mut Context<Self>) -> AnyElement {
         let c = theme::current(cx).colors.clone();
         div()
             .id("glance")
@@ -177,11 +158,14 @@ impl Phone {
                     .text_color(c.accent)
                     .child(strings::PHONE_GLANCE.get()),
             )
-            .children(SENTENCES.map(|words| div().text_size(sp(16.)).child(format!("„{words}“"))))
+            .children(sentences.iter().map(|words| {
+                let words = format!("„{}“", shown_line(words));
+                div().text_size(sp(16.)).child(words)
+            }))
             .into_any_element()
     }
 
-    fn attachment(file: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    fn attachment(at: usize, file: &str, cx: &mut Context<Self>) -> AnyElement {
         let control = theme::current(cx).colors.control;
         let text = theme::current(cx).colors.text;
         div()
@@ -199,9 +183,15 @@ impl Phone {
                     .bg(control)
                     .child(icon("clip", text).size(px(20.))),
             )
-            .child(div().flex_1().min_w_0().truncate().child(file))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(shown_line(file).into_owned()),
+            )
             .child(round_button(
-                "file",
+                ("file", at),
                 "download",
                 strings::SAVE_FILE,
                 44.,
@@ -243,40 +233,79 @@ impl Phone {
             .into_any_element()
     }
 
-    pub(super) fn reader_page(&self, id: u32, room: Room, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = div()
-            .id("reader")
+    fn letter(&self, letter: &Letter, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut parts = vec![
+            div()
+                .text_size(sp(26.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(shown_line(&letter.subject).into_owned())
+                .into_any_element(),
+            self.sender(letter, cx),
+        ];
+        if !letter.glance.is_empty() {
+            parts.push(Self::glance(&letter.glance, cx));
+        }
+        for (at, file) in letter.files.iter().enumerate() {
+            parts.push(Self::attachment(at, file, cx));
+        }
+        if letter.blocked {
+            parts.push(Self::pictures(cx));
+        }
+        parts.extend(letter.paragraphs.iter().map(|paragraph| {
+            div()
+                .mt(px(14.))
+                .text_size(sp(17.))
+                .child(shown_text(paragraph).into_owned())
+                .into_any_element()
+        }));
+        parts
+    }
+
+    /// What stands in place of a mail that is not there, and a way to try again.
+    fn waiting(words: String, again: Option<i64>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let muted = theme::current(cx).colors.muted;
+        let retry = again.map(|key| {
+            let run = Self::tap(cx, move |this, _, cx| {
+                this.open_mail(key, cx);
+                cx.notify();
+            });
+            wide_button("retry", None, strings::PHONE_RETRY, false, run, cx)
+        });
+        let said = div().text_color(muted).child(words).into_any_element();
+        std::iter::once(said).chain(retry).collect()
+    }
+
+    pub(super) fn reader_page(&self, key: i64, room: Room, cx: &mut Context<Self>) -> AnyElement {
+        let opened = self.opened.as_ref().filter(|opened| opened.key == key);
+        let content = match opened.map(|opened| &opened.state) {
+            Some(State::Ready(letter)) => self.letter(letter, cx),
+            Some(State::Gone) => Self::waiting(strings::PHONE_GONE.get().into(), None, cx),
+            Some(State::Failed(error)) => {
+                let why =
+                    clove_flow::status::sync_status(Some(clove_sync::SyncState::Failed(*error)));
+                let words = format!("{}. {why}", strings::PHONE_NOT_LOADED.get());
+                Self::waiting(words, Some(key), cx)
+            }
+            Some(State::Loading) | None => {
+                Self::waiting(strings::PHONE_LOADING.get().into(), None, cx)
+            }
+        };
+        let body = div()
+            .id(("reader", part(key)))
             .test_support()
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
             .px(px(20.))
             .pt(px(12.))
-            .pb(px(120.) + room.low);
-        if let Some(mail) = self.mails.iter().find(|mail| mail.id == id) {
-            body = body
-                .child(
-                    div()
-                        .text_size(sp(26.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(mail.subject),
-                )
-                .child(Self::sender(mail, cx))
-                .children((mail.id == BILL).then(|| Self::glance(cx)))
-                .children(mail.file.map(|file| Self::attachment(file, cx)))
-                .children((mail.id == BILL).then(|| Self::pictures(cx)))
-                .children(
-                    text_of(mail)
-                        .into_iter()
-                        .map(|paragraph| div().mt(px(14.)).text_size(sp(17.)).child(paragraph)),
-                );
-        }
+            .pb(px(120.) + room.low)
+            .children(content);
         div()
             .size_full()
             .pt(room.top + px(4.))
             .flex()
             .flex_col()
-            .child(Self::reader_top(id, cx))
+            .child(Self::reader_top(key, cx))
             .child(body)
             .into_any_element()
     }

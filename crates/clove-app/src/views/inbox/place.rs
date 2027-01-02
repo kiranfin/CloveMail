@@ -4,10 +4,8 @@ use std::sync::Arc;
 
 use clove_core::{
     kinds::Kind,
-    mail::{AccountId, Action, FolderId, FolderRole, MessageKey, clean_name, decode_folder_name},
+    mail::{AccountId, Action, FolderId, FolderRole, MessageKey},
 };
-use clove_store::Folder;
-use gpui_kit::SharedString;
 
 use crate::strings;
 
@@ -77,44 +75,5 @@ impl Place {
             (FolderRole::Trash, Action::Trash) => Some(strings::ALREADY_TRASHED),
             _ => None,
         }
-    }
-}
-
-/// What a folder is called: by its use, or by its own name, which is from a server and
-/// cleaned here.
-pub(crate) fn folder_label(role: Option<FolderRole>, name: &str) -> SharedString {
-    match role {
-        Some(FolderRole::Inbox) => strings::FOLDER_INBOX.into(),
-        Some(FolderRole::Drafts) => strings::DRAFTS.into(),
-        Some(FolderRole::Sent) => strings::FOLDER_SENT.into(),
-        Some(FolderRole::Archive) => strings::FOLDER_ARCHIVE.into(),
-        Some(FolderRole::Spam) => strings::FOLDER_SPAM.into(),
-        Some(FolderRole::Trash) => strings::FOLDER_TRASH.into(),
-        None => clean_name(name).into(),
-    }
-}
-
-/// The last level of the name of a folder, as a person reads it. Not cleaned yet.
-pub(super) fn last_level(folder: &Folder) -> String {
-    let by = folder.delimiter.as_deref().filter(|by| !by.is_empty());
-    let last = by.and_then(|by| folder.name.rsplit(by).find(|level| !level.is_empty()));
-    decode_folder_name(last.unwrap_or(&folder.name))
-}
-
-/// What a folder of the store is called.
-pub(crate) fn folder_title(folder: &Folder) -> SharedString {
-    folder_label(folder.role, &last_level(folder))
-}
-
-/// The sign of a folder.
-pub(crate) const fn folder_glyph(role: Option<FolderRole>) -> &'static str {
-    match role {
-        Some(FolderRole::Inbox) => "inbox",
-        Some(FolderRole::Drafts) => "compose",
-        Some(FolderRole::Sent) => "sent",
-        Some(FolderRole::Archive) => "archive",
-        Some(FolderRole::Spam) => "spam",
-        Some(FolderRole::Trash) => "trash",
-        None => "folder",
     }
 }

@@ -1,39 +1,46 @@
 //! The one view of the app: the frame around the pages, and what a tap changes.
 
 mod dock;
-mod due;
 mod folders;
 mod frame;
 mod list;
 mod mails;
+mod opened;
 mod reader;
+mod rows;
 mod search;
+mod setup;
 mod sheets;
+mod shelf;
 mod side;
 mod start;
 
-use std::{rc::Rc, time::Duration};
+use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
 use clove_core::{Appearance, ColorScheme};
+use clove_flow::{accounts::AccountBook, servers::Servers};
 use clove_ui::{
     components::{FieldEvent, FieldState, field_state, phone::Tap},
     strings, theme,
 };
 use gpui_kit::{
-    Context, Entity, FocusHandle, ListAlignment, ListState, Pixels, Subscription, Window, px,
+    Context, Entity, FocusHandle, ListAlignment, ListState, Pixels, SharedString, Subscription,
+    Window, px,
 };
 
 use crate::{
     nav::{Back, Nav, Page},
-    sample::{self, Mail},
     saved::{Saved, Store},
 };
 
-/// What the phone says about itself.
-#[derive(Debug, Clone)]
+/// What the phone says about itself, and what the app works with.
 pub struct Device {
     /// Where the app keeps what it remembers.
     pub store: Store,
+    /// The file of the mail database.
+    pub database: PathBuf,
+    /// The mail servers and the passwords.
+    pub servers: Arc<dyn Servers>,
     /// How much larger than usual Android wants text.
     pub text_scale: f32,
     /// Room for bars of the system that the window does not report, for screenshots.
@@ -42,44 +49,30 @@ pub struct Device {
     pub on_look: fn(light: bool),
 }
 
-impl Default for Device {
-    fn default() -> Self {
-        Self {
-            store: Store::default(),
-            text_scale: 1.0,
-            bars: (px(0.), px(0.)),
-            on_look: |_| {},
-        }
-    }
-}
-
-/// A short note above the dock.
-struct Note {
-    words: gpui_kit::SharedString,
-    /// The mails as they were before, to go back to.
-    undo: Option<Vec<Mail>>,
-    /// Which note it is, so that an old timer does not take a new one away.
-    number: u64,
-}
-
 /// The app on the phone.
 pub struct Phone {
     device: Device,
     nav: Nav,
     scheme: ColorScheme,
-    mails: Vec<Mail>,
-    note: Option<Note>,
+    book: AccountBook,
+    shelf: shelf::Shelf,
+    reading: shelf::Reading,
+    /// The mail that is being read.
+    opened: Option<opened::Opened>,
+    setup: setup::Setup,
+    /// A short note above the dock, with which one it is, so that an old timer does not take
+    /// a new one away.
+    note: Option<(SharedString, u64)>,
     notes: u64,
     fetching: bool,
     list: ListState,
-    rows: Vec<list::Row>,
+    rows: Vec<rows::Row>,
     field: Entity<FieldState>,
     focus: FocusHandle,
     _typed: Subscription,
 }
 
 const NOTE_STAYS: Duration = Duration::from_secs(5);
-const FETCH_TAKES: Duration = Duration::from_millis(1200);
 
 impl Phone {
     /// The app as `device` left it.
@@ -93,16 +86,23 @@ impl Phone {
         let typed = cx.subscribe(&field, |this, field, event: &FieldEvent, cx| {
             if matches!(event, FieldEvent::Change) {
                 this.nav.query = field.read(cx).value().to_string();
+                this.restart(cx);
                 this.changed(cx);
             }
         });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        Self {
+        let mut book = AccountBook::open(&device.database, Arc::clone(&device.servers));
+        book.watch_all();
+        let mut this = Self {
+            setup: setup::Setup::new(window, cx),
             device,
             nav,
             scheme,
-            mails: sample::mails(),
+            book,
+            shelf: shelf::Shelf::default(),
+            reading: shelf::Reading::default(),
+            opened: None,
             note: None,
             notes: 0,
             fetching: false,
@@ -111,13 +111,40 @@ impl Phone {
             field,
             focus,
             _typed: typed,
+        };
+        this.listen(cx);
+        this.restart(cx);
+        if let Page::Reader(id) = *this.nav.page() {
+            this.open_mail(id, cx);
         }
+        this
     }
 
     /// Where the user is.
     #[must_use]
     pub fn nav(&self) -> &Nav {
         &self.nav
+    }
+
+    /// Takes in the news of the fetching, and reads again what they changed.
+    fn listen(&mut self, cx: &mut Context<Self>) {
+        let Some(mut events) = self.book.servers().events() else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = events.recv().await {
+                let taken = this.update(cx, |this, cx| {
+                    this.book.note(event);
+                    this.refresh(cx);
+                    cx.notify();
+                });
+                // The app is closing if the view is gone.
+                if taken.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     /// Writes down where the user is and draws anew.
@@ -162,13 +189,17 @@ impl Phone {
             } else {
                 window.focus(&self.focus, cx);
             }
-            if *before == Page::Search {
+            if *before == Page::Search && self.nav.query.is_empty() {
                 self.field
                     .update(cx, |field, cx| field.set_value("", window, cx));
             }
-            if let Page::Reader(id) = page {
-                self.read(id);
+            if matches!(before, Page::Setup(_)) {
+                self.setup.drop_check();
             }
+            if let Page::Reader(id) = page {
+                self.open_mail(id, cx);
+            }
+            self.restart(cx);
         }
         self.changed(cx);
     }
@@ -186,24 +217,15 @@ impl Phone {
     }
 
     /// Says `words` above the dock for a while.
-    fn say(
-        &mut self,
-        words: impl Into<gpui_kit::SharedString>,
-        undo: Option<Vec<Mail>>,
-        cx: &mut Context<Self>,
-    ) {
+    fn say(&mut self, words: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.notes += 1;
         let number = self.notes;
-        self.note = Some(Note {
-            words: words.into(),
-            undo,
-            number,
-        });
+        self.note = Some((words.into(), number));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NOTE_STAYS).await;
             // Gone with the app if that ended meanwhile.
             let _ = this.update(cx, |this, cx| {
-                if this.note.as_ref().is_some_and(|note| note.number == number) {
+                if this.note.as_ref().is_some_and(|note| note.1 == number) {
                     this.note = None;
                     cx.notify();
                 }
@@ -215,26 +237,7 @@ impl Phone {
 
     /// A tap on something that a later version brings.
     fn not_yet(cx: &Context<Self>) -> Tap {
-        Self::tap(cx, |this, _, cx| {
-            this.say(strings::PHONE_NOT_YET, None, cx);
-        })
-    }
-
-    /// Pretends to ask the servers, as there are none yet.
-    fn fetch(&mut self, cx: &mut Context<Self>) {
-        if self.fetching {
-            return;
-        }
-        self.fetching = true;
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FETCH_TAKES).await;
-            let _ = this.update(cx, |this, cx| {
-                this.fetching = false;
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
+        Self::tap(cx, |this, _, cx| this.say(strings::PHONE_NOT_YET, cx))
     }
 
     /// Switches to another color scheme and keeps it.

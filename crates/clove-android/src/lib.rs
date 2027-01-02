@@ -3,7 +3,10 @@
 
 mod system;
 
+use std::sync::Arc;
+
 use android_activity::AndroidApp;
+use clove_flow::servers::Live;
 use clove_mobile::{Device, saved::Store};
 use gpui::{Application, WindowOptions};
 use gpui_mobile::android::jni;
@@ -21,7 +24,13 @@ fn android_main(app: AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
-            .with_tag("clove"),
+            .with_tag("clove")
+            // Only our own crates: libraries may write addresses or answers of servers.
+            .with_filter(
+                android_logger::FilterBuilder::new()
+                    .parse("off,clove=info")
+                    .build(),
+            ),
     );
     jni::install_panic_hook();
     // Kept until the app ends.
@@ -30,14 +39,26 @@ fn android_main(app: AndroidApp) {
         log::error!("no platform to run on");
         return;
     };
+    // The private folder of the app, which no backup takes along.
+    let Some(folder) = app.internal_data_path() else {
+        log::error!("no folder for the data of the app");
+        return;
+    };
+    // Without these the app runs, and says at every address what does not work.
+    if let Err(error) = system::trust_as_android_does() {
+        log::error!("certificates cannot be checked: {error}");
+    }
+    if clove_sync::use_android_keystore().is_err() {
+        log::error!("passwords cannot be kept");
+    }
+    let database = folder.join("mail.db");
     let device = Device {
-        store: app
-            .internal_data_path()
-            .map(|folder| Store::in_folder(&folder))
-            .unwrap_or_default(),
+        store: Store::in_folder(&folder),
+        servers: Arc::new(Live::new("CloveMail", database.clone())),
+        database,
         text_scale: system::text_scale(),
         on_look: system::icons_for,
-        ..Device::default()
+        bars: (gpui_kit::px(0.), gpui_kit::px(0.)),
     };
     Application::with_platform(platform.into_rc())
         .with_assets(clove_ui::assets::Assets)

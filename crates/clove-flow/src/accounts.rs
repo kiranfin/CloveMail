@@ -10,7 +10,7 @@ use clove_core::{
 use clove_store::{MailStore, StoreError};
 use clove_sync::{ConnectError, SecretString, SyncError, SyncEvent, SyncState, Tokens};
 
-use crate::services::Servers;
+use crate::servers::Servers;
 
 /// What an account was newly given to log in with.
 #[derive(Clone)]
@@ -44,7 +44,7 @@ pub enum Broken {
 }
 
 /// The state of an address whose login through the browser is not valid any more.
-pub(crate) const EXPIRED: SyncState = SyncState::Failed(SyncError::Connect(ConnectError::Expired));
+pub const EXPIRED: SyncState = SyncState::Failed(SyncError::Connect(ConnectError::Expired));
 
 /// The addresses and what keeps them.
 pub struct AccountBook {
@@ -152,7 +152,7 @@ impl AccountBook {
     }
 
     /// Takes in that a look through the whole file found it damaged.
-    pub(crate) fn note_damaged(&mut self) {
+    pub fn note_damaged(&mut self) {
         self.broken = Some(Broken::Damaged);
     }
 
@@ -200,6 +200,13 @@ impl AccountBook {
     /// Has every account kept up to date.
     pub fn watch_all(&mut self) {
         for account in self.accounts.clone() {
+            self.watch(account);
+        }
+    }
+
+    /// Starts the fetching of one account anew, such as after it stopped.
+    pub fn watch_again(&mut self, id: AccountId) {
+        if let Some(account) = self.accounts.iter().find(|a| a.id == id).cloned() {
             self.watch(account);
         }
     }

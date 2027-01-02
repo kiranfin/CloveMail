@@ -4,7 +4,10 @@
 //! changes, so that there is a whole token at every moment.
 
 use clove_core::mail::AccountSettings;
+#[cfg(not(target_os = "android"))]
 use keyring::{Entry, Error};
+#[cfg(target_os = "android")]
+use keyring_core::{Entry, Error};
 use secrecy::{ExposeSecret, SecretString};
 
 use super::{Vault, failed, one_at_a_time};

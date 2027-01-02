@@ -2,8 +2,8 @@
 //! are tested on the PC too.
 
 mod app;
+mod day;
 pub mod nav;
-mod sample;
 pub mod saved;
 
 use clove_core::{Appearance, UiLanguage};

@@ -35,7 +35,16 @@ pub struct ListedMail {
     pub spam: bool,
     /// Who it went to, only for the sent folder, whose sender is always the user.
     pub to: Vec<Mailbox>,
+    /// The first words of its text, empty until they were fetched.
+    pub preview: String,
+    /// The names of its files, known once its content is there.
+    pub files: Vec<String>,
 }
+
+/// What [`listed`] reads beside the columns that a query names itself.
+pub(crate) const MORE: &str = "preview,
+    (SELECT group_concat(name, char(31)) FROM
+        (SELECT name FROM attachments WHERE message = messages.id ORDER BY part)) AS files";
 
 impl fmt::Debug for ListedMail {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -61,6 +70,12 @@ pub(crate) fn listed(row: &Row) -> rusqlite::Result<ListedMail> {
             .get::<_, Option<f64>>("spam_score")?
             .is_some_and(|score| Verdict::of(score) != Verdict::Good),
         to: Vec::new(),
+        preview: row.get("preview")?,
+        files: row
+            .get::<_, Option<String>>("files")?
+            .map_or_else(Vec::new, |names| {
+                names.split('\u{1f}').map(str::to_owned).collect()
+            }),
     })
 }
 
@@ -72,13 +87,13 @@ impl MailStore {
     ///
     /// If the database fails.
     pub fn inbox(&self, now: i64) -> Result<Vec<ListedMail>> {
-        let mut query = self.db.prepare(
+        let mut query = self.db.prepare(&format!(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
-                    received, seen, flagged, spam_score
+                    received, seen, flagged, spam_score, {MORE}
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE folders.role = ?1 AND (snoozed_until IS NULL OR snoozed_until <= ?2)
-             ORDER BY received DESC, messages.id DESC",
-        )?;
+             ORDER BY received DESC, messages.id DESC"
+        ))?;
         let inbox = i64::from(role_number(FolderRole::Inbox));
         let found = query.query_map([inbox, now], listed)?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
@@ -90,14 +105,14 @@ impl MailStore {
     ///
     /// If the database fails.
     pub fn folder_mails(&self, folder: FolderId) -> Result<Vec<ListedMail>> {
-        let mut query = self.db.prepare(
+        let mut query = self.db.prepare(&format!(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
                     received, seen, iif(folders.role = ?2, recipients, ''), flagged,
-                    spam_score
+                    spam_score, {MORE}
              FROM messages JOIN folders ON folders.id = messages.folder
              WHERE folders.id = ?1
-             ORDER BY received DESC, messages.id DESC",
-        )?;
+             ORDER BY received DESC, messages.id DESC"
+        ))?;
         let sent = role_number(FolderRole::Sent);
         let found = query.query_map([folder.0, i64::from(sent)], |row| {
             let recipients: String = row.get(7)?;
@@ -132,7 +147,32 @@ impl MailStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clove_core::mail::{Attachment, Body};
+
     use crate::testing::{Scratch, envelope, inbox, save};
+
+    #[test]
+    fn a_row_knows_its_first_words_and_the_names_of_its_files() {
+        let scratch = Scratch::new();
+        let mut store = scratch.store();
+        let (_, inbox) = inbox(&mut store);
+        let key = save(&mut store, inbox, &envelope(1, "bill")).unwrap();
+        let file = |name: &str, part| Attachment {
+            name: name.to_owned(),
+            media_type: "application/pdf".to_owned(),
+            size: 1,
+            part,
+        };
+        let files = [file("two.pdf", 2), file("one.pdf", 1)];
+
+        store
+            .save_body(key, &Body::default(), &files, "Hello")
+            .unwrap();
+
+        let row = &store.inbox(0).unwrap()[0];
+        assert_eq!(row.preview, "Hello");
+        assert_eq!(row.files, ["one.pdf", "two.pdf"]);
+    }
 
     #[test]
     fn a_folder_lists_its_own_mails_and_the_sent_one_says_to_whom() {

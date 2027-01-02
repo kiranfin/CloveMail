@@ -8,16 +8,15 @@ mod provider;
 mod rules;
 mod sender;
 mod submit;
-mod trouble;
 
 pub(super) use folders::Looks;
-pub(super) use trouble::connect_text;
 
 use std::sync::Arc;
 
 use clove_core::mail::{
     Account, AccountId, AccountSettings, AddressColor, AddressSymbol, FolderId, SendSettings, Tls,
 };
+use clove_flow::trouble::Field;
 use gpui_kit::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
 };
@@ -64,19 +63,6 @@ struct Fields {
     host: Entity<FieldState>,
     port: Entity<FieldState>,
     user: Entity<FieldState>,
-}
-
-/// Which field a message is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Field {
-    Address,
-    Password,
-    Host,
-    Port,
-    User,
-    Alias,
-    SmtpHost,
-    SmtpPort,
 }
 
 /// What is in a field.

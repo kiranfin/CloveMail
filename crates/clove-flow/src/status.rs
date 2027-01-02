@@ -2,8 +2,9 @@
 
 use clove_sync::{SyncError, SyncState};
 
-use super::account::connect_text;
-use crate::strings;
+use clove_ui::strings;
+
+use crate::trouble::connect_text;
 
 fn failed(error: SyncError) -> String {
     match error {
@@ -20,7 +21,8 @@ fn failed(error: SyncError) -> String {
 }
 
 /// The state of one address in a few words, `None` before anything was heard of it.
-pub(super) fn sync_status(state: Option<SyncState>) -> String {
+#[must_use]
+pub fn sync_status(state: Option<SyncState>) -> String {
     match state {
         // The book never keeps news about folders.
         None | Some(SyncState::FoldersChanged) => strings::WAITING.into(),

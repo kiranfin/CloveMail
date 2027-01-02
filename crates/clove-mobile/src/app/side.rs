@@ -12,11 +12,10 @@ use gpui_kit::{
     Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, base::Button, div, px,
 };
 
-use super::{Phone, frame::Room, mails::color};
-use crate::{
-    nav::{Page, Sheet},
-    sample::{self, ADDRESSES},
-};
+use clove_core::mail::AccountId;
+
+use super::{Phone, frame::Room, mails::part};
+use crate::nav::{Page, Sheet};
 
 /// One entry of the panel.
 struct Entry {
@@ -121,39 +120,39 @@ impl MapCurrent for gpui_kit::Div {
 }
 
 impl Phone {
-    fn address(&self, at: usize, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let address = ADDRESSES[at];
-        let open = self.nav.unfolded == Some(at);
-        let menu = Self::go(cx, move |nav| {
-            nav.sheet = Some(Sheet::About(ADDRESSES[at].name.to_owned()));
-        });
+    fn address(&self, id: AccountId, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(account) = self.account(id) else {
+            return Vec::new();
+        };
+        let (name, mail) = (
+            SharedString::from(account.settings.name.clone()),
+            SharedString::from(account.settings.address.as_str().to_owned()),
+        );
+        let (tint, glyph) = self
+            .mark(id, cx)
+            .unwrap_or_else(|| (theme::current(cx).colors.muted, "folder"));
+        let number = id.0;
+        let open = self.nav.unfolded == Some(number);
+        let menu = Self::go(cx, move |nav| nav.sheet = Some(Sheet::Address(number)));
         let named = entry(
             Entry {
-                id: ("side-address", at),
-                glyph: address.glyph,
-                tint: Some(color(at, cx)),
-                name: address.name.into(),
-                second: Some(address.mail.into()),
-                count: self.unread(Some(at)),
-                current: *self.nav.page() == Page::Inbox(Some(at)),
-                on_tap: Self::go(cx, move |nav| nav.switch_to(Page::Inbox(Some(at)))),
+                id: ("side-address", part(number)),
+                glyph,
+                tint: Some(tint),
+                name: name.clone(),
+                second: Some(mail),
+                count: self.unread(Some(id)),
+                current: *self.nav.page() == Page::Inbox(Some(number)),
+                on_tap: Self::go(cx, move |nav| nav.switch_to(Page::Inbox(Some(number)))),
             },
             cx,
         );
         let fold = Self::tap(cx, move |this, _, cx| {
-            this.nav.unfolded = (this.nav.unfolded != Some(at)).then_some(at);
+            this.nav.unfolded = (this.nav.unfolded != Some(number)).then_some(number);
             this.changed(cx);
         });
         let glyph = if open { "down" } else { "chevron" };
-        let arrow = round_button(
-            ["fold-0", "fold-1", "fold-2"][at],
-            glyph,
-            address.name,
-            44.,
-            false,
-            fold,
-            cx,
-        );
+        let arrow = round_button(("fold", part(number)), glyph, name, 44., false, fold, cx);
         let line = div()
             .relative()
             .flex()
@@ -170,27 +169,26 @@ impl Phone {
             .into_any_element();
         let mut lines = vec![line];
         if open {
-            lines.extend(self.folders(at, cx));
+            lines.extend(self.folders(id, tint, cx));
         }
         lines
     }
 
     fn shared(cx: &mut Context<Self>) -> Vec<AnyElement> {
         let waiting = [
-            ("later", strings::PHONE_LATER, 2),
-            ("compose", strings::DRAFTS, 1),
-            ("send", strings::OUTBOX, 1),
+            ("later", strings::PHONE_LATER),
+            ("compose", strings::DRAFTS),
+            ("send", strings::OUTBOX),
         ];
-        let bills = Self::folder_line(("favorite", 0), sample::BILLS, color(0, cx), cx);
-        let mut lines = vec![div().h(px(16.)).into_any_element(), bills];
-        for (at, (glyph, label, count)) in waiting.into_iter().enumerate() {
+        let mut lines = vec![div().h(px(16.)).into_any_element()];
+        for (at, (glyph, label)) in waiting.into_iter().enumerate() {
             let run = Self::not_yet(cx);
             lines.push(Self::line(
                 ("shared", at),
                 glyph,
                 None,
                 label.into(),
-                count,
+                0,
                 run,
                 cx,
             ));
@@ -242,12 +240,13 @@ impl Phone {
             cx,
         );
         let mut lines = vec![div().flex().child(everyone).into_any_element()];
-        for at in 0..ADDRESSES.len() {
-            lines.extend(self.address(at, cx));
+        let ids: Vec<AccountId> = self.book.accounts().iter().map(|a| a.id).collect();
+        for id in ids {
+            lines.extend(self.address(id, cx));
         }
         if self.nav.unfolded.is_none() {
-            let add = strings::ADD_ADDRESS.get().into();
-            let run = Self::not_yet(cx);
+            let add = strings::ADD_ADDRESS_HINT.get().into();
+            let run = Self::add_address(cx);
             lines.push(Self::line(("add", 0), "plus", None, add, 0, run, cx));
         }
         lines.extend(Self::shared(cx));

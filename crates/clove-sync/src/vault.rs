@@ -1,12 +1,15 @@
-//! Passwords and the tokens of logins in the Windows Credential Manager, the only place they
-//! are ever kept.
+//! Passwords and the tokens of logins in the Windows Credential Manager, on the phone
+//! encrypted with a key of the Android Keystore. Nowhere else are they ever kept.
 
 mod tokens;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use clove_core::mail::AccountSettings;
+#[cfg(not(target_os = "android"))]
 use keyring::{Entry, Error};
+#[cfg(target_os = "android")]
+use keyring_core::{Entry, Error};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::VaultError;
@@ -17,6 +20,18 @@ fn one_at_a_time() -> MutexGuard<'static, ()> {
     static BUSY: Mutex<()> = Mutex::new(());
     // It guards no data of ours, so a panic elsewhere leaves nothing broken.
     BUSY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Has every [`Vault`] keep its secrets with the Android Keystore. Once, before the first.
+///
+/// # Errors
+///
+/// If Android does not give a place to keep them.
+#[cfg(target_os = "android")]
+pub fn use_android_keystore() -> Result<(), VaultError> {
+    let store = android_native_keyring_store::Store::new().map_err(failed)?;
+    keyring_core::set_default_store(store);
+    Ok(())
 }
 
 /// The secrets of one program.

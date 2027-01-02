@@ -2,16 +2,16 @@
 //! about the login is new.
 
 use clove_core::mail::{AccountDraft, AccountSettings, DraftError, SendSettings, Server, SignIn};
+use clove_flow::{
+    login::try_login,
+    trouble::{connect_trouble, draft_trouble, sending_trouble},
+};
 use clove_sync::{ConnectError, Proof, SecretString};
 use gpui_kit::{AppContext as _, Context};
 
 use super::{
-    AccountDialog, AccountEvent, Field,
-    folders::Tab,
-    microsoft::LoginStep,
-    sender::known_server,
+    AccountDialog, AccountEvent, Field, folders::Tab, microsoft::LoginStep, sender::known_server,
     text,
-    trouble::{connect_trouble, draft_trouble, sending_trouble},
 };
 use crate::{
     accounts::NewSecret,
@@ -206,21 +206,9 @@ impl AccountDialog {
             let asked = settings.clone();
             let sending = send.server.clone();
             let answer = cx
-                .background_spawn(async move {
-                    servers.check(&asked, &proof).map_err(|e| (e, false))?;
-                    if let Some(server) = sending {
-                        let answer = match servers.check_sending(&asked, &server, &proof) {
-                            // Such a Microsoft address sends through Graph instead, which
-                            // the outbox switches to with its first mail.
-                            Err(ConnectError::Rejected) if asked.sign_in == SignIn::Microsoft => {
-                                Ok(())
-                            }
-                            other => other,
-                        };
-                        answer.map_err(|e| (e, true))?;
-                    }
-                    Ok(())
-                })
+                .background_spawn(
+                    async move { try_login(&*servers, &asked, sending.as_ref(), &proof) },
+                )
                 .await;
             // The dialog is gone if it was closed meanwhile; then nothing is to be done.
             let _ = this.update(cx, |this, cx| {

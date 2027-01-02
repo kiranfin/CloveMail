@@ -13,7 +13,7 @@ use rusqlite::{OptionalExtension as _, Row, ToSql, params_from_iter};
 
 use crate::{
     ListedMail, MailStore, Result,
-    list::listed,
+    list::{MORE, listed},
     rows::{role_number, role_of},
 };
 
@@ -206,14 +206,14 @@ impl MailStore {
             return Ok(Found::default());
         }
         let ids = self.matching(query, also, stop)?;
-        let mut row = self.db.prepare_cached(
+        let mut row = self.db.prepare_cached(&format!(
             "SELECT messages.id, folders.account, sender_name, sender_address, subject,
                     received, seen, messages.folder, flagged,
                     EXISTS (SELECT 1 FROM attachments WHERE message = messages.id),
-                    spam_score
+                    spam_score, {MORE}
              FROM messages JOIN folders ON folders.id = messages.folder
-             WHERE messages.id = ?1",
-        )?;
+             WHERE messages.id = ?1"
+        ))?;
         let mails = ids.iter().take(limit).map(|id| {
             row.query_row([id], |row| {
                 Ok(FoundMail {

@@ -1,119 +1,23 @@
-//! The frame of the app at the size of the phone: taps, gestures and the way back.
+//! The app at the size of the phone: taps, gestures, the way back and what is done with a
+//! real mailbox, against servers that reach nowhere.
 // A test that cannot set itself up fails by panicking, also outside the test functions.
 #![allow(clippy::expect_used)]
 
+#[path = "frame/app.rs"]
+mod app;
+#[path = "frame/setup.rs"]
+mod setup;
+mod support;
+
 use std::time::Duration;
 
-use clove_mobile::{Device, Phone, nav::Page, saved::Store};
-use gpui_kit::{
-    ElementId, Entity, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, TouchEvent,
-    TouchId, TouchPhase, VisualTestContext, point, px, size, test::TestWindowExt as _,
-};
+use clove_mobile::{nav::Page, saved::Store};
+use gpui_kit::{Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px};
 
-struct App<'a> {
-    cx: &'a mut VisualTestContext,
-    phone: Entity<Phone>,
-}
-
-impl<'a> App<'a> {
-    fn open(store: Store, cx: &'a mut TestAppContext) -> Self {
-        cx.update(clove_mobile::init);
-        let mut phone = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
-            let device = Device {
-                store,
-                ..Device::default()
-            };
-            let view = clove_mobile::first_view(device, window, cx);
-            phone = Some(view.clone());
-            gpui_kit::base::Root::new(view, window, cx)
-        });
-        cx.simulate_resize(size(px(360.), px(780.)));
-        let mut app = Self {
-            cx,
-            phone: phone.expect("the window was built"),
-        };
-        app.settle();
-        app
-    }
-
-    fn settle(&mut self) {
-        self.cx.run_until_parked();
-        self.cx.executor().advance_clock(Duration::from_millis(400));
-        self.cx.update(|window, _| window.refresh());
-        self.cx.run_until_parked();
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        self.cx.update(|window, cx| window.click(id, cx));
-        self.settle();
-    }
-
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        self.cx.update(|window, _| window.try_find(id).is_some())
-    }
-
-    fn middle(&mut self, id: impl Into<ElementId>) -> Point<Pixels> {
-        self.cx
-            .update(|window, _| window.find(id).bounds().center())
-    }
-
-    fn page(&mut self) -> Page {
-        self.cx
-            .update(|_, cx| self.phone.read(cx).nav().page().clone())
-    }
-
-    fn picked(&mut self) -> Vec<u32> {
-        self.cx
-            .update(|_, cx| self.phone.read(cx).nav().picked.clone())
-    }
-
-    fn back(&mut self) {
-        self.cx.simulate_keystrokes("escape");
-        self.settle();
-    }
-
-    /// A finger that moves over what is `id` and lifts.
-    fn swipe(&mut self, id: impl Into<ElementId>, by: Point<Pixels>) {
-        let position = self.middle(id);
-        for (delta, touch_phase) in [
-            (point(px(0.), px(0.)), TouchPhase::Started),
-            (by, TouchPhase::Moved),
-            (point(px(0.), px(0.)), TouchPhase::Ended),
-        ] {
-            self.cx.simulate_event(ScrollEvent {
-                position,
-                delta: ScrollDelta::Pixels(delta),
-                touch_phase,
-                ..ScrollEvent::default()
-            });
-        }
-        self.settle();
-    }
-
-    fn rest_on(&mut self, id: impl Into<ElementId>) {
-        let position = self.middle(id);
-        let touch = |phase| TouchEvent {
-            id: TouchId(1),
-            phase,
-            position,
-            predicted_position: None,
-            force: None,
-        };
-        self.cx.simulate_event(touch(TouchPhase::Started));
-        self.cx.executor().advance_clock(Duration::from_millis(600));
-        self.cx.run_until_parked();
-        self.cx.simulate_event(touch(TouchPhase::Ended));
-        self.settle();
-    }
-}
-
-fn mail(id: usize) -> (&'static str, usize) {
-    ("mail", id)
-}
+use app::{App, mail};
 
 fn inbox(cx: &mut TestAppContext) -> App<'_> {
-    let mut app = App::open(Store::default(), cx);
+    let mut app = App::with_mails(cx);
     app.click("dock-inbox");
     app
 }
@@ -131,6 +35,26 @@ fn back_returns_from_a_mail_to_the_start(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn opening_a_mail_marks_it_as_read(cx: &mut TestAppContext) {
+    let mut app = inbox(cx);
+    assert!(app.unread(3));
+
+    app.click(mail(3));
+
+    assert!(!app.unread(3));
+    assert!(app.shows("glance"));
+}
+
+#[gpui_kit::test]
+fn a_mail_without_its_text_is_fetched(cx: &mut TestAppContext) {
+    let mut app = inbox(cx);
+
+    app.click(mail(4));
+
+    assert_eq!(app.text_of(4).as_deref(), Some("Fetched just now."));
+}
+
+#[gpui_kit::test]
 fn the_side_panel_opens_and_back_closes_it(cx: &mut TestAppContext) {
     let mut app = inbox(cx);
 
@@ -143,6 +67,19 @@ fn the_side_panel_opens_and_back_closes_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_own_folder_lists_its_mails(cx: &mut TestAppContext) {
+    let mut app = inbox(cx);
+    app.click("open-side");
+    app.click(("fold", 1_usize));
+    let bills = app.folder("Rechnungen");
+
+    app.click(("own", bills));
+
+    assert!(app.shows(mail(13)));
+    assert!(!app.shows(mail(1)));
+}
+
+#[gpui_kit::test]
 fn a_finger_that_rests_on_a_mail_starts_picking(cx: &mut TestAppContext) {
     let mut app = inbox(cx);
 
@@ -151,17 +88,34 @@ fn a_finger_that_rests_on_a_mail_starts_picking(cx: &mut TestAppContext) {
     assert_eq!(app.picked(), [2]);
     assert_eq!(app.page(), Page::Inbox(None));
     app.click("pick-archive");
-    assert!(!app.shows(mail(2)));
+    assert!(app.shows("phone-toast"));
+    assert!(app.shows(mail(2)));
+}
+
+fn swipe(app: &mut App<'_>, by: Point<Pixels>) {
+    let position = app.middle(mail(2));
+    for (delta, touch_phase) in [
+        (point(px(0.), px(0.)), TouchPhase::Started),
+        (by, TouchPhase::Moved),
+        (point(px(0.), px(0.)), TouchPhase::Ended),
+    ] {
+        app.cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(delta),
+            touch_phase,
+            ..ScrollEvent::default()
+        });
+    }
+    app.settle();
 }
 
 #[gpui_kit::test]
-fn a_swipe_to_the_right_archives_and_can_be_undone(cx: &mut TestAppContext) {
+fn a_swipe_says_that_it_comes_later_and_keeps_the_mail(cx: &mut TestAppContext) {
     let mut app = inbox(cx);
 
-    app.swipe(mail(2), point(px(150.), px(0.)));
-    assert!(!app.shows(mail(2)));
-    app.click("toast-undo");
+    swipe(&mut app, point(px(150.), px(0.)));
 
+    assert!(app.shows("phone-toast"));
     assert!(app.shows(mail(2)));
 }
 
@@ -169,7 +123,7 @@ fn a_swipe_to_the_right_archives_and_can_be_undone(cx: &mut TestAppContext) {
 fn a_short_swipe_changes_nothing(cx: &mut TestAppContext) {
     let mut app = inbox(cx);
 
-    app.swipe(mail(2), point(px(-40.), px(0.)));
+    swipe(&mut app, point(px(-40.), px(0.)));
 
     assert!(app.shows(mail(2)));
     assert!(!app.shows("phone-toast"));
@@ -228,16 +182,10 @@ fn a_sheet_closes_by_a_tap_beside_it(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_same_page_and_scheme_come_back_after_the_app_ended(cx: &mut TestAppContext) {
-    let folder = std::env::temp_dir().join(format!("clove-frame-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("a scratch folder");
-    {
-        let mut app = App::open(Store::in_folder(&folder), cx);
-        app.click("dock-inbox");
-        app.click(mail(3));
-    }
+    let mut app = inbox(cx);
+    app.click(mail(3));
 
-    let saved = Store::in_folder(&folder).load();
+    let saved = Store::in_folder(&app.folder_of_the_app()).load();
 
     assert_eq!(*saved.nav.page(), Page::Reader(3));
-    let _ = std::fs::remove_dir_all(folder);
 }

@@ -12,20 +12,16 @@ use gpui_kit::{
     base::Button, div, px,
 };
 
-use super::{
-    Phone,
-    frame::Room,
-    mails::{Change, number},
-};
+use super::{Phone, frame::Room, mails::number};
 use crate::nav::Page;
 
 impl Phone {
     /// The bar of the current page, if it has one.
     pub(super) fn bottom(&self, room: Room, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bar = match self.nav.page() {
-            Page::Search => return None,
+            Page::Search | Page::Setup(_) => return None,
             _ if !self.nav.picked.is_empty() => Self::picking_bar(cx),
-            Page::Reader(id) => Self::reader_bar(*id, cx),
+            Page::Reader(_) => Self::reader_bar(cx),
             _ => self.main_dock(cx),
         };
         Some(dock_area(bar, f32::from(room.low), cx))
@@ -58,28 +54,20 @@ impl Phone {
         dock(places, search, compose, cx).into_any_element()
     }
 
-    fn reader_bar(id: u32, cx: &mut Context<Self>) -> AnyElement {
-        let put_away = |change| {
-            Self::tap(cx, move |this, window, cx| {
-                this.change(&[id], change, cx);
-                this.back(window, cx);
-            })
-        };
-        let (archive, trash) = (put_away(Change::Archive), put_away(Change::Trash));
+    fn reader_bar(cx: &mut Context<Self>) -> AnyElement {
         let button = |id, glyph, label: strings::Text, run: Tap| {
             round_button(id, glyph, label, 48., false, run, cx).into_any_element()
         };
-        let acts = pill(cx).h(px(DOCK_HEIGHT)).px(px(4.)).children([
-            button("act-archive", "archive", strings::ARCHIVE, archive),
-            button("act-trash", "trash", strings::DELETE, trash),
-            button(
-                "act-remind",
-                "later",
-                strings::PHONE_REMIND,
-                Self::not_yet(cx),
-            ),
-            button("act-more", "more", strings::PHONE_MORE, Self::not_yet(cx)),
-        ]);
+        let later = [
+            ("act-archive", "archive", strings::ARCHIVE),
+            ("act-trash", "trash", strings::DELETE),
+            ("act-remind", "later", strings::PHONE_REMIND),
+            ("act-more", "more", strings::PHONE_MORE),
+        ];
+        let acts = pill(cx)
+            .h(px(DOCK_HEIGHT))
+            .px(px(4.))
+            .children(later.map(|(id, glyph, label)| button(id, glyph, label, Self::not_yet(cx))));
         let answer = wide_button(
             "act-answer",
             Some("reply"),
@@ -101,15 +89,12 @@ impl Phone {
     fn picking_bar(cx: &mut Context<Self>) -> AnyElement {
         let colors = theme::current(cx).colors.clone();
         let acts = [
-            ("pick-archive", "archive", strings::ARCHIVE, Change::Archive),
-            ("pick-trash", "trash", strings::DELETE, Change::Trash),
-            ("pick-read", "mail", strings::MARK_READ, Change::Read),
+            ("pick-archive", "archive", strings::ARCHIVE),
+            ("pick-trash", "trash", strings::DELETE),
+            ("pick-read", "mail", strings::MARK_READ),
         ];
-        let buttons = acts.map(|(id, glyph, label, change)| {
-            let run = Self::tap(cx, move |this, _, cx| {
-                let picked = this.nav.picked.clone();
-                this.change(&picked, change, cx);
-            });
+        let buttons = acts.map(|(id, glyph, label)| {
+            let run = Self::not_yet(cx);
             Button::new(id)
                 .focusable(false)
                 .accessibility_label(label.get())

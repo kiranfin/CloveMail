@@ -3,7 +3,7 @@
 use clove_ui::{
     assets::scene_path,
     components::phone::{side_page, undo_toast},
-    strings, theme,
+    theme,
 };
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -75,21 +75,18 @@ impl Phone {
 
     fn page(&mut self, room: Room, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let page = match self.nav.page().clone() {
-            Page::Start => Self::start_page(room, cx),
-            Page::Inbox(_) | Page::Folder(_) => self.list_page(room, cx),
+            Page::Start => self.start_page(room, cx),
+            Page::Inbox(_) | Page::Folder { .. } => self.list_page(room, cx),
             Page::Reader(id) => self.reader_page(id, room, cx),
             Page::Search => self.search_page(room, window, cx),
+            Page::Setup(step) => self.setup_page(step, room, cx),
         };
         let bar = self.bottom(room, cx);
-        let toast = self.note.as_ref().map(|note| {
-            let undo = note.undo.is_some().then(|| {
-                let run = Self::tap(cx, |this, _, cx| this.undo(cx));
-                (strings::UNDO.get().into(), run)
-            });
+        let toast = self.note.as_ref().map(|(words, _)| {
             let above = div().absolute().left_0().right_0().px(px(14.));
             above
                 .bottom(room.low + px(80.))
-                .child(undo_toast(note.words.clone(), undo, cx))
+                .child(undo_toast(words.clone(), None, cx))
         });
         div()
             .relative()

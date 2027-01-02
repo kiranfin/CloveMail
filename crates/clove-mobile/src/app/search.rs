@@ -9,13 +9,13 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-use super::{Phone, frame::Room, mails::row_of};
+use super::{Phone, frame::Room, mails::part};
 use crate::nav::Page;
 
 impl Phone {
     fn results(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let found = self.found();
-        if self.nav.query.trim().is_empty() {
+        let found = self.listed();
+        if self.nav.query.trim().is_empty() || self.shelf.of != Some(Page::Search) {
             return Vec::new();
         }
         if found.is_empty() {
@@ -38,14 +38,13 @@ impl Phone {
         let count = format!("{} {}", found.len(), word.get());
         let mut lines = vec![day_heading(count, cx)];
         for mail in found {
-            let id = mail.id;
-            let open: Tap = Self::go(cx, move |nav| nav.open(Page::Reader(id)));
-            let mut row = row_of(mail, true, cx);
+            let key = mail.key.0;
+            let open: Tap = Self::go(cx, move |nav| nav.open(Page::Reader(key)));
+            let mut row = self.row_of(mail, true, cx);
             row.unread = false;
             let press = open.clone();
-            lines.push(
-                PhoneMailRow::new(("found", id as usize), row, open, press).into_any_element(),
-            );
+            let id = ("found", part(key));
+            lines.push(PhoneMailRow::new(id, row, open, press).into_any_element());
         }
         lines
     }

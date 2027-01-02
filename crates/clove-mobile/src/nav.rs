@@ -3,19 +3,39 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One screen of the app.
+/// One screen of the app. Numbers are those of the database.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Page {
     /// What matters today.
     Start,
     /// The inbox of all addresses, or of the one with this number.
-    Inbox(Option<usize>),
-    /// A folder, by its name.
-    Folder(String),
-    /// One mail, by its number.
-    Reader(u32),
+    Inbox(Option<i64>),
+    /// A folder of an address.
+    Folder {
+        /// Of which address.
+        account: i64,
+        /// Which one.
+        folder: i64,
+    },
+    /// One mail.
+    Reader(i64),
     /// The search.
     Search,
+    /// A step of adding an address.
+    Setup(Step),
+}
+
+/// The pages of adding an address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Step {
+    /// Which address.
+    Address,
+    /// Its password.
+    Password,
+    /// The servers, for a provider that is not known.
+    Server,
+    /// What it is called, once it works.
+    Name,
 }
 
 /// What rises from the lower edge.
@@ -23,8 +43,14 @@ pub enum Page {
 pub enum Sheet {
     /// What can be done with the page that is shown.
     More,
-    /// What can be done with an address or a folder, named here.
+    /// What can be done with a folder, named here.
     About(String),
+    /// What can be done with an address.
+    Address(i64),
+    /// The question before an address is removed.
+    Remove(i64),
+    /// Who keeps the mails of the address being added.
+    Providers,
     /// The color schemes.
     Looks,
 }
@@ -51,9 +77,9 @@ pub struct Nav {
     /// Whether the side panel is uncovered.
     pub side: bool,
     /// The address whose folders are unfolded in the side panel.
-    pub unfolded: Option<usize>,
+    pub unfolded: Option<i64>,
     /// The mails picked by a long press; picking is on while there are any.
-    pub picked: Vec<u32>,
+    pub picked: Vec<i64>,
     /// What was typed into the search.
     pub query: String,
 }
@@ -79,6 +105,21 @@ impl Nav {
         self.pages.last().unwrap_or(&Page::Start)
     }
 
+    /// The page whose mails are listed, also while one of them is read.
+    #[must_use]
+    pub fn listing(&self) -> Page {
+        let lists =
+            |page: &&Page| matches!(page, Page::Inbox(_) | Page::Folder { .. } | Page::Search);
+        let found = self.pages.iter().rev().find(lists);
+        found.cloned().unwrap_or(Page::Inbox(None))
+    }
+
+    /// Takes the pages of adding an address off the stack.
+    pub fn leave_setup(&mut self) {
+        self.sheet = None;
+        self.pages.retain(|page| !matches!(page, Page::Setup(_)));
+    }
+
     /// Puts `page` on top, so that back returns from it.
     pub fn open(&mut self, page: Page) {
         self.close_all();
@@ -97,7 +138,7 @@ impl Nav {
     }
 
     /// Picks or unpicks a mail.
-    pub fn pick(&mut self, mail: u32) {
+    pub fn pick(&mut self, mail: i64) {
         match self.picked.iter().position(|&picked| picked == mail) {
             Some(at) => {
                 self.picked.remove(at);
@@ -129,6 +170,8 @@ impl Nav {
     /// Makes what was read from a file usable, whatever it held.
     #[must_use]
     pub fn repaired(mut self) -> Self {
+        // What was typed there is gone.
+        self.leave_setup();
         if self.pages.first() != Some(&Page::Start) {
             self.pages.insert(0, Page::Start);
         }
@@ -150,7 +193,10 @@ mod tests {
     fn back_goes_through_everything_in_its_order() {
         let mut nav = Nav::default();
         nav.switch_to(Page::Inbox(None));
-        nav.open(Page::Folder("Rechnungen".into()));
+        nav.open(Page::Folder {
+            account: 1,
+            folder: 2,
+        });
         nav.pick(3);
         nav.side = true;
         nav.sheet = Some(Sheet::More);
@@ -162,7 +208,7 @@ mod tests {
         assert_eq!(nav.back(false), Back::Handled);
         assert_eq!((nav.side, nav.picked.len()), (false, 1));
         assert_eq!(nav.back(false), Back::Handled);
-        assert_eq!(nav.picked, [0_u32; 0]);
+        assert_eq!(nav.picked, [0_i64; 0]);
         assert_eq!(nav.back(false), Back::Handled);
         assert_eq!(*nav.page(), Page::Inbox(None));
         assert_eq!(nav.back(false), Back::Handled);
@@ -210,6 +256,24 @@ mod tests {
         nav.back(false);
 
         assert_eq!(nav.query, "");
+    }
+
+    #[test]
+    fn the_list_below_a_mail_stays_the_one_listed() {
+        let mut nav = Nav::default();
+        nav.switch_to(Page::Inbox(Some(2)));
+        nav.open(Page::Reader(1));
+
+        assert_eq!(nav.listing(), Page::Inbox(Some(2)));
+    }
+
+    #[test]
+    fn what_was_being_set_up_does_not_come_back() {
+        let mut nav = Nav::default();
+        nav.open(Page::Setup(Step::Address));
+        nav.open(Page::Setup(Step::Password));
+
+        assert_eq!(*nav.repaired().page(), Page::Start);
     }
 
     #[test]

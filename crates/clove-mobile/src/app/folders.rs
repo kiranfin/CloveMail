@@ -5,84 +5,95 @@ use clove_ui::{
         icon,
         phone::{FolderTile, Tap, folder_tiles, on_long_press, sp},
     },
-    strings, theme,
+    theme,
 };
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement as _, ParentElement as _, Rgba, SharedString,
     Styled as _, base::Button, div, px,
 };
 
+use clove_core::mail::{AccountId, FolderRole};
+use clove_flow::folders::{folder_glyph, folder_label, folder_title};
+
 use super::{
     Phone,
-    mails::{color, number},
+    list::TILES,
+    mails::{number, part},
 };
-use crate::{
-    nav::{Page, Sheet},
-    sample,
-};
+use crate::nav::{Page, Sheet};
 
 impl Phone {
-    /// The six folders of every address as tiles, the own ones of the first as a list.
-    pub(super) fn folders(&self, at: usize, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let all = [
-            ("inbox", strings::FOLDER_INBOX, None),
-            ("compose", strings::DRAFTS, None),
-            ("sent", strings::FOLDER_SENT, None),
-            ("archive", strings::FOLDER_ARCHIVE, Some(sample::ARCHIVE)),
-            ("spam", strings::FOLDER_SPAM, None),
-            ("trash", strings::FOLDER_TRASH, Some(sample::TRASH)),
-        ];
-        let tiles = all
+    /// The six standard folders of an address as tiles, its own ones as a list.
+    pub(super) fn folders(
+        &self,
+        id: AccountId,
+        tint: Rgba,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let account = id.0;
+        let known = self.shelf.folders.get(&id).map_or(&[][..], Vec::as_slice);
+        let tiles = TILES
             .into_iter()
-            .map(|(glyph, label, folder)| {
-                let on_tap = match (glyph, folder) {
-                    ("inbox", _) => Self::go(cx, move |nav| nav.switch_to(Page::Inbox(Some(at)))),
-                    (_, Some(folder)) => {
-                        Self::go(cx, move |nav| nav.open(Page::Folder(folder.to_owned())))
+            .map(|role| {
+                let label = folder_label(Some(role), "");
+                let folder = known.iter().find(|one| one.role == Some(role));
+                let on_tap = match (role, folder.map(|folder| folder.id.0)) {
+                    (FolderRole::Inbox, _) => {
+                        Self::go(cx, move |nav| nav.switch_to(Page::Inbox(Some(account))))
                     }
-                    _ => Self::not_yet(cx),
+                    // Drafts are written from a later version on.
+                    (FolderRole::Drafts, _) | (_, None) => Self::not_yet(cx),
+                    (_, Some(folder)) => Self::go(cx, move |nav| {
+                        nav.open(Page::Folder { account, folder });
+                    }),
                 };
-                let count = if glyph == "inbox" {
-                    self.unread(Some(at))
+                let count = if role == FolderRole::Inbox {
+                    self.unread(Some(id))
                 } else {
                     0
                 };
+                let name = label.to_string();
                 FolderTile {
-                    glyph,
-                    label: label.into(),
+                    glyph: folder_glyph(Some(role)),
+                    label,
                     count: number(count),
                     on_tap,
                     on_menu: Self::go(cx, move |nav| {
-                        nav.sheet = Some(Sheet::About(label.get().to_owned()));
+                        nav.sheet = Some(Sheet::About(name.clone()));
                     }),
                 }
             })
             .collect();
-        let tint = color(at, cx);
         let grid = div()
             .pl(px(4.))
             .py(px(4.))
             .child(folder_tiles(tiles, tint, cx))
             .into_any_element();
         let mut lines = vec![grid];
-        if at == 0 {
-            let own = [sample::BILLS, sample::TRAVEL].into_iter().enumerate();
-            lines.extend(own.map(|(row, name)| Self::folder_line(("own", row), name, tint, cx)));
-        }
+        let own = known
+            .iter()
+            .filter(|folder| folder.role.is_none() && !folder.hidden && folder.selectable);
+        lines.extend(own.map(|folder| {
+            let (name, folder) = (folder_title(folder), folder.id.0);
+            Self::folder_line(name, tint, account, folder, cx)
+        }));
         lines
     }
 
-    pub(super) fn folder_line(
-        id: (&'static str, usize),
-        name: &'static str,
+    fn folder_line(
+        name: SharedString,
         tint: Rgba,
+        account: i64,
+        folder: i64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let open = Self::go(cx, move |nav| nav.open(Page::Folder(name.to_owned())));
+        let open = Self::go(cx, move |nav| nav.open(Page::Folder { account, folder }));
+        let title = name.to_string();
         let menu = Self::go(cx, move |nav| {
-            nav.sheet = Some(Sheet::About(name.to_owned()));
+            nav.sheet = Some(Sheet::About(title.clone()));
         });
-        let line = Self::line(id, "folder", Some(tint), name.into(), 0, open, cx);
+        let id = ("own", part(folder));
+        let line = Self::line(id, "folder", Some(tint), name, 0, open, cx);
         div()
             .relative()
             .child(line)

@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 use jiff::{ToSpan as _, ZonedDateTime, civil::Date};
 
-use super::{Inbox, place::folder_title, search::Search};
+use super::{Inbox, folder_title, search::Search};
 use crate::{
     components::{FilterChip, MenuItem, MenuLine, OpenMenu},
     strings,

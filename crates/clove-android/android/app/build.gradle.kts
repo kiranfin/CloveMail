@@ -53,6 +53,8 @@ android {
 }
 
 dependencies {
+    // Has to be the version of the crate `rustls-platform-verifier-android` in Cargo.lock.
+    implementation("org.rustls:rustls-platform-verifier:0.2.0")
     implementation("androidx.core:core:1.12.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
 }

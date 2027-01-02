@@ -16,6 +16,7 @@ driver = ["gpui-kit/driver"]
 
 [dependencies]
 clove-core.workspace = true
+clove-flow.workspace = true
 clove-store.workspace = true
 clove-sync.workspace = true
 clove-ui.workspace = true

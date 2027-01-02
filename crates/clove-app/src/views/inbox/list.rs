@@ -11,8 +11,8 @@ use gpui_kit::{
 use jiff::ZonedDateTime;
 
 use super::{
-    DraggedMails, EmptyWanted, Inbox, Load, Place, date::date_label, drag::dragged_alone,
-    folder_glyph, folder_label,
+    DraggedMails, EmptyWanted, Inbox, Load, Place, date_label, drag::dragged_alone, folder_glyph,
+    folder_label,
 };
 use crate::{
     components::{

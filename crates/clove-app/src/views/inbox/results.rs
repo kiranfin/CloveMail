@@ -10,8 +10,7 @@ use gpui_kit::{
 };
 
 use super::{
-    Inbox, Load,
-    place::folder_title,
+    Inbox, Load, folder_title,
     reading::FOUND_SHOWN,
     search::{Search, ServerSearch},
 };

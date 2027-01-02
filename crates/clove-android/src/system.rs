@@ -1,10 +1,33 @@
-//! The two things the app asks of Android itself.
+//! What the app asks of Android itself.
 
 use ::jni::{jni_sig, jni_str};
 use gpui_mobile::{
     StatusBarContentStyle, SystemChromeStyle, android::jni,
     set_system_chrome_with_navigation_bar_style,
 };
+
+/// Lets certificates be checked the way Android does it. Without this no server is trusted.
+///
+/// # Errors
+///
+/// Says what Android did not give.
+pub fn trust_as_android_does() -> Result<(), String> {
+    jni::with_env(|env| {
+        let activity = jni::activity(env)?;
+        let started = (|| {
+            let app = env
+                .call_method(
+                    &activity,
+                    jni_str!("getApplicationContext"),
+                    jni_sig!("()Landroid/content/Context;"),
+                    &[],
+                )?
+                .l()?;
+            rustls_platform_verifier::android::init_with_env(env, app)
+        })();
+        started.map_err(|error: ::jni::errors::Error| error.to_string())
+    })
+}
 
 /// How much larger than usual the user wants text.
 pub fn text_scale() -> f32 {

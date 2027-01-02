@@ -5,6 +5,7 @@ members = [
     "crates/clove-store",
     "crates/clove-sync",
     "crates/clove-ui",
+    "crates/clove-flow",
     "crates/clove-app",
     "crates/clove-mobile",
     "crates/clove-android",
@@ -15,6 +16,7 @@ default-members = [
     "crates/clove-store",
     "crates/clove-sync",
     "crates/clove-ui",
+    "crates/clove-flow",
     "crates/clove-app",
 ]
 
@@ -27,6 +29,7 @@ license-file = "LICENSE"
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }
+clove-flow = { path = "crates/clove-flow" }
 clove-mobile = { path = "crates/clove-mobile" }
 clove-store = { path = "crates/clove-store" }
 clove-sync = { path = "crates/clove-sync" }
@@ -62,6 +65,9 @@ oauth2 = { version = "5", default-features = false }
 
 # Passwords: in the Windows Credential Manager, and wiped from memory after use.
 keyring = "4"
+# The same on the phone, where they are encrypted with a key of the Android Keystore.
+keyring-core = "1"
+android-native-keyring-store = "2"
 secrecy = "0.10"
 
 # Two settings of Windows that GPUI does not pass on: animations and high contrast. GPUI

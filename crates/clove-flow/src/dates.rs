@@ -2,11 +2,12 @@
 
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 
-use crate::strings;
+use clove_ui::strings;
 
 /// The time for today, "yesterday", day and month within the year of `now`, and the whole
 /// date before that. Days are those of the time zone of `now`.
-pub(crate) fn date_label(received: i64, now: &ZonedDateTime) -> String {
+#[must_use]
+pub fn date_label(received: i64, now: &ZonedDateTime) -> String {
     let Ok(at) = Timestamp::from_second(received) else {
         return String::new();
     };
@@ -29,7 +30,8 @@ pub(crate) fn date_label(received: i64, now: &ZonedDateTime) -> String {
 }
 
 /// Day and time as the reader shows them: "today" or the date, and the time of day.
-pub(crate) fn long_date(received: i64, now: &ZonedDateTime) -> String {
+#[must_use]
+pub fn long_date(received: i64, now: &ZonedDateTime) -> String {
     let Ok(at) = Timestamp::from_second(received) else {
         return String::new();
     };
@@ -44,7 +46,8 @@ pub(crate) fn long_date(received: i64, now: &ZonedDateTime) -> String {
 }
 
 /// The whole date and time, for words that are read later than today.
-pub(crate) fn full_date(received: i64, zone: &TimeZone) -> String {
+#[must_use]
+pub fn full_date(received: i64, zone: &TimeZone) -> String {
     let Ok(at) = Timestamp::from_second(received) else {
         return String::new();
     };

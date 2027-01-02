@@ -56,7 +56,7 @@ pub(super) fn tappable(id: impl Into<ElementId>, label: SharedString, on_tap: Ta
 
 /// A round button of `size` with a glyph, floating if `float`.
 pub fn round_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     glyph: &str,
     label: impl Into<SharedString>,
     size: f32,
