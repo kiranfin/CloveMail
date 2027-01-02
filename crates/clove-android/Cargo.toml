@@ -21,6 +21,7 @@ clove-ui.workspace = true
 gpui.workspace = true
 gpui-kit.workspace = true
 gpui-mobile.workspace = true
+jni.workspace = true
 log.workspace = true
 
 # As in the workspace, except that `unsafe` can be allowed line by line: Android looks for

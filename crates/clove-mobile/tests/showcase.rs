@@ -1,11 +1,13 @@
-//! The first view at the size of the phone that was designed for.
+//! The showcase at the size of the phone that was designed for.
 
-use gpui_kit::{TestAppContext, px, size};
+use clove_core::{Settings, UiLanguage};
+use clove_ui::showcase::Showcase;
+use gpui_kit::{AppContext as _, TestAppContext, px, size};
 
 fn columns_at(width: f32, cx: &mut TestAppContext) -> [gpui_kit::Bounds<gpui_kit::Pixels>; 2] {
     cx.update(clove_mobile::init);
     let (_, cx) = cx.add_window_view(|window, cx| {
-        let view = clove_mobile::first_view(window, cx);
+        let view = cx.new(|cx| Showcase::new(Settings::default(), UiLanguage::German, window, cx));
         gpui_kit::base::Root::new(view, window, cx)
     });
     cx.simulate_resize(size(px(width), px(780.)));

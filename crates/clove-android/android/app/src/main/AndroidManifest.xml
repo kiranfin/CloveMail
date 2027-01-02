@@ -7,7 +7,7 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Clove Showcase"
+        android:label="Clove Mail"
         android:theme="@style/GpuiTheme">
 
         <activity

@@ -8,14 +8,15 @@ plugins {
 val gpuiMobile = providers.gradleProperty("gpuiMobile").get()
 
 android {
-    namespace = "dev.clovemail.showcase"
+    namespace = "de.kiranfin.clovemail"
     compileSdk = 36
 
     defaultConfig {
-        // Of the test app only. The id of Clove Mail is picked before its first release.
-        applicationId = "dev.clovemail.showcase"
+        // Cannot change after the first install.
+        applicationId = "de.kiranfin.clovemail"
         minSdk = 31
-        targetSdk = 34
+        // From 35 on Android draws the app from edge to edge.
+        targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
         ndk {

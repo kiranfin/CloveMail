@@ -1228,6 +1228,7 @@ dependencies = [
  "gpui",
  "gpui-kit",
  "gpui-mobile",
+ "jni 0.22.5",
  "log",
 ]
 
@@ -1276,7 +1277,10 @@ dependencies = [
  "clove-core",
  "clove-ui",
  "gpui-kit",
+ "serde",
+ "serde_json",
  "sys-locale",
+ "tracing",
 ]
 
 [[package]]

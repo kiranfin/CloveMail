@@ -76,6 +76,8 @@ gpui-kit = "=1.2.0"
 gpui = { version = "=0.3.0", default-features = false }
 gpui-mobile = { git = "https://github.com/kiranfin/gpui-mobile", rev = "247d46235e3f5b09db8ef69c216d5ce3b354ce4e", default-features = false }
 android_logger = "0.15"
+# Asks Android how large text is to be. gpui-mobile builds the same crate.
+jni = "0.22"
 android-activity = { version = "0.6.1", features = ["native-activity"] }
 log = "0.4"
 

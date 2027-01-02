@@ -62,6 +62,33 @@ pub fn avatar(name: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// The circle of `name` in the `size` of a list of the phone, with the sign of the address it
+/// came to. `behind` is the color it is drawn on.
+#[must_use]
+pub fn sized_avatar(
+    name: &str,
+    size: f32,
+    mark: Option<(Rgba, &'static str)>,
+    behind: Rgba,
+    cx: &App,
+) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    let circle = div()
+        .relative()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(size / 2.))
+        .bg(tint(name, c))
+        .text_size(px((size / 2.6).max(11.)))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(SharedString::from(initials(name)))
+        .children(mark.map(|mark| badge(mark, behind)));
+    circle.into_any_element()
+}
+
 /// A dot in `color` with the sign `glyph` at the lower right of the circle, so that the
 /// address is not told by its color alone. `ring` is the color behind the circle, so that the
 /// dot stands apart from it. The ring is a circle of its own below the dot: GPUI smooths a

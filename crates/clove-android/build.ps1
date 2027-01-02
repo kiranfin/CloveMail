@@ -26,4 +26,4 @@ if (-not (& $adb devices | Select-String "`tdevice$")) {
 }
 & $adb install -r app\build\outputs\apk\release\app-release.apk
 if ($LASTEXITCODE -ne 0) { exit 1 }
-& $adb shell am start -n dev.clovemail.showcase/dev.gpui.mobile.GpuiActivity
+& $adb shell am start -n de.kiranfin.clovemail/dev.gpui.mobile.GpuiActivity

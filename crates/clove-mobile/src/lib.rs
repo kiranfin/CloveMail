@@ -1,19 +1,28 @@
 //! The views of Clove Mail on the phone. Nothing here needs Android, so that they build and
 //! are tested on the PC too.
 
-use clove_core::{Appearance, Settings, UiLanguage};
-use clove_ui::{assets, showcase::Showcase, theme};
+mod app;
+pub mod nav;
+mod sample;
+pub mod saved;
+
+use clove_core::{Appearance, UiLanguage};
+use clove_ui::{assets, strings, theme};
 use gpui_kit::{App, AppContext as _, Entity, Window};
 
-/// Prepares the UI toolkit, the bundled fonts and the default theme.
+pub use app::{Device, Phone};
+
+/// Prepares the UI toolkit, the bundled fonts, the language and the default look.
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
     assets::load_fonts(cx);
+    strings::speak(UiLanguage::of_locale(
+        &sys_locale::get_locale().unwrap_or_default(),
+    ));
     theme::apply(Appearance::default(), cx);
 }
 
-/// The first view of the app, for now every component in every state.
-pub fn first_view(window: &mut Window, cx: &mut App) -> Entity<Showcase> {
-    let language = UiLanguage::of_locale(&sys_locale::get_locale().unwrap_or_default());
-    cx.new(|cx| Showcase::new(Settings::default(), language, window, cx))
+/// The view of the app, as `device` describes the phone it runs on.
+pub fn first_view(device: Device, window: &mut Window, cx: &mut App) -> Entity<Phone> {
+    cx.new(|cx| Phone::new(device, window, cx))
 }

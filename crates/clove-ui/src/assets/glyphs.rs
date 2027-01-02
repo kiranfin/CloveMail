@@ -7,6 +7,11 @@ use clove_core::IconStyle;
 
 /// Name, path of the area (may be empty) and path of the lines (may be empty).
 pub const GLYPHS: &[(&str, &str, &str)] = &[
+    (
+        "settings",
+        "M12.5 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.5 11.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3.5 6.5h7M14.5 6.5h2M3.5 13.5h2M9.5 13.5h7",
+        "",
+    ),
     ("start", "M3.5 9L10 3.5 16.5 9v7.5h-13z", "M8 16.5V12h4v4.5"),
     ("inbox", "M5 4.5h10l2 7v5H3v-5z", "M3 11.5h4l1 2h4l1-2h4"),
     (

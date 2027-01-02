@@ -12,9 +12,17 @@ workspace = true
 
 [dependencies]
 clove-core.workspace = true
-clove-ui = { workspace = true, features = ["showcase"] }
+clove-ui.workspace = true
 gpui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 sys-locale.workspace = true
+tracing.workspace = true
+
+[features]
+# Lets a script click through the app and take screenshots (debug builds only).
+driver = ["gpui-kit/driver"]
 
 [dev-dependencies]
+clove-ui = { workspace = true, features = ["showcase"] }
 gpui-kit = { workspace = true, features = ["test-support"] }
