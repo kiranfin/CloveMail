@@ -1,5 +1,5 @@
 [graph]
-targets = [{ triple = "x86_64-pc-windows-msvc" }]
+targets = [{ triple = "x86_64-pc-windows-msvc" }, { triple = "aarch64-linux-android" }]
 all-features = true
 
 [advisories]
@@ -33,3 +33,5 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# The fork that brings GPUI to the phone, pinned to one commit in Cargo.toml.
+allow-git = ["https://github.com/kiranfin/gpui-mobile"]

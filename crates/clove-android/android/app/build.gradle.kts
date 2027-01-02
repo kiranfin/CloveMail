@@ -1,0 +1,57 @@
+// Packs the Rust library, which `build.ps1` puts into `src/main/jniLibs`, into an APK.
+
+plugins {
+    id("com.android.application")
+}
+
+// Where Cargo checked out gpui-mobile, whose Java classes the app is built with.
+val gpuiMobile = providers.gradleProperty("gpuiMobile").get()
+
+android {
+    namespace = "dev.clovemail.showcase"
+    compileSdk = 36
+
+    defaultConfig {
+        // Of the test app only. The id of Clove Mail is picked before its first release.
+        applicationId = "dev.clovemail.showcase"
+        minSdk = 31
+        targetSdk = 34
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    buildTypes {
+        release {
+            // Signed with the key of the Android SDK until releases get their own.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        // The fork builds its own library beside ours, which already holds all of it.
+        jniLibs {
+            excludes += "**/libgpui_mobile.so"
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs("src/main/jniLibs")
+            java.srcDir("$gpuiMobile/src/android/java")
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core:1.12.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
+}

@@ -8,39 +8,39 @@ use crate::{AccentColor, ColorScheme, READABLE};
 const SCHEMES: [(ColorScheme, &str); 9] = [
     (
         ColorScheme::Graphit,
-        include_str!("../../clove-app/themes/graphit.json"),
+        include_str!("../../clove-ui/themes/graphit.json"),
     ),
     (
         ColorScheme::Aubergine,
-        include_str!("../../clove-app/themes/aubergine.json"),
+        include_str!("../../clove-ui/themes/aubergine.json"),
     ),
     (
         ColorScheme::Hell,
-        include_str!("../../clove-app/themes/hell.json"),
+        include_str!("../../clove-ui/themes/hell.json"),
     ),
     (
         ColorScheme::Mitternacht,
-        include_str!("../../clove-app/themes/mitternacht.json"),
+        include_str!("../../clove-ui/themes/mitternacht.json"),
     ),
     (
         ColorScheme::Wald,
-        include_str!("../../clove-app/themes/wald.json"),
+        include_str!("../../clove-ui/themes/wald.json"),
     ),
     (
         ColorScheme::Espresso,
-        include_str!("../../clove-app/themes/espresso.json"),
+        include_str!("../../clove-ui/themes/espresso.json"),
     ),
     (
         ColorScheme::Schwarz,
-        include_str!("../../clove-app/themes/schwarz.json"),
+        include_str!("../../clove-ui/themes/schwarz.json"),
     ),
     (
         ColorScheme::Sand,
-        include_str!("../../clove-app/themes/sand.json"),
+        include_str!("../../clove-ui/themes/sand.json"),
     ),
     (
         ColorScheme::Nebel,
-        include_str!("../../clove-app/themes/nebel.json"),
+        include_str!("../../clove-ui/themes/nebel.json"),
     ),
 ];
 const ADDRESSES: [&str; 7] = [

@@ -18,6 +18,7 @@ driver = ["gpui-kit/driver"]
 clove-core.workspace = true
 clove-store.workspace = true
 clove-sync.workspace = true
+clove-ui.workspace = true
 gpui-kit.workspace = true
 jiff.workspace = true
 serde.workspace = true
@@ -32,6 +33,7 @@ windows.workspace = true
 embed-resource.workspace = true
 
 [dev-dependencies]
+clove-ui = { workspace = true, features = ["showcase"] }
 mail-parser.workspace = true
 secrecy.workspace = true
 tokio = { workspace = true, features = ["sync"] }

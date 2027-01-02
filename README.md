@@ -1,4 +1,4 @@
-<img src="crates/clove-app/assets/app-icon/clove-mail.svg" width="96" alt="Clove Mail icon">
+<img src="crates/clove-ui/assets/app-icon/clove-mail.svg" width="96" alt="Clove Mail icon">
 
 # Clove Mail
 

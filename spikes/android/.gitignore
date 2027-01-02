@@ -1,6 +1,0 @@
-/target/
-/upstream/
-/project/.gradle/
-/project/build/
-/project/app/build/
-/project/app/src/main/jniLibs/

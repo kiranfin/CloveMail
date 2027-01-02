@@ -53,7 +53,7 @@ foreach ($crate in $crates) {
     foreach ($file in $files) { Add-Text (Read-Text $file.FullName) $owner }
 }
 foreach ($font in 'Figtree', 'Geist') {
-    Add-Text (Read-Text "$root\crates\clove-app\assets\fonts\OFL-$font.txt") "Font $font"
+    Add-Text (Read-Text "$root\crates\clove-ui\assets\fonts\OFL-$font.txt") "Font $font"
 }
 
 $out = New-Object Text.StringBuilder

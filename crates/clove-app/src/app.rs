@@ -14,8 +14,7 @@ use tracing_subscriber::{
 };
 
 use crate::{
-    assets,
-    comfort::Comfort,
+    assets, comfort,
     data::{SETTINGS, data_folder, database_file, password_service},
     instance::{self, Start},
     services::{Live, Services, UpdateServices},
@@ -181,7 +180,7 @@ fn open_main_window(store: Store, updates: UpdateServices, cx: &mut App) {
             tracing::warn!(%error, "the database was not made anew");
         }
         let services = Services {
-            ask_windows: Arc::new(Comfort::of_windows),
+            ask_windows: Arc::new(comfort::of_windows),
             servers: Arc::new(Live::new(password_service(), database.clone())),
             database,
             updates,

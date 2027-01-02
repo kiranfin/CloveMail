@@ -1,0 +1,20 @@
+[package]
+name = "clove-mobile"
+description = "The views of Clove Mail on the phone."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clove-core.workspace = true
+clove-ui = { workspace = true, features = ["showcase"] }
+gpui-kit.workspace = true
+sys-locale.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }

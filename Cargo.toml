@@ -1,6 +1,22 @@
 [workspace]
 resolver = "3"
-members = ["crates/clove-core", "crates/clove-store", "crates/clove-sync", "crates/clove-app"]
+members = [
+    "crates/clove-core",
+    "crates/clove-store",
+    "crates/clove-sync",
+    "crates/clove-ui",
+    "crates/clove-app",
+    "crates/clove-mobile",
+    "crates/clove-android",
+]
+# The phone stays out of a plain `cargo build`, so that the PC app is built as before.
+default-members = [
+    "crates/clove-core",
+    "crates/clove-store",
+    "crates/clove-sync",
+    "crates/clove-ui",
+    "crates/clove-app",
+]
 
 [workspace.package]
 version = "1.0.0"
@@ -11,8 +27,10 @@ license-file = "LICENSE"
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }
+clove-mobile = { path = "crates/clove-mobile" }
 clove-store = { path = "crates/clove-store" }
 clove-sync = { path = "crates/clove-sync" }
+clove-ui = { path = "crates/clove-ui" }
 
 # The local mail database. SQLite is built into the program, with its full text search.
 rusqlite = { version = "0.44", features = ["bundled"] }
@@ -52,6 +70,14 @@ windows = { version = "0.62", features = ["UI_ViewManagement"] }
 
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.2.0"
+
+# Android only. The GPUI that GPUI Kit builds on, and the fork that brings it to the phone:
+# https://github.com/itsbalamurali/gpui-mobile, used under Apache-2.0.
+gpui = { version = "=0.3.0", default-features = false }
+gpui-mobile = { git = "https://github.com/kiranfin/gpui-mobile", rev = "247d46235e3f5b09db8ef69c216d5ce3b354ce4e", default-features = false }
+android_logger = "0.15"
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+log = "0.4"
 
 # Local data
 serde = { version = "1", features = ["derive"] }

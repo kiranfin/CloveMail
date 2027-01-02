@@ -5,7 +5,7 @@ The source of every crate, unchanged, is on https://crates.io.
 A crate without a license file of its own is used under the license named beside it, whose
 text appears below with other crates.
 
-== Crates (437) ==
+== Crates (431) ==
 
 accesskit 0.24.1 (MIT OR Apache-2.0) by The AccessKit contributors
 accesskit_consumer 0.38.0 (MIT OR Apache-2.0) by The AccessKit contributors
@@ -416,14 +416,8 @@ windows-registry 0.6.1 (MIT OR Apache-2.0)
 windows-result 0.4.1 (MIT OR Apache-2.0)
 windows-strings 0.5.1 (MIT OR Apache-2.0)
 windows-sys 0.101.0 (MIT OR Apache-2.0)
-windows-sys 0.48.0 (MIT OR Apache-2.0) by Microsoft
-windows-sys 0.52.0 (MIT OR Apache-2.0) by Microsoft
 windows-sys 0.61.2 (MIT OR Apache-2.0)
-windows-targets 0.48.5 (MIT OR Apache-2.0) by Microsoft
-windows-targets 0.52.6 (MIT OR Apache-2.0) by Microsoft
 windows-threading 0.2.1 (MIT OR Apache-2.0)
-windows_x86_64_msvc 0.48.5 (MIT OR Apache-2.0) by Microsoft
-windows_x86_64_msvc 0.52.6 (MIT OR Apache-2.0) by Microsoft
 winnow 0.7.15 (MIT)
 winnow 1.0.5 (MIT)
 writeable 0.6.4 (Unicode-3.0) by The ICU4X Project Developers
@@ -14523,7 +14517,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.48.0, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.48.5, windows-targets 0.52.6, windows-threading 0.2.1, windows_x86_64_msvc 0.48.5, windows_x86_64_msvc 0.52.6
+windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.61.2, windows-threading 0.2.1
 ================================================================================
 
 Apache License
@@ -14729,7 +14723,7 @@ Apache License
    limitations under the License.
 
 ================================================================================
-windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.48.0, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.48.5, windows-targets 0.52.6, windows-threading 0.2.1, windows_x86_64_msvc 0.48.5, windows_x86_64_msvc 0.52.6
+windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.61.2, windows-threading 0.2.1
 ================================================================================
 
 MIT License

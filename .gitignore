@@ -16,3 +16,9 @@ AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 /.claude/
+
+# What the Android build writes
+/crates/clove-android/android/.gradle/
+/crates/clove-android/android/app/build/
+/crates/clove-android/android/app/src/main/jniLibs/
+/crates/clove-android/android/build/
