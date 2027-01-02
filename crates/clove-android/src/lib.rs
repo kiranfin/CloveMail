@@ -1,9 +1,10 @@
 //! The entry point Android calls. Everything the app shows lives in `clove-mobile`.
 #![cfg(target_os = "android")]
 
+mod desk;
 mod system;
 
-use std::sync::Arc;
+use std::{rc::Rc, sync::Arc};
 
 use android_activity::AndroidApp;
 use clove_flow::servers::Live;
@@ -55,6 +56,7 @@ fn android_main(app: AndroidApp) {
     let device = Device {
         store: Store::in_folder(&folder),
         servers: Arc::new(Live::new("CloveMail", database.clone())),
+        desk: Rc::new(desk::Apps),
         database,
         text_scale: system::text_scale(),
         on_look: system::icons_for,

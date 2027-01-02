@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 
 use super::{Phone, frame::Room, mails::number};
-use crate::nav::Page;
+use crate::nav::{Page, Sheet};
 
 impl Phone {
     /// The bar of the current page, if it has one.
@@ -21,6 +21,7 @@ impl Phone {
         let bar = match self.nav.page() {
             Page::Search | Page::Setup(_) => return None,
             _ if !self.nav.picked.is_empty() => Self::picking_bar(cx),
+            Page::Reader(_) if self.nav.finding => self.reader_find_bar(cx),
             Page::Reader(_) => Self::reader_bar(cx),
             _ => self.main_dock(cx),
         };
@@ -64,10 +65,18 @@ impl Phone {
             ("act-remind", "later", strings::PHONE_REMIND),
             ("act-more", "more", strings::PHONE_MORE),
         ];
-        let acts = pill(cx)
-            .h(px(DOCK_HEIGHT))
-            .px(px(4.))
-            .children(later.map(|(id, glyph, label)| button(id, glyph, label, Self::not_yet(cx))));
+        let acts =
+            pill(cx)
+                .h(px(DOCK_HEIGHT))
+                .px(px(4.))
+                .children(later.map(|(id, glyph, label)| {
+                    let run = if id == "act-more" {
+                        Self::go(cx, |nav| nav.sheet = Some(Sheet::More))
+                    } else {
+                        Self::not_yet(cx)
+                    };
+                    button(id, glyph, label, run)
+                }));
         let answer = wide_button(
             "act-answer",
             Some("reply"),

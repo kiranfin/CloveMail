@@ -5,7 +5,8 @@ use clove_core::mail_html::{
 };
 use gpui_kit::{
     AnyElement, Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Styled as _, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::Painter;
@@ -42,6 +43,18 @@ fn sized(element: Div, column: Column, (room, share): (f32, Option<f32>)) -> Div
     element.when_some(column.max, |this, max| this.max_w(px(max.max(min))))
 }
 
+/// A box of its own in which a wide table moves, so that the mail never does.
+fn sideways(table: usize, wide: Div) -> AnyElement {
+    let mut moved = div()
+        .id(("mail-wide", table))
+        .test_support()
+        .w_full()
+        .overflow_x_scroll()
+        .child(wide.flex_shrink_0());
+    moved.style().restrict_scroll_to_axis = Some(true);
+    moved.into_any_element()
+}
+
 impl Painter {
     pub(super) fn table(&mut self, table: &Table) -> AnyElement {
         let frame = table.frame;
@@ -51,12 +64,20 @@ impl Painter {
         let room = self.limit(&frame).unwrap_or(outer).min(outer);
         let room = (room - edges).max(0.);
         let (wanted, number) = self.ruler.wanted(table, room);
-        let found = columns(&wanted, number, room, spacing, frame.width.is_some());
+        let mut room = room;
+        let mut found = columns(&wanted, number, room, spacing, frame.width.is_some());
+        let stack = lays_out(table);
+        // A finger moves a table of data sideways instead of squeezing its words.
+        let narrowest = columns_total(&found, spacing).0;
+        let scrolls = self.touch.is_some() && !stack && narrowest > room;
+        if scrolls {
+            room = narrowest;
+            found = columns(&wanted, number, room, spacing, frame.width.is_some());
+        }
         let widest = columns_total(&found, spacing).1 + edges;
         let at = self.tables;
         self.tables += 1;
         self.across = room;
-        let stack = lays_out(table);
         let drawn = self.dressed(&frame, |painter| {
             let rows = table.rows.iter().enumerate();
             let rows: Vec<Div> = rows
@@ -65,6 +86,9 @@ impl Painter {
             div().flex().flex_col().gap(px(spacing)).children(rows)
         });
         self.across = outer;
+        if scrolls {
+            return sideways(at, drawn.w(px(room + edges)));
+        }
         self.placed(drawn, &frame, Some(widest)).into_any_element()
     }
 

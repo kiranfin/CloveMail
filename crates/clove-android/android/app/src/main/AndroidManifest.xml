@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Clove Mail"
+        android:label="@string/app_name"
         android:theme="@style/GpuiTheme">
 
         <activity
@@ -29,6 +29,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Asks where a file of a mail is to be saved. -->
+        <activity
+            android:name=".Handover"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Lets the app a file is opened with read that one file, and no other. -->
+        <provider
+            android:name="dev.gpui.mobile.GpuiOpener"
+            android:authorities="${applicationId}.gpui.opener"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
     </application>
 

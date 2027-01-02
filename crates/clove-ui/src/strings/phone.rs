@@ -123,3 +123,30 @@ pub const PHONE_GONE: Text = Text::new(
 );
 /// Tries to fetch the text of a mail once more.
 pub const PHONE_RETRY: Text = Text::new("Noch einmal", "Try again");
+/// Above the target of a tapped link.
+pub const PHONE_OPEN_LINK: Text = Text::new("Link öffnen?", "Open link?");
+/// Follows the link.
+pub const PHONE_IN_BROWSER: Text = Text::new("Im Browser öffnen", "Open in browser");
+/// Why a link is warned about.
+pub const PHONE_LINK_PRETENDS: Text = Text::new(
+    "Der Link ist so geschrieben, dass er nach etwas anderem aussieht.",
+    "The link is written to look like something else.",
+);
+/// The safe answer to a warning.
+pub const PHONE_DONT_OPEN: Text = Text::new("Nicht öffnen", "Do not open");
+/// Follows a link despite the warning.
+pub const PHONE_OPEN_ANYWAY: Text = Text::new("Trotzdem öffnen", "Open anyway");
+/// The sheet of a paragraph a finger rests on.
+pub const PHONE_PARAGRAPH: Text = Text::new("Absatz", "Paragraph");
+/// Hands text to another app.
+pub const PHONE_SHARE: Text = Text::new("Teilen", "Share");
+/// After copying.
+pub const PHONE_COPIED: Text = Text::new("Kopiert.", "Copied.");
+/// Copies the whole text of a mail.
+pub const PHONE_COPY_MAIL: Text = Text::new("Text kopieren", "Copy text");
+/// Hands the whole text of a mail to another app.
+pub const PHONE_SHARE_MAIL: Text = Text::new("Text teilen", "Share text");
+/// The sheet of a file that is not opened.
+pub const PHONE_FILE: Text = Text::new("Datei", "File");
+/// Saves a file.
+pub const PHONE_SAVE: Text = Text::new("Speichern", "Save");

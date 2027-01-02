@@ -5,7 +5,7 @@ use std::path::Path;
 
 use clove_core::mail::{
     AccountId, AccountSettings, AddressColor, AddressSymbol, Attachment, Body, EmailAddress,
-    Envelope, Flags, FolderId, FolderRole, Mailbox, Server, SignIn, Tls,
+    Envelope, Flags, FolderId, FolderRole, Mailbox, MessageKey, Server, SignIn, Tls,
 };
 use clove_store::{ListedFolder, MailStore, NewMessage};
 
@@ -171,6 +171,42 @@ fn named(store: &MailStore, account: AccountId, name: &str) -> FolderId {
     found.expect("the folder").id
 }
 
+/// An order with a wide table, an honest link, one that pretends, a picture from the web and
+/// two files, one of them of a kind that is not opened.
+const ORDER: &str = r#"<p>Guten Tag,</p><p>Ihre Bestellung liegt bereit:</p>
+<table border="1" style="border:1px solid #ccc"><tr><th>Artikel</th><th>Nummer</th><th>Menge</th><th>Einzelpreis</th><th>Summe</th></tr>
+<tr><td>Ein Jahr im Garten</td><td>KE-10442-2027-0001</td><td>1</td><td>24,00&nbsp;EUR</td><td>24,00&nbsp;EUR</td></tr>
+<tr><td>Notizbuch A5, liniert</td><td>KE-20817-2027-0002</td><td>3</td><td>6,50&nbsp;EUR</td><td>19,50&nbsp;EUR</td></tr></table>
+<p><a href="https://buchhandlung-keller.example/bestellung/20417">Zur Bestellung</a></p>
+<p><a href="https://kontoportal.example@sicher-anmelden.example/login">Zum Kontoportal</a></p>
+<p><img src="https://bilder.example/titel.png" alt="Titelbild" width="600" height="200"></p>
+<p>Viele Grüße<br>Buchhandlung Keller</p>"#;
+
+/// The number of the mail with the order.
+const ORDERED: i64 = 7;
+
+fn order(store: &mut MailStore) {
+    let file = |name: &str, part| Attachment {
+        name: name.to_owned(),
+        media_type: "application/octet-stream".to_owned(),
+        size: 12_000,
+        part,
+    };
+    let body = Body {
+        html: Some(ORDER.to_owned()),
+        ..Body::default()
+    };
+    let files = [file("Beleg.pdf", 2), file("ansicht.html", 3)];
+    store
+        .save_body(
+            MessageKey(ORDERED),
+            &body,
+            &files,
+            "Ihre Bestellung liegt bereit",
+        )
+        .expect("saved");
+}
+
 /// Fills the database in `file`, with mails that are as old as they say from `now` on, in
 /// seconds since 1970.
 pub fn seed(file: &Path, now: i64) {
@@ -190,4 +226,5 @@ pub fn seed(file: &Path, now: i64) {
         let bills = named(&store, accounts[mail.0], "Rechnungen");
         save(&mut store, bills, uid, mail, now);
     }
+    order(&mut store);
 }

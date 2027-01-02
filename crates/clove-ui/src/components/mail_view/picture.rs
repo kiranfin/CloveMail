@@ -14,7 +14,10 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::{Painter, link_hint, rgba};
+use super::{
+    Painter, link_hint, rgba,
+    touch::{Enlarge, fitted},
+};
 use crate::{components::icon::hint, strings};
 
 /// The largest file that is decoded, in bytes.
@@ -130,14 +133,19 @@ impl Painter {
                 .as_ref()
                 .is_some_and(|image| may_be_see_through(&image.bytes));
         let quiet = !drawn && small_box(picture).is_some();
+        // Two taps enlarge a picture that a finger reads.
+        let enlarge = self.touch.as_ref().zip(image.as_ref());
+        let enlarge = enlarge.map(|(touch, image)| (touch.enlarge.clone(), image.clone()));
         let shown = match image {
             Some(image) => {
+                let room = self.touch.as_ref().map_or(f32::MAX, |_| self.across);
+                let (wide, high) = fitted(picture.width, picture.height, room);
                 let mut shown = img(image).max_w_full();
-                if let Some(wide) = picture.width {
-                    shown = shown.w(px(f32::from(wide)));
+                if let Some(wide) = wide {
+                    shown = shown.w(px(wide));
                 }
-                if let Some(high) = picture.height {
-                    shown = shown.h(px(f32::from(high)));
+                if let Some(high) = high {
+                    shown = shown.h(px(high));
                 }
                 shown.into_any_element()
             }
@@ -153,19 +161,20 @@ impl Painter {
             false => shown,
         };
         let told = told_of(picture, drawn);
-        let Some(link) = picture.link.clone().filter(|_| !self.inert) else {
-            let frame = div().flex().justify_center().child(shown);
-            // A picture without words says nothing, so it is left out.
-            return match told {
-                Some(words) => frame
-                    .id(("mail-picture", self.id()))
-                    .role(Role::Image)
-                    .aria_label(words.clone())
-                    .when(quiet, |this| this.tooltip(hint(words)))
-                    .into_any_element(),
-                None => frame.into_any_element(),
-            };
-        };
+        match picture.link.clone().filter(|_| !self.inert) {
+            Some(link) => self.linked(shown, link, told),
+            None => self.unlinked(shown, told, quiet, enlarge),
+        }
+    }
+
+    /// A picture that leads somewhere.
+    fn linked(
+        &mut self,
+        shown: AnyElement,
+        link: String,
+        told: Option<SharedString>,
+    ) -> AnyElement {
+        let follow = self.follow.clone();
         div()
             .id(("mail-picture", self.id()))
             .role(Role::Link)
@@ -175,9 +184,42 @@ impl Painter {
             .justify_center()
             .cursor_pointer()
             .tooltip(hint(link_hint(&link)))
-            .on_click(move |_, _, cx| cx.open_url(&link))
+            .on_click(move |_, window, cx| follow(&link, window, cx))
             .child(shown)
             .into_any_element()
+    }
+
+    /// A picture that only shows itself, which `enlarge` does larger on two taps.
+    fn unlinked(
+        &mut self,
+        shown: AnyElement,
+        told: Option<SharedString>,
+        quiet: bool,
+        enlarge: Option<(Enlarge, Arc<Image>)>,
+    ) -> AnyElement {
+        let frame = div().flex().justify_center().child(shown);
+        if let Some((enlarge, image)) = enlarge {
+            return frame
+                .id(("mail-picture", self.id()))
+                .role(Role::Image)
+                .aria_label(told.unwrap_or_else(|| strings::PICTURE.get().into()))
+                .on_click(move |event, window, cx| {
+                    if event.click_count() == 2 {
+                        enlarge(image.clone(), window, cx);
+                    }
+                })
+                .into_any_element();
+        }
+        // A picture without words says nothing, so it is left out.
+        match told {
+            Some(words) => frame
+                .id(("mail-picture", self.id()))
+                .role(Role::Image)
+                .aria_label(words.clone())
+                .when(quiet, |this| this.tooltip(hint(words)))
+                .into_any_element(),
+            None => frame.into_any_element(),
+        }
     }
 
     /// The words of a picture that is not there, in a box of about its size.

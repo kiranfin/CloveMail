@@ -3,11 +3,13 @@
 //! colors are turned. One of plain text brings none and takes those of the app.
 
 mod boxes;
+mod find;
 mod measure;
 mod picture;
 mod selectable;
 mod table;
 mod text;
+mod touch;
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
@@ -22,8 +24,10 @@ use gpui_kit::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 
+pub use find::{matches_in, reveal_in};
 pub use picture::picture_of;
 pub use text::{InMail, Reveal, Spot};
+pub use touch::{Follow, Touch};
 
 use boxes::Ground;
 use measure::{Measured, Ruler};
@@ -35,6 +39,11 @@ use crate::{
 
 /// The room a mail is taken to have where nothing of it says a width, in pixels.
 const USUAL_ROOM: f32 = 700.;
+
+/// How much room a line of text takes, in sizes of its letters. A phone is held closer to
+/// the eyes and gets a little more.
+const LEADING: f32 = 1.45;
+const TOUCH_LEADING: f32 = 1.53;
 
 /// The pictures of a mail that can be shown: those it brought along by their `Content-ID`,
 /// those fetched from the web by their address.
@@ -49,6 +58,7 @@ pub struct MailView {
     inert: bool,
     light: bool,
     found: InMail,
+    touch: Option<Rc<Touch>>,
 }
 
 impl MailView {
@@ -62,6 +72,7 @@ impl MailView {
             inert: false,
             light: false,
             found: InMail::default(),
+            touch: None,
         }
     }
 
@@ -69,6 +80,13 @@ impl MailView {
     #[must_use]
     pub fn found(mut self, found: InMail) -> Self {
         self.found = found;
+        self
+    }
+
+    /// Draws the mail for a finger, as `touch` says.
+    #[must_use]
+    pub fn touch(mut self, touch: Touch) -> Self {
+        self.touch = Some(Rc::new(touch));
         self
     }
 
@@ -105,9 +123,11 @@ impl RenderOnce for MailView {
             Palette::load(ColorScheme::Hell, accent)
         };
         let family = theme.appearance.typeface.interface_family();
-        let zoom = text_size::factor(cx);
+        let touch = self.touch;
+        let zoom = text_size::factor(cx) * touch.as_ref().map_or(1., |touch| touch.larger);
         let ruler = ruler(&self.mail, family.into(), zoom, window, cx);
         let theme = theme::current(cx);
+        let (across, follow, leading) = layout(touch.as_deref(), self.plain);
         let mut painter = Painter {
             shade: dark.then(|| Shade::new(opaque(paper.panel))),
             ground: Ground {
@@ -116,7 +136,10 @@ impl RenderOnce for MailView {
                 turned: dark,
             },
             ruler,
-            across: USUAL_ROOM,
+            across,
+            follow,
+            leading,
+            touch,
             tables: 0,
             paper,
             attached: self.attached,
@@ -143,9 +166,27 @@ impl RenderOnce for MailView {
             })
             .text_color(painter.paper.text)
             .text_size(px(14. * painter.zoom))
-            .line_height(relative(1.45))
+            .line_height(relative(painter.leading))
             .child(painter.column(&self.mail.blocks))
             .children(cut)
+    }
+}
+
+/// The room a mail has, what its links do and how high its lines are.
+fn layout(touch: Option<&Touch>, plain: bool) -> (f32, Follow, f32) {
+    // The paper of a mail with colors of its own has room around it.
+    let edges = if plain { 0. } else { 32. };
+    match touch {
+        Some(touch) => (
+            (touch.width - edges).max(0.),
+            Rc::clone(&touch.follow),
+            TOUCH_LEADING,
+        ),
+        None => (
+            USUAL_ROOM,
+            Rc::new(|link, _, cx| cx.open_url(link)),
+            LEADING,
+        ),
     }
 }
 
@@ -181,6 +222,12 @@ struct Painter {
     ruler: Ruler,
     /// The room from left to right, as far as the mail says.
     across: f32,
+    /// What a tap on a link does.
+    follow: Follow,
+    /// The height of a line, in sizes of its letters.
+    leading: f32,
+    /// Set where a finger reads the mail.
+    touch: Option<Rc<Touch>>,
     /// How many tables were drawn, to name their cells.
     tables: usize,
     attached: Rc<Attached>,

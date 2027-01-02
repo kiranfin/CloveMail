@@ -15,7 +15,7 @@ use gpui_kit::{
     Styled as _, div, px,
 };
 
-use super::{Reader, original::opened_folder, reason};
+use super::{Reader, opened_files::opened_folder, reason};
 use crate::{
     components::{AttachmentChip, IconButton, banner},
     data::downloads_folder,

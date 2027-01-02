@@ -111,7 +111,9 @@ pub use loading_row::LoadingRow;
 pub use logo::logo;
 pub use look_row::look_row;
 pub use mail_row::{MAIL_ROW, MailLines, MailRow};
-pub use mail_view::{Attached, InMail, MailView, Reveal, Spot, picture_of};
+pub use mail_view::{
+    Attached, Follow, InMail, MailView, Reveal, Spot, Touch, matches_in, picture_of, reveal_in,
+};
 pub use marked::Finding;
 pub use marked::marked_each;
 pub use menu::{MenuItem, MenuLine, OpenMenu};

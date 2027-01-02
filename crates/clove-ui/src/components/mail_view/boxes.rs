@@ -159,6 +159,7 @@ impl Painter {
             return aligned(div(), button.align).child(label).into_any_element();
         }
         let accent = self.paper.accent;
+        let follow = self.follow.clone();
         // One that was turned, or is as dark as what is behind it, would melt into it.
         let lost = self.shade.is_some() && fill.contrast(self.ground.fill) < APART;
         let edge = if fill == button.fill && !lost {
@@ -177,7 +178,7 @@ impl Painter {
             .bg(rgba(fill))
             .text_color(rgba(words))
             .tooltip(hint(link_hint(&link)))
-            .on_click(move |_, _, cx| cx.open_url(&link))
+            .on_click(move |_, window, cx| follow(&link, window, cx))
             .child(label);
         aligned(div().flex().flex_col(), button.align)
             .when(button.align == Align::Left, gpui_kit::Styled::items_start)

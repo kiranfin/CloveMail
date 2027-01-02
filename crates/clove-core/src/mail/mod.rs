@@ -44,7 +44,7 @@ pub use folder_shown::{every_row, shown_folders};
 pub use folder_tree::{FolderRow, TreeFolder, folder_rows};
 pub(crate) use folders::usual_folder_names;
 pub use folders::{ServerFolder, SpecialUse, folder_for, folder_roles, new_folder_name};
-pub use link_target::LinkTarget;
+pub use link_target::{LinkTarget, host_of};
 pub use message::{
     Action, Attachment, Body, Envelope, Flags, FolderId, FolderRole, InlinePicture, Message,
     MessageKey, ReplyHeaders, inbox_order,

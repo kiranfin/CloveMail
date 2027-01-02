@@ -1,145 +1,52 @@
-//! One mail: its subject, who wrote it, what matters in it and its text.
+//! One mail below its head: what matters in it, its files and what it says.
 
-use clove_core::{shown_line, shown_text};
-use clove_flow::dates::long_date;
+use std::{rc::Rc, sync::Arc};
+
+use clove_core::{mail::Attachment, mail::file_size, shown_line};
 use clove_ui::{
     components::{
-        icon,
+        Follow, MailView, Touch, icon,
         phone::{round_button, sp, wide_button},
-        sized_avatar,
     },
     strings, theme,
 };
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, App, Context, FontWeight, Image, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, base::Button,
+    base::TestSupportExt as _, div, px,
 };
-use jiff::ZonedDateTime;
 
 use super::{
     Phone,
     frame::Room,
     mails::part,
-    opened::{Letter, State},
+    opened::{Asked, Shown, State, Web},
 };
-use crate::nav::Page;
+use crate::nav::Sheet;
+
+/// The text of a mail on the phone, in sizes of the 14 that the PC draws it in.
+const LARGER: f32 = 17. / 14.;
+/// The room left and right of the page.
+const SIDES: f32 = 20.;
 
 impl Phone {
-    fn reader_top(key: i64, cx: &mut Context<Self>) -> AnyElement {
-        let back = Self::tap(cx, |this, window, cx| {
-            this.back(window, cx);
-        });
-        let step = |cx: &mut Context<Self>, by: isize| {
-            Self::tap(cx, move |this, window, cx| {
-                this.neighbor(key, by, window, cx);
+    fn glance(shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
+        let c = theme::current(cx).colors.clone();
+        let sentences = shown.letter.glance.iter().enumerate();
+        let sentences: Vec<_> = sentences
+            .map(|(at, sentence)| {
+                let words = format!("„{}“", shown_line(&sentence.text));
+                let jump = Self::tap(cx, move |this, _, cx| this.jump_to(at, cx));
+                Button::new(("sentence", at))
+                    .focusable(false)
+                    .accessibility_label(words.clone())
+                    .on_click(move |_, window, cx| jump(window, cx))
+                    .w_full()
+                    .justify_start()
+                    .text_size(sp(16.))
+                    .child(div().w_full().child(words))
             })
-        };
-        let pill = clove_ui::components::phone::pill(cx)
-            .child(round_button(
-                "previous",
-                "up",
-                strings::PHONE_PREVIOUS,
-                44.,
-                false,
-                step(cx, -1),
-                cx,
-            ))
-            .child(round_button(
-                "next",
-                "down",
-                strings::PHONE_NEXT,
-                44.,
-                false,
-                step(cx, 1),
-                cx,
-            ));
-        div()
-            .h(px(48.))
-            .px(px(14.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(round_button(
-                "back",
-                "left",
-                strings::BACK,
-                44.,
-                true,
-                back,
-                cx,
-            ))
-            .child(pill)
-            .into_any_element()
-    }
-
-    /// Shows the mail `by` places further down the list it was opened from.
-    fn neighbor(
-        &mut self,
-        key: i64,
-        by: isize,
-        window: &mut gpui_kit::Window,
-        cx: &mut Context<Self>,
-    ) {
-        let mails = self.listed();
-        let next = mails
-            .iter()
-            .position(|mail| mail.key.0 == key)
-            .and_then(|at| at.checked_add_signed(by))
-            .and_then(|at| mails.get(at))
-            .map(|mail| mail.key.0);
-        if let Some(next) = next {
-            let before = self.nav.page().clone();
-            self.nav.back(false);
-            self.nav.open(Page::Reader(next));
-            self.arrive(&before, window, cx);
-        }
-    }
-
-    fn sender(&self, letter: &Letter, cx: &mut Context<Self>) -> AnyElement {
-        let c = theme::current(cx).colors.clone();
-        let mark = self.mark(letter.account, cx);
-        let name = shown_line(letter.from.shown_as()).into_owned();
-        let own = self.account(letter.account);
-        let own = own.map_or("", |a| a.settings.address.as_str());
-        let when = long_date(letter.received, &ZonedDateTime::now());
-        let to = format!("{} {own}, {when}", strings::PHONE_TO.get());
-        div()
-            .mt(px(14.))
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .child(sized_avatar(&name, 44., mark, c.panel, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(sp(16.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(name.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(sp(14.))
-                            .text_color(c.muted)
-                            .child(shown_line(letter.from.address()).into_owned()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(sp(14.))
-                            .text_color(c.muted)
-                            .child(to),
-                    ),
-            )
-            .into_any_element()
-    }
-
-    fn glance(sentences: &[String], cx: &mut Context<Self>) -> AnyElement {
-        let c = theme::current(cx).colors.clone();
+            .collect();
         div()
             .id("glance")
             .test_support()
@@ -158,53 +65,78 @@ impl Phone {
                     .text_color(c.accent)
                     .child(strings::PHONE_GLANCE.get()),
             )
-            .children(sentences.iter().map(|words| {
-                let words = format!("„{}“", shown_line(words));
-                div().text_size(sp(16.)).child(words)
-            }))
+            .children(sentences)
             .into_any_element()
     }
 
-    fn attachment(at: usize, file: &str, cx: &mut Context<Self>) -> AnyElement {
-        let control = theme::current(cx).colors.control;
-        let text = theme::current(cx).colors.text;
-        div()
-            .mt(px(14.))
-            .flex()
-            .items_center()
+    fn attachment(file: &Attachment, cx: &mut Context<Self>) -> AnyElement {
+        let colors = theme::current(cx).colors.clone();
+        let (part, name) = (file.part, file.name.clone());
+        let decimal = strings::DECIMAL_SIGN.get().chars().next().unwrap_or('.');
+        let size = file_size(file.size, decimal);
+        let shown = shown_line(&file.name).into_owned();
+        let open = Self::tap(cx, move |this, _, cx| this.open_file(part, cx));
+        let save = Self::tap(cx, move |this, _, cx| this.save_file(part, cx));
+        let number = u64::from(part);
+        let words = div()
+            .flex_1()
+            .min_w_0()
+            .child(div().truncate().child(shown.clone()))
+            .child(
+                div()
+                    .text_size(sp(13.))
+                    .text_color(colors.muted)
+                    .child(size),
+            );
+        let row = Button::new(("open-file", number))
+            .focusable(false)
+            .accessibility_label(format!("{} {name}", strings::OPEN_FILE.get()))
+            .on_click(move |_, window, cx| open(window, cx))
+            .flex_1()
+            .min_w_0()
+            .justify_start()
             .gap(px(12.))
             .child(
                 div()
                     .size(px(40.))
+                    .flex_shrink_0()
                     .flex()
                     .items_center()
                     .justify_center()
                     .rounded(px(13.))
-                    .bg(control)
-                    .child(icon("clip", text).size(px(20.))),
+                    .bg(colors.control)
+                    .child(icon("clip", colors.text).size(px(20.))),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(shown_line(file).into_owned()),
-            )
+            .child(words);
+        div()
+            .mt(px(14.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(row)
             .child(round_button(
-                ("file", at),
+                ("save-file", number),
                 "download",
                 strings::SAVE_FILE,
                 44.,
                 false,
-                Self::not_yet(cx),
+                save,
                 cx,
             ))
             .into_any_element()
     }
 
-    fn pictures(cx: &mut Context<Self>) -> AnyElement {
+    /// One line between the sender and the text, about the pictures or the spam folder.
+    fn note_line(
+        glyph: &str,
+        words: strings::Text,
+        action: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
         div()
+            .id(("note-line", part(0)))
+            .test_support()
             .mt(px(10.))
             .flex()
             .items_center()
@@ -212,52 +144,119 @@ impl Phone {
             .child(
                 div()
                     .w(px(40.))
+                    .flex_shrink_0()
                     .flex()
                     .justify_center()
-                    .child(icon("image", muted).size(px(20.))),
+                    .child(icon(glyph, muted).size(px(20.))),
             )
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .text_color(muted)
-                    .child(strings::PHONE_BLOCKED.get()),
+                    .child(words.get()),
             )
-            .child(wide_button(
-                "load",
-                None,
-                strings::PHONE_LOAD,
-                false,
-                Self::not_yet(cx),
-                cx,
-            ))
+            .children(action)
             .into_any_element()
     }
 
-    fn letter(&self, letter: &Letter, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut parts = vec![
-            div()
-                .text_size(sp(26.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(shown_line(&letter.subject).into_owned())
-                .into_any_element(),
-            self.sender(letter, cx),
-        ];
-        if !letter.glance.is_empty() {
-            parts.push(Self::glance(&letter.glance, cx));
+    fn pictures_line(shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if shown.letter.spam_folder {
+            return Some(Self::note_line("spam", strings::SPAM_INERT, None, cx));
         }
-        for (at, file) in letter.files.iter().enumerate() {
-            parts.push(Self::attachment(at, file, cx));
+        if shown.document.remote_pictures == 0 {
+            return None;
         }
-        if letter.blocked {
-            parts.push(Self::pictures(cx));
+        let (words, action) = match shown.web {
+            Web::Blocked => {
+                let load = Self::tap(cx, |this, _, cx| this.load_pictures(cx));
+                let button = wide_button("load", None, strings::PHONE_LOAD, false, load, cx);
+                (strings::PHONE_BLOCKED, Some(button))
+            }
+            Web::Fetching => (strings::PICTURES_LOADING, None),
+            Web::Fetched => {
+                let missing = shown.document.remote_sources();
+                if missing.iter().all(|one| shown.attached.contains_key(one)) {
+                    return None;
+                }
+                (strings::PICTURES_MISSING, None)
+            }
+        };
+        Some(Self::note_line("image", words, action, cx))
+    }
+
+    /// What a finger does in the text of a mail.
+    fn touch(&self, width: f32, cx: &Context<Self>) -> Touch {
+        let view = cx.entity().downgrade();
+        let ask = move |asked: Asked, cx: &mut App| {
+            // The view is gone only when the app is.
+            let _ = view.update(cx, |this, cx| this.ask(asked, cx));
+        };
+        let (link, held, picture) = (ask.clone(), ask.clone(), ask);
+        let follow: Follow = Rc::new(move |to: &str, _: &mut Window, cx: &mut App| {
+            link(Asked::Link(to.to_owned()), cx);
+        });
+        Touch {
+            width,
+            larger: LARGER * self.device.text_scale,
+            follow,
+            hold: Rc::new(move |words, _, cx| held(Asked::Paragraph(words), cx)),
+            enlarge: Rc::new(move |image: Arc<Image>, _, cx| picture(Asked::Picture(image), cx)),
         }
-        parts.extend(letter.paragraphs.iter().map(|paragraph| {
-            div()
-                .mt(px(14.))
-                .text_size(sp(17.))
-                .child(shown_text(paragraph).into_owned())
-                .into_any_element()
-        }));
+    }
+
+    /// Brings up the sheet about something in the mail.
+    pub(super) fn ask(&mut self, asked: Asked, cx: &mut Context<Self>) {
+        if let Some(opened) = &mut self.opened {
+            opened.asked = Some(asked);
+            self.nav.sheet = Some(Sheet::Asked);
+            self.changed(cx);
+        }
+    }
+
+    /// The text of the mail, with what is marked in it.
+    fn text(&self, shown: &Shown, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        if shown.document.blocks.is_empty() {
+            let muted = theme::current(cx).colors.muted;
+            let none = div().mt(px(14.)).text_color(muted);
+            return none.child(strings::NO_TEXT.get()).into_any_element();
+        }
+        let inert = shown.letter.spam_folder;
+        // In the spam folder no picture is shown, not even one the mail brought along.
+        let attached = if inert {
+            Rc::default()
+        } else {
+            Rc::clone(&shown.attached)
+        };
+        let light = self.opened.as_ref().is_some_and(|opened| opened.light);
+        let view = MailView::new(Rc::clone(&shown.document), attached)
+            .found(self.text_marks(shown, cx))
+            .inert(inert)
+            .light(light)
+            .touch(self.touch(width, cx));
+        let view = if shown.letter.html.is_some() {
+            view
+        } else {
+            view.plain()
+        };
+        div()
+            .id("mail-body")
+            .test_support()
+            .mt(px(14.))
+            .child(view)
+            .into_any_element()
+    }
+
+    fn letter(&self, shown: &Shown, width: f32, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut parts = vec![self.subject(shown, cx), self.sender(shown, cx)];
+        if !shown.letter.glance.is_empty() {
+            parts.push(Self::glance(shown, cx));
+        }
+        for file in &shown.letter.files {
+            parts.push(Self::attachment(file, cx));
+        }
+        parts.extend(Self::pictures_line(shown, cx));
+        parts.push(self.text(shown, width, cx));
         parts
     }
 
@@ -275,10 +274,17 @@ impl Phone {
         std::iter::once(said).chain(retry).collect()
     }
 
-    pub(super) fn reader_page(&self, key: i64, room: Room, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn reader_page(
+        &self,
+        key: i64,
+        room: Room,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let width = f32::from(window.viewport_size().width) - 2. * SIDES;
         let opened = self.opened.as_ref().filter(|opened| opened.key == key);
         let content = match opened.map(|opened| &opened.state) {
-            Some(State::Ready(letter)) => self.letter(letter, cx),
+            Some(State::Ready(shown)) => self.letter(shown, width, cx),
             Some(State::Gone) => Self::waiting(strings::PHONE_GONE.get().into(), None, cx),
             Some(State::Failed(error)) => {
                 let why =
@@ -296,10 +302,14 @@ impl Phone {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .px(px(20.))
+            .px(px(SIDES))
             .pt(px(12.))
             .pb(px(120.) + room.low)
             .children(content);
+        let body = match opened {
+            Some(opened) => body.track_scroll(&opened.scroll),
+            None => body,
+        };
         div()
             .size_full()
             .pt(room.top + px(4.))

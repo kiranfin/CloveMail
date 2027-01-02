@@ -16,7 +16,10 @@ const SCHEMES: [&str; 9] = [
 ];
 
 impl Phone {
-    fn more_lines(cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn more_lines(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if matches!(self.nav.page(), Page::Reader(_)) {
+            return self.reader_lines(cx);
+        }
         let pick = Self::tap(cx, |this, _, cx| {
             this.nav.sheet = None;
             let first = this.listed().first().map(|mail| mail.key.0);
@@ -142,7 +145,9 @@ impl Phone {
 
     pub(super) fn open_sheet(&self, room: Room, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (title, lines) = match self.nav.sheet.clone()? {
-            Sheet::More => (strings::PHONE_MORE.get().to_owned(), Self::more_lines(cx)),
+            Sheet::More => (strings::PHONE_MORE.get().to_owned(), self.more_lines(cx)),
+            Sheet::Asked => self.asked_sheet(cx)?,
+            Sheet::Links => (strings::LINKS.get().to_owned(), self.link_lines(cx)),
             Sheet::Looks => (strings::PHONE_LOOKS.get().to_owned(), self.look_lines(cx)),
             Sheet::Providers => (strings::PROVIDER.get().to_owned(), self.provider_lines(cx)),
             Sheet::Address(id) => {

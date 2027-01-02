@@ -3,6 +3,7 @@
 
 mod app;
 mod day;
+pub mod desk;
 pub mod nav;
 pub mod saved;
 

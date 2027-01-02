@@ -4,7 +4,9 @@
 pub mod accounts;
 pub mod dates;
 pub mod folders;
+pub mod letter;
 pub mod login;
+pub mod opened_files;
 pub mod servers;
 pub mod status;
 pub mod trouble;

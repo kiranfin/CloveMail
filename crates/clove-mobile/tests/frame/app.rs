@@ -1,22 +1,23 @@
 //! The app in a test window, and what a finger does with it.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
 use clove_core::mail::{FolderId, MessageKey};
 use clove_mobile::{Device, Phone, nav::Page, saved::Store};
 use clove_store::MailStore;
 use gpui_kit::{
-    ElementId, Entity, Pixels, Point, TestAppContext, TouchEvent, TouchId, TouchPhase,
+    Bounds, ElementId, Entity, Pixels, Point, TestAppContext, TouchEvent, TouchId, TouchPhase,
     VisualTestContext, px, size, test::TestWindowExt as _,
 };
 use jiff::Timestamp;
 
-use crate::support::{Fake, Scratch, seed};
+use crate::support::{Fake, Scratch, Table, seed};
 
 pub struct App<'a> {
     pub cx: &'a mut VisualTestContext,
     pub phone: Entity<Phone>,
     pub servers: Arc<Fake>,
+    pub desk: Rc<Table>,
     scratch: Scratch,
 }
 
@@ -36,10 +37,12 @@ impl<'a> App<'a> {
     fn open(scratch: Scratch, cx: &'a mut TestAppContext) -> Self {
         cx.update(clove_mobile::init);
         let servers = Fake::new(scratch.database());
+        let desk = Rc::new(Table::default());
         let device = Device {
             store: Store::in_folder(&scratch.0),
             database: scratch.database(),
             servers: servers.clone(),
+            desk: desk.clone(),
             text_scale: 1.0,
             bars: (px(0.), px(0.)),
             on_look: |_| {},
@@ -55,6 +58,7 @@ impl<'a> App<'a> {
             cx,
             phone: phone.expect("the window was built"),
             servers,
+            desk,
             scratch,
         };
         app.settle();
@@ -98,6 +102,15 @@ impl<'a> App<'a> {
     pub fn middle(&mut self, id: impl Into<ElementId>) -> Point<Pixels> {
         self.cx
             .update(|window, _| window.find(id).bounds().center())
+    }
+
+    pub fn bounds(&mut self, id: impl Into<ElementId>) -> Bounds<Pixels> {
+        self.cx.update(|window, _| window.find(id).bounds())
+    }
+
+    pub fn label(&mut self, id: impl Into<ElementId>) -> Option<String> {
+        self.cx
+            .update(|window, _| window.find(id).label().map(str::to_owned))
     }
 
     pub fn page(&mut self) -> Page {

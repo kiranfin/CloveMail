@@ -5,6 +5,8 @@
 
 #[path = "frame/app.rs"]
 mod app;
+#[path = "frame/reading.rs"]
+mod reading;
 #[path = "frame/setup.rs"]
 mod setup;
 mod support;

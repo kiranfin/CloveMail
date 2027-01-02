@@ -7,9 +7,7 @@ mod find;
 mod glance;
 mod keys;
 mod links;
-mod original;
 mod page;
-mod read;
 mod web;
 
 use std::{path::PathBuf, rc::Rc, sync::Arc};
@@ -21,8 +19,11 @@ use gpui_kit::{
     AppContext as _, AsyncApp, Context, EventEmitter, FocusHandle, ScrollHandle, WeakEntity,
 };
 
-pub(crate) use original::forget_opened;
-use read::{Found, Letter, read};
+pub(crate) use clove_flow::opened_files::forget_opened;
+use clove_flow::{
+    letter::{Found, Letter, read},
+    opened_files,
+};
 use web::Web;
 
 use crate::{
@@ -161,7 +162,7 @@ async fn open(
         return Ok(State::Nothing);
     };
     let mut found = from_database(&database, key, cx).await?;
-    if matches!(found, Found::Unloaded) {
+    if matches!(found, Found::Unloaded(_)) {
         let loaded = servers.load(account, key).await;
         // A dropped answer means the sync thread is gone.
         loaded.map_err(|_| strings::MAIL_OFFLINE)?.map_err(reason)?;
@@ -169,7 +170,7 @@ async fn open(
     }
     match found {
         Found::Gone => Ok(State::Nothing),
-        Found::Unloaded => Err(strings::MAIL_GONE),
+        Found::Unloaded(_) => Err(strings::MAIL_GONE),
         Found::Ready(letter) => Ok(State::Ready(Box::new(Opened::new(*letter)))),
     }
 }
@@ -286,7 +287,7 @@ impl Reader {
             return;
         };
         let pictures = &opened.letter.pictures;
-        match original::write_original(&self.database, *key, html, pictures) {
+        match opened_files::write_original(&self.database, *key, html, pictures) {
             Ok(file) => {
                 self.trouble = None;
                 cx.open_with_system(&file);

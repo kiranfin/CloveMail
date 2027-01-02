@@ -3,7 +3,7 @@
 
 use std::{ops::Range, rc::Rc};
 
-use super::{Reveal, link_hint};
+use super::{Follow, Reveal, link_hint};
 use gpui_kit::{
     A11ySubtreeBuilder, App, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior, Hsla,
     InspectorElementId, InteractiveText, LayoutId, Pixels, Point, Role, SharedString, Subscription,
@@ -51,6 +51,8 @@ pub(super) struct Selectable {
     /// The level of a heading, 0 for running text.
     heading: u8,
     links: Vec<Link>,
+    /// What following one of them does.
+    follow: Option<Follow>,
 }
 
 impl Selectable {
@@ -71,12 +73,14 @@ impl Selectable {
             reveal: None,
             heading: 0,
             links: Vec::new(),
+            follow: None,
         }
     }
 
     /// Has a screen reader find these links and follow them.
-    pub(super) fn links(mut self, links: Vec<Link>) -> Self {
+    pub(super) fn links(mut self, links: Vec<Link>, follow: Follow) -> Self {
         self.links = links;
+        self.follow = Some(follow);
         self
     }
 
@@ -270,9 +274,13 @@ impl Element for Selectable {
                 }
             }
         }
-        for (&node, link) in prepared.nodes.iter().zip(&self.links) {
-            let target = link.target.clone();
-            window.on_a11y_action(node, Action::Click, move |_, _, cx| cx.open_url(&target));
+        if let Some(follow) = &self.follow {
+            for (&node, link) in prepared.nodes.iter().zip(&self.links) {
+                let (target, follow) = (link.target.clone(), Rc::clone(follow));
+                window.on_a11y_action(node, Action::Click, move |_, window, cx| {
+                    follow(&target, window, cx);
+                });
+            }
         }
         let inner = &mut prepared.inner;
         self.inner

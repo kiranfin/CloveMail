@@ -34,6 +34,16 @@ impl LinkTarget {
     }
 }
 
+/// The host of a link into the web, to show large before it is followed. Anything before
+/// an `@` is only a name and is left out.
+#[must_use]
+pub fn host_of(link: &str) -> Option<String> {
+    let authority = authority(link)?;
+    let host = authority.rsplit('@').next().unwrap_or(authority);
+    let host = shown_line(host).into_owned();
+    (!host.is_empty()).then_some(host)
+}
+
 /// The part between `//` and the path, as a browser cuts it. It takes `\` for `/`.
 fn authority(link: &str) -> Option<&str> {
     let (scheme, rest) = link.split_once(':')?;
@@ -156,5 +166,12 @@ mod tests {
 
         let long = LinkTarget::of(&format!("https://a.example/{}", "x".repeat(1000)));
         assert_eq!(long.address.chars().count(), SHOWN + 1);
+    }
+
+    #[test]
+    fn the_host_is_what_stands_behind_the_name() {
+        let host = host_of("https://bank.example@other.example/login");
+        assert_eq!(host.as_deref(), Some("other.example"));
+        assert_eq!(host_of("mailto:a@example.org"), None);
     }
 }

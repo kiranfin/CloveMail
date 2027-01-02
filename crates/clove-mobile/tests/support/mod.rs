@@ -3,6 +3,7 @@
 // The tests and the example each use their own part of it.
 #![allow(dead_code, clippy::expect_used)]
 
+mod desk;
 mod mails;
 mod servers;
 
@@ -11,6 +12,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+pub use desk::Table;
 pub use mails::seed;
 pub use servers::Fake;
 

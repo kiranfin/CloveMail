@@ -53,6 +53,10 @@ pub enum Sheet {
     Providers,
     /// The color schemes.
     Looks,
+    /// What a tap in a mail brought up: a link, a paragraph, a picture or a file.
+    Asked,
+    /// All links of the mail that is read.
+    Links,
 }
 
 /// What a step back ended.
@@ -82,6 +86,8 @@ pub struct Nav {
     pub picked: Vec<i64>,
     /// What was typed into the search.
     pub query: String,
+    /// Whether the mail that is read is being looked through.
+    pub finding: bool,
 }
 
 impl Default for Nav {
@@ -93,6 +99,7 @@ impl Default for Nav {
             unfolded: None,
             picked: Vec::new(),
             query: String::new(),
+            finding: false,
         }
     }
 }
@@ -147,7 +154,8 @@ impl Nav {
         }
     }
 
-    /// One step back: keyboard, sheet, side panel, picking, page, Start, out of the app.
+    /// One step back: keyboard, sheet, side panel, looking through a mail, picking, page,
+    /// Start, out of the app.
     pub fn back(&mut self, keyboard: bool) -> Back {
         if keyboard {
             return Back::Keyboard;
@@ -155,6 +163,8 @@ impl Nav {
         if self.sheet.take().is_some() {
         } else if self.side {
             self.side = false;
+        } else if self.finding {
+            self.finding = false;
         } else if !self.picked.is_empty() {
             self.picked.clear();
         } else if self.pages.len() > 1 {
@@ -181,6 +191,7 @@ impl Nav {
     fn close_all(&mut self) {
         self.sheet = None;
         self.side = false;
+        self.finding = false;
         self.picked.clear();
     }
 }
@@ -214,6 +225,16 @@ mod tests {
         assert_eq!(nav.back(false), Back::Handled);
         assert_eq!(*nav.page(), Page::Start);
         assert_eq!(nav.back(false), Back::Leave);
+    }
+
+    #[test]
+    fn back_ends_looking_through_a_mail_before_leaving_it() {
+        let mut nav = Nav::default();
+        nav.open(Page::Reader(1));
+        nav.finding = true;
+
+        assert_eq!(nav.back(false), Back::Handled);
+        assert_eq!((nav.finding, nav.page().clone()), (false, Page::Reader(1)));
     }
 
     #[test]

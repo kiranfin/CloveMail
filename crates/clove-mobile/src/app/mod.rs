@@ -7,6 +7,11 @@ mod list;
 mod mails;
 mod opened;
 mod reader;
+mod reader_files;
+mod reader_find;
+mod reader_head;
+mod reader_links;
+mod reader_sheets;
 mod rows;
 mod search;
 mod setup;
@@ -29,6 +34,7 @@ use gpui_kit::{
 };
 
 use crate::{
+    desk::Desk,
     nav::{Back, Nav, Page},
     saved::{Saved, Store},
 };
@@ -41,6 +47,8 @@ pub struct Device {
     pub database: PathBuf,
     /// The mail servers and the passwords.
     pub servers: Arc<dyn Servers>,
+    /// The other apps of the phone.
+    pub desk: Rc<dyn Desk>,
     /// How much larger than usual Android wants text.
     pub text_scale: f32,
     /// Room for bars of the system that the window does not report, for screenshots.
@@ -59,6 +67,9 @@ pub struct Phone {
     reading: shelf::Reading,
     /// The mail that is being read.
     opened: Option<opened::Opened>,
+    /// How often a sentence was jumped to.
+    jumps: u64,
+    find_field: Entity<FieldState>,
     setup: setup::Setup,
     /// A short note above the dock, with which one it is, so that an old timer does not take
     /// a new one away.
@@ -69,7 +80,7 @@ pub struct Phone {
     rows: Vec<rows::Row>,
     field: Entity<FieldState>,
     focus: FocusHandle,
-    _typed: Subscription,
+    _typed: [Subscription; 2],
 }
 
 const NOTE_STAYS: Duration = Duration::from_secs(5);
@@ -90,8 +101,15 @@ impl Phone {
                 this.changed(cx);
             }
         });
+        let find_field = field_state(strings::FIND_IN_MAIL, false, window, cx);
+        let sought = cx.subscribe(&find_field, |this, _, event: &FieldEvent, cx| {
+            if matches!(event, FieldEvent::Change) {
+                this.step_to(0, cx);
+            }
+        });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        clove_flow::opened_files::forget_opened(&device.database);
         let mut book = AccountBook::open(&device.database, Arc::clone(&device.servers));
         book.watch_all();
         let mut this = Self {
@@ -103,6 +121,8 @@ impl Phone {
             shelf: shelf::Shelf::default(),
             reading: shelf::Reading::default(),
             opened: None,
+            jumps: 0,
+            find_field,
             note: None,
             notes: 0,
             fetching: false,
@@ -110,7 +130,7 @@ impl Phone {
             rows: Vec::new(),
             field,
             focus,
-            _typed: typed,
+            _typed: [typed, sought],
         };
         this.listen(cx);
         this.restart(cx);

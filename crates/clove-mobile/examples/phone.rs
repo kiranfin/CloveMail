@@ -25,6 +25,7 @@ fn main() {
             let device = Device {
                 store: Store::in_folder(&folder),
                 servers: support::Fake::new(database.clone()),
+                desk: std::rc::Rc::new(support::Table::default()),
                 database,
                 text_scale: 1.0,
                 // The room the design leaves for the bars of Android.

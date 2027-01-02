@@ -147,8 +147,8 @@ impl Servers for Fake {
         answered(Ok(()))
     }
 
-    fn files(&self, _: AccountId, _: MessageKey, _: Vec<u32>) -> FetchedFiles {
-        answered(Ok(Vec::new()))
+    fn files(&self, _: AccountId, _: MessageKey, parts: Vec<u32>) -> FetchedFiles {
+        answered(Ok(parts.iter().map(|_| b"invented".to_vec()).collect()))
     }
 
     fn whole(&self, _: AccountId, _: MessageKey) -> Fetched {

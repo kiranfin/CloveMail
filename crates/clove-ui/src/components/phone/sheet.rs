@@ -102,3 +102,45 @@ pub fn sheet_line(
         .children(chosen.then(|| icon("check", c.accent).size(px(20.))))
         .into_any_element()
 }
+
+/// A line of a sheet with a second one below it, in the color of a warning if `warn` says so.
+pub fn sheet_entry(
+    id: impl Into<ElementId>,
+    glyph: &str,
+    (first, second): (SharedString, SharedString),
+    warn: bool,
+    on_tap: Tap,
+    cx: &App,
+) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    let color = if warn { c.bad } else { c.text };
+    let words = div()
+        .flex_1()
+        .min_w_0()
+        .child(
+            div()
+                .truncate()
+                .text_size(sp(16.))
+                .text_color(color)
+                .child(first.clone()),
+        )
+        .child(
+            div()
+                .truncate()
+                .text_size(sp(14.))
+                .text_color(c.muted)
+                .child(second),
+        );
+    tappable(id, first, on_tap)
+        .w_full()
+        .h(px(60.))
+        .px(px(14.))
+        .flex()
+        .items_center()
+        .justify_start()
+        .gap(px(14.))
+        .rounded(px(18.))
+        .child(icon(glyph, color).size(px(20.)))
+        .child(words)
+        .into_any_element()
+}

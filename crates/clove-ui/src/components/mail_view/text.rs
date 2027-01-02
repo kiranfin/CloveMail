@@ -13,7 +13,7 @@ use super::{
     Painter, aligned, link_hint, rgba,
     selectable::{self, Selectable},
 };
-use crate::components::{Finding, icon::hint, marked::mark};
+use crate::components::{Finding, icon::hint, marked::mark, phone::on_long_press};
 
 /// Brings a height in the window into view, for the match that is stepped to.
 pub type Reveal = Rc<dyn Fn(gpui_kit::Pixels, &mut Window, &mut App)>;
@@ -109,14 +109,29 @@ impl Painter {
         let size = asked.map(f32::from).or(heading);
         let linked = paragraph.spans.iter().any(|s| s.marks.link.is_some());
         let text = self.marked(self.runs(paragraph)).heading(paragraph.heading);
-        let mut element = div().w_full().min_w_0().line_height(relative(1.45));
+        let words = self.touch.as_ref().map(|_| paragraph.text());
+        let mut element = div().w_full().min_w_0().line_height(relative(self.leading));
         if let Some(size) = size {
             element = element.text_size(px(size * self.zoom));
         }
         if paragraph.heading > 0 {
             element = element.font_weight(FontWeight::SEMIBOLD);
         }
-        placed(element, paragraph.align, linked, text)
+        let drawn = placed(element, paragraph.align, linked, text);
+        let Some((touch, words)) = self.touch.as_ref().zip(words) else {
+            return drawn;
+        };
+        let hold = Rc::clone(&touch.hold);
+        let words = SharedString::from(words);
+        let rest = on_long_press(Rc::new(move |window, cx| {
+            hold(words.clone(), window, cx);
+        }));
+        div()
+            .relative()
+            .w_full()
+            .child(drawn)
+            .child(rest)
+            .into_any_element()
     }
 
     /// The looks with the found words marked, and where the one stepped to begins.
@@ -175,11 +190,12 @@ impl Painter {
         let hints = targets.clone();
         let number = self.id();
         let id = ElementId::from(("mail-text", number));
+        let follow = Rc::clone(&self.follow);
         let text = InteractiveText::new(id.clone(), styled)
             .on_click(ranges, move |at, window, cx| {
                 // The end of marking words is not a click on them.
                 if !TextSelection::has_selection(window, cx) {
-                    cx.open_url(&targets[at]);
+                    follow(&targets[at], window, cx);
                 }
             })
             .tooltip(move |index, window, cx| {
@@ -188,7 +204,8 @@ impl Painter {
             });
         let order = u64::try_from(number).unwrap_or(u64::MAX);
         let color = self.paper.selection.into();
-        let selectable = Selectable::new(id, (words, layout), text, order, color).links(told);
+        let selectable = Selectable::new(id, (words, layout), text, order, color)
+            .links(told, Rc::clone(&self.follow));
         match (stepped, self.found.reveal.clone()) {
             (Some(at), Some(reveal)) => selectable.revealing(at, reveal),
             _ => selectable,

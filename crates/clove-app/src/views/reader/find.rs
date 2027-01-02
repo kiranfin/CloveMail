@@ -11,7 +11,9 @@ use gpui_kit::{
 
 use super::{Opened, Reader, State};
 use crate::{
-    components::{FieldEvent, FieldState, FindBar, Finding, InMail, Reveal, field_state},
+    components::{
+        FieldEvent, FieldState, FindBar, Finding, InMail, field_state, matches_in, reveal_in,
+    },
     strings,
 };
 
@@ -107,9 +109,8 @@ impl Reader {
         };
         let marked = self.marked(cx);
         let subject = marked.subject.in_text(&opened.letter.subject).len();
-        let paragraphs = opened.document.paragraphs().into_iter();
-        let text = paragraphs.map(|p| marked.text.in_text(&p.text()).len());
-        (subject, subject + text.sum::<usize>())
+        let text = matches_in(&opened.document, &marked.text);
+        (subject, subject + text)
     }
 
     /// Steps to the match at `to` and brings it into view.
@@ -147,23 +148,6 @@ impl Reader {
         self.step_to(next, cx);
     }
 
-    /// Scrolls to a place in the mail, once each time `pending` is set.
-    fn reveal(&self, pending: Rc<Cell<bool>>) -> Reveal {
-        let scroll = self.scroll.clone();
-        Rc::new(move |height, window, _| {
-            if !pending.replace(false) {
-                return;
-            }
-            let view = scroll.bounds();
-            if height < view.top() + px(60.) || height > view.bottom() - px(40.) {
-                let mut offset = scroll.offset();
-                offset.y -= height - (view.top() + view.size.height / 3.);
-                scroll.set_offset(offset);
-                window.request_animation_frame();
-            }
-        })
-    }
-
     /// What is marked in the subject, and which match of it is stepped to.
     pub(super) fn subject_marks(&self, cx: &gpui_kit::App) -> (Finding, Option<usize>) {
         let current = self.find.as_ref().map(|find| find.current);
@@ -181,7 +165,7 @@ impl Reader {
             finding: marked.text,
             current: self.find.as_ref().map(|find| find.current),
             spot: jumped.map(|(spot, _)| spot),
-            reveal: pending.map(|pending| self.reveal(pending)),
+            reveal: pending.map(|pending| reveal_in(&self.scroll, pending)),
         }
     }
 

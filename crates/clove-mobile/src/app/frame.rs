@@ -77,7 +77,7 @@ impl Phone {
         let page = match self.nav.page().clone() {
             Page::Start => self.start_page(room, cx),
             Page::Inbox(_) | Page::Folder { .. } => self.list_page(room, cx),
-            Page::Reader(id) => self.reader_page(id, room, cx),
+            Page::Reader(id) => self.reader_page(id, room, window, cx),
             Page::Search => self.search_page(room, window, cx),
             Page::Setup(step) => self.setup_page(step, room, cx),
         };
@@ -108,6 +108,7 @@ impl Render for Phone {
         let close = Self::go(cx, |nav| nav.side = false);
         let framed = side_page(self.nav.side, side, page, close, window, cx);
         let sheet = self.open_sheet(room, cx);
+        let enlarged = self.enlarged(window, cx);
         let colors = &theme::current(cx).colors;
         div()
             .id("phone")
@@ -127,5 +128,6 @@ impl Render for Phone {
             .font_family(theme::current(cx).appearance.typeface.interface_family())
             .child(framed)
             .children(sheet)
+            .children(enlarged)
     }
 }
