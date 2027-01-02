@@ -1,0 +1,15 @@
+{
+ "conditions": {
+  "display": "mActiveRenderFrameRate=120.00001 mActiveModeId=1",
+  "battery_saver": "0",
+  "motion_smoothness": "1",
+  "battery_temp_tenths": "360"
+ },
+ "surfaceflinger": {
+  "frames": 5832,
+  "within_one_120": 98.87,
+  "within_60": 99.91,
+  "over_16.7": 0.09,
+  "over_33": 0.0
+ }
+}

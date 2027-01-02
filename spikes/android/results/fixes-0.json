@@ -1,0 +1,27 @@
+{
+ "conditions": {
+  "display": "mActiveRenderFrameRate=120.00001 mActiveModeId=1",
+  "battery_saver": "0",
+  "motion_smoothness": "1",
+  "battery_temp_tenths": "370"
+ },
+ "surfaceflinger": {
+  "frames": 5801,
+  "within_one_120": 97.03,
+  "within_60": 99.43,
+  "over_16.7": 0.57,
+  "over_33": 0.05
+ },
+ "app": {
+  "frames": 5800,
+  "period_us": 8343,
+  "gap_within_one_120": 97.91,
+  "gap_over_16.7": 0.9,
+  "gap_over_33": 0.21,
+  "work_p50": 3.49,
+  "work_p95": 8.77,
+  "work_p99": 9.86,
+  "layout_p50": 2.23,
+  "layout_p95": 2.56
+ }
+}
